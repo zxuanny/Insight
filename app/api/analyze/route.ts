@@ -1,6 +1,11 @@
-import { marginPct, priceForTargetMargin } from "@/lib/costing/calc";
+import {
+  marginPct,
+  priceForTargetMargin,
+  pricingOptions,
+  type BiggestIngredient,
+  type PricingOptions,
+} from "@/lib/costing/calc";
 import type {
-  CostCutInput,
   AnalyzeProductInput,
   AnalyzeRequest,
   AnalyzeResponse,
@@ -11,8 +16,10 @@ import type {
  * POST /api/analyze — profit advice for the weakest-margin products.
  *
  * The client sends numbers already computed in lib/costing/calc.ts. This
- * route picks the 3 weakest margins and the target-margin prices in code,
- * then asks Gemini only to explain them in plain English or Bahasa Melayu.
+ * route picks the 3 weakest margins, the target-margin prices and the
+ * price / cost / combined options in code, then asks Gemini only to explain
+ * them (and recommend the option code marked most realistic) in plain
+ * English or Bahasa Melayu.
  * GEMINI_API_KEY is read on the server and never sent to the browser.
  */
 
@@ -31,13 +38,14 @@ function shortText(x: unknown, max = 80): string {
   return typeof x === "string" ? x.slice(0, max) : "";
 }
 
-/** Accept the client's cost-cut scenario only if its figures are sane. */
-function parseCostCut(x: unknown, costPerItem: number): CostCutInput | null {
+/** Accept the client's biggest ingredient only if its cost is sane (more
+ *  than 0 and not more than the whole cost per item). */
+function parseBiggest(x: unknown, costPerItem: number): BiggestIngredient | null {
   if (!x || typeof x !== "object") return null;
-  const c = x as Partial<CostCutInput>;
-  if (!shortText(c.ingredient) || !isNum(c.cutPct) || !isNum(c.savingPerItem)) return null;
-  if (c.cutPct <= 0 || c.cutPct >= 100 || c.savingPerItem < 0 || c.savingPerItem > costPerItem) return null;
-  return { ingredient: shortText(c.ingredient), cutPct: c.cutPct, savingPerItem: c.savingPerItem };
+  const b = x as Partial<BiggestIngredient>;
+  if (!shortText(b.name) || !isNum(b.costPerItem)) return null;
+  if (b.costPerItem <= 0 || b.costPerItem > costPerItem + 1e-9) return null;
+  return { name: shortText(b.name), costPerItem: b.costPerItem };
 }
 
 function parseRequest(body: unknown): AnalyzeRequest | null {
@@ -69,7 +77,7 @@ function parseRequest(body: unknown): AnalyzeRequest | null {
           youPayVsMarketPct: s.youPayVsMarketPct,
           marketWeeklyChangePct: s.marketWeeklyChangePct,
         })),
-      costCut: parseCostCut(p.costCut, p.costPerItem),
+      biggestIngredient: parseBiggest(p.biggestIngredient, p.costPerItem),
     });
   }
   return { language: b.language, targetMarginPct: b.targetMarginPct, products };
@@ -92,8 +100,45 @@ function weakestThree(req: AnalyzeRequest) {
         marginAtSuggestedPct:
           !alreadyAtTarget && suggested !== null ? marginPct(suggested, p.costPerItem) : null,
         alreadyAtTarget,
+        // Price / cost / combined options, same function the page uses.
+        options: pricingOptions(
+          { sellingPrice: p.sellingPrice, costPerItem: p.costPerItem, biggest: p.biggestIngredient },
+          req.targetMarginPct,
+        ),
       };
     });
+}
+
+const r1 = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
+
+/** Options as the model sees them: rounded, plain names. */
+function optionsForPrompt(o: PricingOptions | null) {
+  if (!o) return null;
+  return {
+    recommended_option: o.recommended,
+    price_option: o.price && {
+      new_price_rm: r2(o.price.newPrice),
+      increase_pct: r1(o.price.increasePct),
+      margin_after_pct: r1(o.price.marginPctAfter),
+      large_increase_customers_may_notice: o.price.large,
+    },
+    cost_option: o.cost && {
+      ingredient: o.cost.ingredient,
+      cut_ingredient_cost_by_pct: o.cost.cutPct,
+      saving_per_item_rm: r2(o.cost.savingPerItem),
+      margin_after_pct: r1(o.cost.marginPctAfter),
+      possible: o.cost.possible,
+    },
+    combined_option: o.combined && {
+      new_price_rm: r2(o.combined.newPrice),
+      increase_pct: r1(o.combined.increasePct),
+      ingredient: o.combined.ingredient,
+      cut_ingredient_cost_by_pct: o.combined.cutPct,
+      saving_per_item_rm: r2(o.combined.savingPerItem),
+      margin_after_pct: r1(o.combined.marginPctAfter),
+      possible: o.combined.possible,
+    },
+  };
 }
 
 type Picked = ReturnType<typeof weakestThree>[number];
@@ -106,7 +151,8 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
     "All numbers are already calculated. Use ONLY the numbers given; never calculate, invent or change a number, price or percentage.",
     "For each product, give 1-3 likely reasons for the weak margin based on its cost breakdown, packaging cost and market signals, and one practical piece of advice.",
     "If a suggested price is given, you may mention it exactly as given. If the product is already at the target, say so.",
-    "If a cost_cut_scenario is given, you may mention it as an alternative to raising the price, using its saving and margin exactly as given.",
+    "Products below the target have pricing_options worked out in code: a price_option (flagged large_increase_customers_may_notice when above +15%), a cost_option (cutting the cost of the biggest ingredient: a smaller portion or a cheaper supplier) and sometimes a combined_option (a small price rise plus a smaller cut).",
+    "In 'advice', recommend the option named in recommended_option, in plain words, quoting its numbers exactly as given. You may mention one alternative in a short sentence. If the price option is flagged as a large increase, say customers may notice it.",
     "If cost data is marked incomplete, say the margin may be wrong until the recipe is fixed.",
     "Return JSON only, matching the schema. Keep product names exactly as given.",
   ].join("\n");
@@ -126,18 +172,7 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
       suggested_price_rm: p.suggestedPrice,
       margin_at_suggested_price_pct: p.marginAtSuggestedPct === null ? null : r2(p.marginAtSuggestedPct),
       already_at_target: p.alreadyAtTarget,
-      // Margin after the cut is recomputed here from code-side numbers.
-      cost_cut_scenario: p.input.costCut
-        ? {
-            ingredient: p.input.costCut.ingredient,
-            cut_pct: p.input.costCut.cutPct,
-            saving_per_item_rm: r2(p.input.costCut.savingPerItem),
-            margin_after_cut_pct: (() => {
-              const m = marginPct(p.input.sellingPrice, p.input.costPerItem - p.input.costCut.savingPerItem);
-              return m === null ? null : r2(m);
-            })(),
-          }
-        : null,
+      pricing_options: optionsForPrompt(p.options),
     })),
     other_products_margin_pct: req.products
       .filter((p) => !picked.some((x) => x.input.name === p.name))
