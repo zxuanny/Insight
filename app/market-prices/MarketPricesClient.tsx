@@ -1,0 +1,280 @@
+"use client";
+
+import { useState } from "react";
+import type { HistoryPoint, Ingredient, MarketPricesData } from "./page";
+import CardChart, { fmtDay } from "./CardChart";
+
+const ALERT_THRESHOLD = 5; // percent
+const DAILY_MIN_SURVEY_DAYS = 20; // of the last 30 days
+const WEEK_DAYS = 7;
+const DAY = 86_400_000;
+
+// Chart colours (>= 3:1 on white): rise orange-red, fall green, flat grey.
+const RISE = "#D9572B";
+const FALL = "#2F7D4F";
+const FLAT = "#948676";
+
+/** Daily / weekly, from how often the item was actually surveyed nationwide
+ *  in the 30-day window. */
+function isDaily(ing: Ingredient) {
+  const days = ing.survey_days ?? ing.history.length;
+  return days >= DAILY_MIN_SURVEY_DAYS;
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** The series a card draws: national history, or the selected state's own
+ *  medians on the days that state was surveyed (gaps are skipped, never filled). */
+function seriesFor(ing: Ingredient, state: string): HistoryPoint[] {
+  if (state === "Malaysia") return ing.history;
+  const values = ing.by_state_history?.[state];
+  if (!values) return [];
+  return ing.history.flatMap((h, i) => (values[i] == null ? [] : [{ date: h.date, price: values[i] as number }]));
+}
+
+const pctChange = (from: number, to: number) => (from ? ((to - from) / from) * 100 : null);
+
+/** Same rule as the price script's weekly change: latest point vs the last
+ *  survey day at least 7 days earlier. Null if the series doesn't reach back. */
+function weekChange(series: HistoryPoint[]): number | null {
+  const last = series.at(-1);
+  if (!last) return null;
+  const cutoff = Date.parse(`${last.date}T00:00:00Z`) - WEEK_DAYS * DAY;
+  const ref = [...series].reverse().find((p) => Date.parse(`${p.date}T00:00:00Z`) <= cutoff);
+  return ref ? pctChange(ref.price, last.price) : null;
+}
+
+const trendColor = (pct: number | null) => {
+  const r = pct === null ? 0 : Math.round(pct * 10);
+  return r > 0 ? RISE : r < 0 ? FALL : FLAT;
+};
+
+/** Small coloured chip: ▲ 2.4% this week. */
+function ChangeChip({ pct, label, title }: { pct: number | null; label: string; title?: string }) {
+  const r = pct === null ? null : Math.round(pct * 10) / 10;
+  const tone =
+    r === null || r === 0 ? "bg-line text-muted" : r > 0 ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain-strong";
+  return (
+    <span title={title} className={`chip inline-flex items-center gap-1 px-2 py-0.5 text-xs ${tone}`}>
+      {r === null ? (
+        "—"
+      ) : r === 0 ? (
+        "no change"
+      ) : (
+        <>
+          <span aria-hidden="true" className="text-[0.65rem]">
+            {r > 0 ? "▲" : "▼"}
+          </span>
+          <span className="sr-only">{r > 0 ? "up" : "down"}</span>
+          <span className="font-semibold">{Math.abs(r).toFixed(1)}%</span>
+        </>
+      )}
+      <span className="font-normal opacity-80">{label}</span>
+    </span>
+  );
+}
+
+function FrequencyChip({ ing }: { ing: Ingredient }) {
+  const daily = isDaily(ing);
+  return (
+    <span
+      className={`chip ${daily ? "chip-daily" : "chip-weekly"}`}
+      title={daily ? "Surveyed nationwide most days" : "Surveyed nationwide about once a week"}
+    >
+      {daily ? "daily" : "weekly"}
+    </span>
+  );
+}
+
+function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
+  const stateSeries = seriesFor(ing, state);
+  // A state with no rows for this item falls back to the national series.
+  const usingState = state !== "Malaysia" && stateSeries.length > 0;
+  const series = usingState ? stateSeries : ing.history;
+  const where = usingState ? state : "national median";
+
+  const first = series[0];
+  const last = series.at(-1);
+  const price = last?.price ?? ing.latest_price;
+  // National weekly change comes from the price script; a state's is worked
+  // out the same way from its own series.
+  const week = usingState ? weekChange(series) : ing.change_pct;
+  // "Since" covers exactly the drawn period: first plotted point -> latest.
+  const since = first && last && series.length > 1 ? pctChange(first.price, last.price) : null;
+  const rising = week !== null && week > ALERT_THRESHOLD;
+
+  const weekTitle =
+    !usingState && ing.previous_date
+      ? `vs RM ${ing.previous_price.toFixed(2)} on ${fmtDay(ing.previous_date)} (national median)`
+      : undefined;
+  const sinceTitle = first ? `vs RM ${first.price.toFixed(2)} on ${fmtDay(first.date)}` : undefined;
+
+  return (
+    <article
+      className={`card flex flex-col p-5 ${rising ? "border-t-[3px] border-t-rise" : ""}`}
+      aria-labelledby={`card-${ing.group ?? ing.name}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id={`card-${ing.group ?? ing.name}`} className="font-semibold leading-snug">
+            {ing.name}
+          </h2>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            {ing.unit} <FrequencyChip ing={ing} />
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-3 text-3xl font-semibold tracking-tight">
+        RM {price.toFixed(2)}
+        <span className="ml-1.5 align-middle text-xs font-normal text-muted">
+          {usingState ? state : state === "Malaysia" ? "national" : `national (no ${state} data)`}
+        </span>
+      </p>
+
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <ChangeChip pct={week} label="this week" title={weekTitle} />
+        {first && <ChangeChip pct={since} label={`since ${fmtDay(first.date)}`} title={sinceTitle} />}
+      </div>
+
+      <div className="mt-4">
+        <CardChart
+          points={series}
+          color={trendColor(since)}
+          where={where}
+          label={
+            first && last
+              ? `${ing.name}, ${where}: ${series.length} survey days, RM ${first.price.toFixed(2)} on ${fmtDay(first.date)} to RM ${last.price.toFixed(2)} on ${fmtDay(last.date)}.`
+              : `${ing.name}: no survey data.`
+          }
+        />
+        {first && last && (
+          <div className="mt-1 flex justify-between text-[0.6875rem] text-muted" aria-hidden="true">
+            <span>{fmtDay(first.date)}</span>
+            <span>{fmtDay(last.date)}</span>
+          </div>
+        )}
+      </div>
+
+      <p className="mt-3 border-t border-line pt-2.5 text-xs text-muted">
+        Surveyed {last ? fmtDay(last.date) : "—"}
+      </p>
+    </article>
+  );
+}
+
+export default function MarketPricesClient({ data }: { data: MarketPricesData }) {
+  const states = Array.from(new Set(data.ingredients.flatMap((ing) => Object.keys(ing.by_state)))).sort();
+
+  const [selectedState, setSelectedState] = useState<string>("Malaysia");
+
+  const alertIngredients = data.ingredients.filter((ing) => ing.change_pct > ALERT_THRESHOLD);
+  const isSampleData = data.source.includes("SAMPLE");
+  const sellingPrices = data.selling_prices ?? [];
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">Market Prices</h1>
+          <p className="mt-2 text-muted">
+            Shop prices for common bakery and café ingredients in Malaysia.
+            {data.latest_date && <> Latest survey {fmtDay(data.latest_date)}.</>}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="state-filter" className="text-sm font-medium text-muted">
+            State
+          </label>
+          <select
+            id="state-filter"
+            value={selectedState}
+            onChange={(e) => setSelectedState(e.target.value)}
+            className="field"
+          >
+            <option value="Malaysia">Malaysia (national)</option>
+            {states.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {isSampleData && (
+        <p className="mb-6 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
+          <strong className="font-semibold">Sample data.</strong> Run{" "}
+          <code className="rounded bg-surface px-1 text-xs">python scripts/update_prices.py</code> to load real
+          PriceCatcher prices.
+        </p>
+      )}
+
+      {alertIngredients.length > 0 ? (
+        <section
+          aria-labelledby="alerts-heading"
+          className="mb-6 rounded-lg border border-loss/25 border-l-4 border-l-loss bg-loss-soft px-4 py-3"
+        >
+          <h2 id="alerts-heading" className="font-semibold text-loss">
+            Price went up more than {ALERT_THRESHOLD}% this week
+          </h2>
+          <ul className="mt-1.5 flex flex-col gap-0.5 text-sm">
+            {alertIngredients.map((ing) => (
+              <li key={ing.name}>
+                <span className="font-medium">{ing.name}</span>{" "}
+                <span className="font-semibold text-loss">▲ {ing.change_pct.toFixed(1)}%</span>{" "}
+                <span className="text-muted">
+                  to RM {ing.latest_price.toFixed(2)} per {ing.unit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <p className="mb-6 text-sm text-muted">No ingredient rose more than {ALERT_THRESHOLD}% this week.</p>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {data.ingredients.map((ing) => (
+          <PriceCard key={ing.name} ing={ing} state={selectedState} />
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-muted">
+        Median price at supermarkets, mini markets, sundry shops, wet markets and wholesalers. Charts join the days
+        that were actually surveyed; “since” compares the latest price with the first day drawn. Hover or tap a chart
+        to read a day.
+      </p>
+
+      {sellingPrices.length > 0 && (
+        <section className="mt-10" aria-labelledby="selling-heading">
+          <h2 id="selling-heading" className="section-title">
+            Selling prices at restaurants
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Median price of ready drinks and food at restaurants, food courts and Medan Selera.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {sellingPrices.map((r) => (
+              <PriceCard key={r.name} ing={r} state={selectedState} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="mt-10 flex flex-col gap-1 border-t border-line pt-4 text-xs text-muted">
+        <p>
+          Last updated: <span className="text-ink">{formatDate(data.updated_at)}</span>
+        </p>
+        <p>
+          Source: <span className="text-ink">{data.source}</span>
+        </p>
+      </footer>
+    </div>
+  );
+}

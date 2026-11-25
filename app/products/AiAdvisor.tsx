@@ -1,0 +1,346 @@
+"use client";
+
+import { useState } from "react";
+import {
+  LOW_MARGIN_PCT,
+  costCut,
+  lowestMargins,
+  marginPct,
+  priceForTargetMargin,
+  type ProductCosting,
+} from "@/lib/costing/calc";
+import MarginPill from "../ui/MarginPill";
+import {
+  buildAnalyzeRequest,
+  type AnalyzeResponse,
+  type Language,
+} from "@/lib/costing/analysis";
+import type { CostingState, MarketRef } from "@/lib/costing/types";
+import { parseNum, pct, rm } from "./format";
+
+const T = {
+  en: {
+    note: "Advice",
+    weakest: "Your 3 lowest margins",
+    margin: "Margin",
+    cost: "Cost per item",
+    price: "Selling price",
+    now: "now",
+    suggested: "Suggested price",
+    atTarget: "Already at or above the target margin.",
+    reasons: "Why the margin is low",
+    advice: "What to do",
+    reaches: "margin becomes",
+    writtenBy: "Written by",
+    figures: "Figures worked out by Insight",
+    target: "Target margin",
+    rounded: "Suggested prices rounded up to the next RM 0.10",
+    product: "Product",
+    profit: "Profit per item",
+    atTargetShort: "At target",
+    cut: (name: string, p: number) => `Cut ${name} by ${p}%`,
+    saves: "saves",
+    perItem: "per item",
+    figuresNote: "Calculated in code from your saved prices. The advice below explains these figures; it never changes them.",
+    sellsShort: "Sells",
+    costShort: "cost",
+    profitShort: "profit",
+  },
+  ms: {
+    note: "Nasihat",
+    weakest: "3 margin paling lemah",
+    margin: "Margin",
+    cost: "Kos seunit",
+    price: "Harga jual",
+    now: "kini",
+    suggested: "Cadangan harga",
+    atTarget: "Sudah mencapai atau melebihi sasaran margin.",
+    reasons: "Kemungkinan sebab",
+    advice: "Apa perlu dibuat",
+    reaches: "margin menjadi",
+    writtenBy: "Ditulis oleh",
+    figures: "Angka dikira oleh Insight",
+    target: "Sasaran margin",
+    rounded: "Cadangan harga dibundarkan ke RM 0.10 berikutnya",
+    product: "Produk",
+    profit: "Untung seunit",
+    atTargetShort: "Capai sasaran",
+    cut: (name: string, p: number) => `Kurangkan ${name} sebanyak ${p}%`,
+    saves: "jimat",
+    perItem: "seunit",
+    figuresNote: "Dikira oleh kod daripada harga yang anda simpan. Nasihat di bawah menerangkan angka ini; ia tidak mengubahnya.",
+    sellsShort: "Jual",
+    costShort: "kos",
+    profitShort: "untung",
+  },
+} as const;
+
+export default function AiAdvisor({
+  state,
+  costings,
+  markets,
+}: {
+  state: CostingState;
+  costings: ProductCosting[];
+  markets: MarketRef[];
+}) {
+  const [language, setLanguage] = useState<Language>("en");
+  const [targetStr, setTargetStr] = useState("40");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<AnalyzeResponse | null>(null);
+
+  const target = parseNum(targetStr);
+  const validTarget = target !== null && target > 0 && target < 95;
+  const priced = costings.filter((c) => c.sellingPrice > 0);
+
+  async function analyze() {
+    if (!validTarget || priced.length === 0) return;
+    setLoading(true);
+    setResult(null);
+    try {
+      const body = buildAnalyzeRequest(state, priced, markets, language, target as number);
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as AnalyzeResponse;
+      setResult(data);
+    } catch {
+      setResult({ ok: false, error: "gemini_error", message: "Could not reach the analysis service. Check your connection and try again." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const t = T[result?.ok ? result.language : language];
+  const tl = T[language];
+  // Same 3 products the advice route picks (lowest margin first).
+  const weakest = lowestMargins(priced, 3);
+  const COST_CUT_PCT = 10;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="card p-5">
+        <p className="max-w-2xl text-sm text-muted">
+          Insight works out the costs, margins and suggested prices. Gemini only writes the explanation. Only
+          product names, prices and costs are sent. The API key stays on the server.
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <fieldset className="field-label">
+            <legend className="mb-1.5">Language</legend>
+            <div className="inline-flex overflow-hidden rounded-md border border-line-strong" role="group">
+              {(["en", "ms"] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={language === l}
+                  onClick={() => setLanguage(l)}
+                  className={`px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                    language === l ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
+                  }`}
+                >
+                  {l === "en" ? "English" : "Bahasa Melayu"}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="field-label">
+            Target margin (%)
+            <input className="field w-24 text-right" inputMode="decimal" value={targetStr} onChange={(e) => setTargetStr(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            onClick={analyze}
+            disabled={loading || !validTarget || priced.length === 0}
+            className="btn btn-primary"
+          >
+            {loading ? "Writing advice…" : "Check my prices"}
+          </button>
+        </div>
+        {!validTarget && <p className="mt-3 text-sm text-loss">Target margin must be between 1% and 94%.</p>}
+        {priced.length === 0 && <p className="mt-3 text-sm text-muted">Add a product with a selling price first.</p>}
+      </div>
+
+      {weakest.length > 0 && (
+        <section className="card overflow-x-auto" aria-labelledby="figures-heading" lang={language}>
+          <div className="px-4 pt-4 sm:px-5">
+            <h3 id="figures-heading" className="label">{tl.figures}</h3>
+            <p className="mt-1 text-sm text-muted">{tl.figuresNote}</p>
+          </div>
+          <table className="ledger mt-2 md:min-w-[720px]">
+            <thead>
+              <tr>
+                <th scope="col">{tl.product}</th>
+                <th scope="col" className="num hidden md:table-cell">{tl.price}</th>
+                <th scope="col" className="num hidden md:table-cell">{tl.cost}</th>
+                <th scope="col" className="num hidden md:table-cell">{tl.profit}</th>
+                <th scope="col" className="num">{tl.margin}</th>
+                <th scope="col" className="num hidden sm:table-cell">
+                  {tl.suggested}
+                  {validTarget && <span className="font-normal"> ({target}%)</span>}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {weakest.map((c, i) => {
+                const atTarget = validTarget && (c.marginPct as number) >= (target as number);
+                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target as number) : null;
+                const cut = costCut(c, COST_CUT_PCT);
+                return (
+                  <tr key={c.productId}>
+                    <td>
+                      <span className="font-medium">
+                        {i + 1}. {c.name}
+                      </span>
+                      {/* Small screens: the three money columns fold in here. */}
+                      <span className="mt-0.5 block text-xs text-muted md:hidden">
+                        {tl.sellsShort} {rm(c.sellingPrice)} · {tl.costShort} {rm(c.costPerItem)} ·{" "}
+                        <span className={c.grossProfit < 0 ? "text-loss" : ""}>
+                          {tl.profitShort} {rm(c.grossProfit)}
+                        </span>
+                      </span>
+                      {/* Very small screens: the suggested price folds in too. */}
+                      {validTarget && (
+                        <span className="mt-0.5 block text-xs sm:hidden">
+                          {atTarget || suggested === null ? (
+                            <span className="text-muted">{tl.atTargetShort}</span>
+                          ) : (
+                            <>
+                              {tl.suggested} ({target}%){" "}
+                              <span className="font-semibold">{rm(suggested)}</span>
+                              <span className="text-muted">
+                                , {tl.reaches} {pct(marginPct(suggested, c.costPerItem))}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {cut && (
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {tl.cut(cut.ingredientName, cut.cutPct)}: {tl.saves} {rm(cut.savingPerItem)} {tl.perItem},{" "}
+                          {tl.reaches} {pct(cut.marginPctAfter)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="num hidden md:table-cell">{rm(c.sellingPrice)}</td>
+                    <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
+                    <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>{rm(c.grossProfit)}</td>
+                    <td className="num">
+                      <MarginPill value={c.marginPct} />
+                    </td>
+                    <td className="num hidden sm:table-cell">
+                      {!validTarget ? (
+                        "—"
+                      ) : atTarget || suggested === null ? (
+                        <span className="text-muted">{tl.atTargetShort}</span>
+                      ) : (
+                        <>
+                          <span className="font-semibold">{rm(suggested)}</span>
+                          <span className="block text-xs text-muted">
+                            {tl.reaches} {pct(marginPct(suggested, c.costPerItem))}
+                          </span>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {result && !result.ok && (
+        <div
+          role="alert"
+          className={`rounded-lg border px-4 py-3 text-sm ${
+            result.error === "missing_key" ? "border-butter bg-butter-soft" : "border-loss/30 bg-loss-soft text-loss"
+          }`}
+        >
+          <p>{result.message}</p>
+          {result.error === "missing_key" && (
+            <p className="mt-2 text-xs text-muted">
+              Create <code className="rounded bg-surface px-1 text-ink">.env.local</code> in the project root with{" "}
+              <code className="rounded bg-surface px-1 text-ink">GEMINI_API_KEY=your-key</code>, then restart{" "}
+              <code className="rounded bg-surface px-1 text-ink">npm run dev</code>.
+            </p>
+          )}
+        </div>
+      )}
+
+      {result?.ok && (
+        <article
+          className="card max-w-3xl p-6 sm:p-8"
+          lang={result.language === "ms" ? "ms" : "en"}
+          aria-labelledby="advice-heading"
+        >
+          <h3 id="advice-heading" className="label">{t.note}</h3>
+
+          {result.summary && <p className="mt-3 text-[1.0625rem] leading-relaxed">{result.summary}</p>}
+
+          <h4 className="mt-7 text-sm font-semibold text-muted">{t.weakest}</h4>
+          <ol className="mt-3 flex flex-col gap-4">
+            {result.products.map((p, i) => {
+              const low = p.marginPct !== null && p.marginPct < LOW_MARGIN_PCT;
+              return (
+                <li key={p.name} className="rounded-lg border border-line p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="font-semibold">
+                        {i + 1}. {p.name}
+                      </p>
+                      <p className="mt-1 text-sm text-muted">
+                        {t.price} {rm(p.sellingPrice)} · {t.cost} {rm(p.costPerItem)} · {t.margin}{" "}
+                        <span className={low ? "font-semibold text-loss" : "font-semibold text-ink"}>{pct(p.marginPct)}</span>
+                      </p>
+                    </div>
+                    {/* The figure to act on */}
+                    <div className="rounded-lg bg-butter-soft px-4 py-2.5 text-right">
+                      {p.alreadyAtTarget || p.suggestedPrice === null ? (
+                        <p className="max-w-[14rem] text-sm">{t.atTarget}</p>
+                      ) : (
+                        <>
+                          <p className="text-xs font-medium text-muted">{t.suggested}</p>
+                          <p className="text-2xl font-semibold leading-tight">{rm(p.suggestedPrice)}</p>
+                          <p className="text-xs text-muted">
+                            {t.now} {rm(p.sellingPrice)} · {t.reaches}{" "}
+                            <span className="font-semibold text-gain">{pct(p.marginAtSuggestedPct)}</span>
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {p.reasons.length > 0 && (
+                    <>
+                      <p className="mt-4 text-xs font-semibold text-muted">{t.reasons}</p>
+                      <ul className="ml-5 mt-1 list-disc text-sm leading-relaxed">
+                        {p.reasons.map((r, j) => <li key={j}>{r}</li>)}
+                      </ul>
+                    </>
+                  )}
+                  {p.advice && (
+                    <>
+                      <p className="mt-3 text-xs font-semibold text-muted">{t.advice}</p>
+                      <p className="mt-1 text-sm leading-relaxed">{p.advice}</p>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
+          <footer className="mt-6 border-t border-line pt-3 text-xs text-muted">
+            <p>
+              {t.writtenBy} Gemini ({result.model}). {t.figures}.
+            </p>
+            <p>
+              {t.target} {result.targetMarginPct}% · {t.rounded}.
+            </p>
+          </footer>
+        </article>
+      )}
+    </div>
+  );
+}

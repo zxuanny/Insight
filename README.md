@@ -20,6 +20,64 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Products & AI advisor
+
+`/products` costs each product from its recipe (packaging included), shows
+gross profit and margin (below 30% in red), runs what-if price changes, and
+compares your ingredient prices with PriceCatcher. Data is stored in the
+browser (localStorage) and starts with demo bakery data. All maths is in
+`lib/costing/calc.ts`.
+
+The **AI advisor** tab calls `app/api/analyze/route.ts`, which picks the 3
+weakest margins and target-margin prices in code and asks Google Gemini only
+to explain them (English or Bahasa Melayu). To enable it, create `.env.local`
+in the project root (it is git-ignored):
+
+```bash
+GEMINI_API_KEY=your-key-from-aistudio.google.com
+# optional, defaults to gemini-flash-latest
+# GEMINI_MODEL=gemini-2.5-flash
+```
+
+Then restart `npm run dev`. The key is only read on the server. Without it,
+the tab shows a setup message and everything else keeps working.
+
+## Updating prices
+
+The Market Prices page reads `data/market_prices.json`, which
+`scripts/update_prices.py` builds from DOSM's
+[PriceCatcher](https://open.dosm.gov.my/data-catalogue/pricecatcher) data (CC BY 4.0).
+
+**Run it manually** (Windows uses `py`; elsewhere use `python`):
+
+```bash
+py -m pip install -r scripts/requirements.txt
+py scripts/update_prices.py
+```
+
+To be safe, run it after 9pm MYT. DOSM overwrites the current month's file
+daily with data up to the previous day. The catalogue says around 12:00 MYT,
+but the file server's timestamps have shown 20:00 MYT. The script:
+
+- downloads the current and previous month's files into `.pricecatcher_cache/`
+  (git-ignored), skipping files whose `Last-Modified` header hasn't changed;
+- downloads `lookup_item` and `lookup_premise` fresh on every run;
+- uses only market premises (supermarkets, hypermarkets, mini markets, sundry
+  shops, wet markets, wholesalers) for ingredient prices, and only restaurant,
+  food-court and Medan Selera premises for ready-drink selling prices;
+- uses only nationwide survey days (at least half of all states), and drops any
+  item group with fewer than 3 such days in the last 30 days. Dropped groups and
+  the reason are written to the JSON and printed. Nothing is estimated or filled in.
+
+Item codes and groups are configured at the top of the script.
+
+**Daily workflow.** `.github/workflows/update-prices.yml` runs the same script
+twice a day, at 05:00 UTC (13:00 MYT) and 13:00 UTC (21:00 MYT), so either
+upload time is caught on the same day. Each run skips downloads that haven't
+changed (`Last-Modified`) and commits `data/market_prices.json` only if it
+changed. It can also be started by hand from the Actions tab
+(`workflow_dispatch`).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

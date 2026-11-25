@@ -1,0 +1,54 @@
+name: Update Market Prices
+
+on:
+  schedule:
+    # Twice daily: 05:00 UTC = 13:00 MYT and 13:00 UTC = 21:00 MYT (UTC+8).
+    # DOSM updates the current month's file daily (documented ~12:00 MYT, but
+    # the file server's Last-Modified has shown 12:00 GMT = 20:00 MYT). The
+    # script skips unchanged files via Last-Modified, and the commit step only
+    # commits when market_prices.json changed.
+    - cron: "0 5 * * *"
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('scripts/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Run price update script
+        run: python scripts/update_prices.py
+
+      - name: Commit and push if data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/market_prices.json
+          if git diff --cached --quiet; then
+            echo "No changes to market_prices.json — skipping commit."
+          else
+            git commit -m "chore: update market prices [skip ci]"
+            git push
+          fi
