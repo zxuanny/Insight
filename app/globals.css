@@ -1,26 +1,326 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Warm bakery palette. Light only.
+ * crust (brown)   = primary: buttons, links, focus
+ * tan             = cost in charts
+ * butter (yellow) = highlights; the headline number on the espresso block
+ * rise (orange-red) = thin profit, price rises in charts. Text uses the
+ *                     darker `loss` shade (#D9572B is only 3.9:1 on white).
+ * gain (green)    = healthy profit, price drops
+ * Contrast (WCAG): loss on white 6.4, loss on loss-soft 5.2, gain on white
+ * 5.0, gain-strong on gain-soft 5.1, cream on espresso 13.4, butter-bright on
+ * espresso 8.6, espresso-muted on espresso 10.5. Chart colours >= 3:1 on white.
+ */
+@theme {
+  --color-cream: #faf6ee;
+  --color-surface: #ffffff;
+  --color-ink: #2b1d14;
+  --color-muted: #6b5a4c;
+  --color-line: #ebe3d5;
+  --color-line-strong: #d9ccb8;
+  --color-field: #9a8670;
+  --color-crust: #8a4b23;
+  --color-crust-dark: #6e3a19;
+  --color-crust-soft: #f4e8dc;
+  --color-tan: #e3cdb4;
+  --color-butter: #e9b949;
+  --color-butter-bright: #f2c14e;
+  --color-butter-soft: #fbf1d6;
+  --color-espresso: #3b2418;
+  --color-espresso-muted: #e8d9c5;
+  --color-rise: #d9572b;
+  --color-loss: #a93a17;
+  --color-loss-soft: #fbe3da;
+  --color-gain: #2f7d4f;
+  --color-gain-strong: #2a6f46;
+  --color-gain-soft: #dff0e5;
+  --color-flat: #948676;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-cream);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  /* Figures line up in every table and total. */
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-crust);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Brown focus ring would vanish on the dark block. */
+.bg-espresso :focus-visible {
+  outline-color: var(--color-butter-bright);
+}
+
+/* Segments inside a clipped bar: draw the focus ring inside them. */
+.seg:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+  border-radius: 2px;
+}
+
+/* ---- Motion ----------------------------------------------------------- */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Bars grow from the left on first render; --delay staggers rows. */
+.anim-grow {
+  transform-origin: left center;
+  animation: grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+.anim-fade {
+  animation: fade-in 450ms ease-out both;
+  animation-delay: var(--delay, 0ms);
+}
+/* Live updates (what-if) glide instead of jumping. */
+.smooth-width {
+  transition: width 300ms ease-out, background-color 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-grow,
+  .anim-fade {
+    animation: none;
+  }
+  .smooth-width,
+  .tip,
+  .spark-zoom {
+    transition: none !important;
+  }
+}
+
+/* ---- Tooltips --------------------------------------------------------- */
+.tip {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--color-espresso);
+  color: var(--color-cream);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.15rem;
+  box-shadow: 0 4px 14px rgb(43 29 20 / 0.2);
+  transition: opacity 150ms ease-out;
+}
+
+@layer components {
+  /* Surfaces */
+  .card {
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(43 29 20 / 0.04), 0 2px 6px rgb(43 29 20 / 0.03);
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  @media (min-width: 640px) {
+    .page-title {
+      font-size: 2.375rem;
+    }
+  }
+
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  /* Small heading above a block, e.g. "Advice" */
+  .label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-crust);
+  }
+
+  /* Form fields */
+  .field {
+    border: 1px solid var(--color-field);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    padding: 0.45rem 0.65rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .field:focus-visible {
+    outline-offset: 0;
+    border-color: var(--color-crust);
+  }
+  .field-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    padding: 0.45rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-crust-soft);
+    border-color: var(--color-field);
+  }
+  .btn-primary {
+    border-color: var(--color-crust);
+    background: var(--color-crust);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-crust-dark);
+    border-color: var(--color-crust-dark);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-sm {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+  }
+  .btn-pressed,
+  .btn-pressed:hover:not(:disabled) {
+    border-color: var(--color-crust);
+    background: var(--color-crust-soft);
+    color: var(--color-crust-dark);
+  }
+
+  /* Text-only actions (Edit, Delete, links) */
+  .text-action {
+    color: var(--color-crust);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: transparent;
+    transition: text-decoration-color 120ms;
+  }
+  .text-action:hover:not(:disabled) {
+    text-decoration-color: currentColor;
+  }
+  .text-action:disabled {
+    color: var(--color-muted);
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Tables. Child selectors so a nested table keeps its own styling. */
+  .ledger {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .ledger > thead > tr > th {
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.7rem 1rem;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+  .ledger > tbody > tr > :is(td, th) {
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.8rem 1rem;
+    vertical-align: middle;
+  }
+  .ledger > tbody > tr:last-child > :is(td, th) {
+    border-bottom: 0;
+  }
+  .ledger .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* Tags and chips */
+  .tag {
+    display: inline-block;
+    border-radius: 4px;
+    background: var(--color-cream);
+    border: 1px solid var(--color-line);
+    padding: 0 0.35rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.15rem;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+  .tag-loss {
+    border-color: transparent;
+    background: var(--color-loss-soft);
+    color: var(--color-loss);
+  }
+  .chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  .chip-daily {
+    background: var(--color-butter-soft);
+    color: #7a5310;
+  }
+  .chip-weekly {
+    background: var(--color-crust-soft);
+    color: var(--color-crust-dark);
+  }
 }

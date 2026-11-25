@@ -1,0 +1,343 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, useState, type ReactNode } from "react";
+import { LOW_MARGIN_PCT, applyPriceChange, costAll } from "@/lib/costing/calc";
+import { demoState } from "@/lib/costing/demo";
+import { newId, useCostingState } from "@/lib/costing/store";
+import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import CostBar, { CostBarLegend } from "../ui/CostBar";
+import Kpi from "../ui/Kpi";
+import MarginPill from "../ui/MarginPill";
+import ProductIcon from "../ui/ProductIcon";
+import AiAdvisor from "./AiAdvisor";
+import CostBreakdown from "./CostBreakdown";
+import IngredientsPanel, { Badge } from "./IngredientsPanel";
+import ProductEditor from "./ProductEditor";
+import WhatIfPanel from "./WhatIfPanel";
+import { pct, rm } from "./format";
+
+type Tab = "products" | "ingredients" | "whatif" | "ai";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "products", label: "Products" },
+  { id: "ingredients", label: "Ingredients & packaging" },
+  { id: "whatif", label: "What if prices change" },
+  { id: "ai", label: "Pricing advice" },
+];
+
+/** `/products?tab=ai` opens that tab (used by the homepage shortcut). The
+ *  first client render is the loading shell, which doesn't use the tab, so
+ *  reading the URL here can't cause a hydration mismatch. */
+function tabFromUrl(): Tab {
+  if (typeof window === "undefined") return "products";
+  const t = new URLSearchParams(window.location.search).get("tab");
+  return TABS.some((x) => x.id === t) ? (t as Tab) : "products";
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}
+    >
+      <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export default function ProductsClient({
+  markets,
+  marketSource,
+}: {
+  markets: MarketRef[];
+  marketSource: string;
+}) {
+  const { state, update } = useCostingState();
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
+  // undefined = closed, null = new product
+  const [editing, setEditing] = useState<Product | null | undefined>(undefined);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  // Bumped by "Reset all data" so the advice tab drops its on-screen result.
+  const [adviceKey, setAdviceKey] = useState(0);
+
+  if (!state) {
+    return (
+      <Shell>
+        <p className="text-sm text-muted">Loading your products…</p>
+      </Shell>
+    );
+  }
+
+  const costings = costAll(state);
+  const costingById = new Map(costings.map((c) => [c.productId, c]));
+  const usage = new Map<string, string[]>();
+  for (const p of state.products) {
+    for (const l of p.recipe) {
+      const names = usage.get(l.ingredientId) ?? [];
+      if (!names.includes(p.name)) usage.set(l.ingredientId, [...names, p.name]);
+    }
+  }
+  const hasData = state.products.length > 0 || state.ingredients.length > 0;
+  const lowCount = costings.filter((c) => c.lowMargin).length;
+  const avgMargin =
+    costings.length && costings.every((c) => c.marginPct !== null)
+      ? costings.reduce((s, c) => s + (c.marginPct as number), 0) / costings.length
+      : null;
+
+  function saveProduct(p: Omit<Product, "id"> & { id?: string }) {
+    update((s) => ({
+      ...s,
+      products: p.id
+        ? s.products.map((x) => (x.id === p.id ? { ...p, id: x.id, demo: undefined } : x))
+        : [...s.products, { ...p, id: newId("prd") }],
+    }));
+    setEditing(undefined);
+  }
+
+  function saveIngredient(i: Omit<Ingredient, "id"> & { id?: string }) {
+    update((s) => ({
+      ...s,
+      ingredients: i.id
+        ? s.ingredients.map((x) => (x.id === i.id ? { ...i, id: x.id, demo: undefined } : x))
+        : [...s.ingredients, { ...i, id: newId("ing") }],
+    }));
+  }
+
+  /** Wipe everything: all products and ingredients (saved as empty, so the
+   *  starting menu does not come back on reload) and any advice on screen
+   *  (advice is never saved; remounting the tab forgets it). */
+  function resetAll() {
+    if (
+      !confirm(
+        "Reset all data?\n\nThis deletes ALL your products and ingredients, and clears any pricing advice on screen. It cannot be undone. You can load the starting bakery menu again afterwards.",
+      )
+    )
+      return;
+    update((): CostingState => ({ version: 1, products: [], ingredients: [] }));
+    setEditing(undefined);
+    setExpanded(null);
+    setAdviceKey((k) => k + 1);
+  }
+
+  function resetDemo() {
+    if (!confirm("Replace ALL your products and ingredients with the starting bakery menu?")) return;
+    update(() => demoState());
+    setEditing(undefined);
+  }
+
+  return (
+    <Shell>
+      <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Kpi accent="brown" label="Products" value={String(state.products.length)} />
+        <Kpi accent="green" label="Average margin" value={pct(avgMargin)} />
+        <Kpi
+          accent="rise"
+          label={`Below ${LOW_MARGIN_PCT}% margin`}
+          value={String(lowCount)}
+          tone={lowCount > 0 ? "loss" : undefined}
+        />
+      </dl>
+
+      {/* Tabs */}
+      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Sections">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+              tab === t.id ? "border-crust text-crust-dark" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "products" && (
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-muted">
+                  Cost per item includes packaging. Margin = profit per item ÷ selling price. Click a product to
+                  see where its cost goes.
+                </p>
+                <CostBarLegend />
+              </div>
+              <button type="button" onClick={() => setEditing(null)} className="btn btn-primary">
+                Add product
+              </button>
+            </div>
+
+            {editing !== undefined && (
+              <ProductEditor
+                key={editing?.id ?? "new"}
+                product={editing}
+                ingredients={state.ingredients}
+                onSave={saveProduct}
+                onCancel={() => setEditing(undefined)}
+              />
+            )}
+
+            <div className="card overflow-x-auto">
+              <table className="ledger md:min-w-[720px]">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col" className="num hidden md:table-cell">Selling price</th>
+                    <th scope="col" className="num hidden md:table-cell">Cost per item</th>
+                    <th scope="col" className="num hidden md:table-cell">Profit per item</th>
+                    <th scope="col" className="num">Margin</th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.products.map((p, idx) => {
+                    const c = costingById.get(p.id)!;
+                    const open = expanded === p.id;
+                    return (
+                      <Fragment key={p.id}>
+                        <tr className={open ? "bg-cream/70" : "hover:bg-cream/50"}>
+                          <td className="md:w-[38%]">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <button
+                                type="button"
+                                onClick={() => setExpanded(open ? null : p.id)}
+                                aria-expanded={open}
+                                aria-controls={`breakdown-${p.id}`}
+                                className="flex items-center gap-2 rounded text-left font-semibold hover:text-crust"
+                              >
+                                <Chevron open={open} />
+                                <ProductIcon productId={p.id} size={28} />
+                                {p.name}
+                                <span className="sr-only">, {open ? "hide" : "show"} cost breakdown</span>
+                              </button>
+                              {c.lines.length === 0 ? (
+                                <Badge tone="red">No recipe yet</Badge>
+                              ) : (
+                                !c.complete && <Badge tone="red">Check recipe</Badge>
+                              )}
+                            </div>
+                            <div className="mt-2 max-w-xs pl-[58px]">
+                              <CostBar
+                                price={c.sellingPrice}
+                                cost={c.costPerItem}
+                                name={p.name}
+                                height="h-2.5"
+                                delay={idx * 60}
+                              />
+                            </div>
+                            {/* Small screens: the three money columns fold in here. */}
+                            <p className="mt-1.5 pl-[58px] text-xs text-muted md:hidden">
+                              Sells {rm(p.sellingPrice)} · cost {rm(c.costPerItem)} ·{" "}
+                              <span className={c.grossProfit < 0 ? "text-loss" : ""}>profit {rm(c.grossProfit)}</span>
+                            </p>
+                          </td>
+                          <td className="num hidden md:table-cell">{rm(p.sellingPrice)}</td>
+                          <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
+                          <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>{rm(c.grossProfit)}</td>
+                          <td className="num">
+                            <MarginPill value={c.marginPct} />
+                          </td>
+                          <td className="num px-2 md:px-4">
+                            <button type="button" onClick={() => setEditing(p)} className="text-action px-1.5">
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Delete ${p.name}?`)) update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id) }));
+                              }}
+                              className="text-action px-1.5"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr id={`breakdown-${p.id}`} className="bg-cream/70">
+                            <td colSpan={6} className="px-3 pb-5 pt-1 sm:px-5">
+                              <div className="rounded-lg border border-line bg-surface p-4 sm:p-5">
+                                <h3 className="label mb-2">Where the cost of one {p.name} goes</h3>
+                                <CostBreakdown c={c} />
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {state.products.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-muted">
+                        No products yet. Add your first product.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab === "ingredients" && (
+          <IngredientsPanel
+            ingredients={state.ingredients}
+            markets={markets}
+            usage={usage}
+            onSave={saveIngredient}
+            onDelete={(id) => update((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }))}
+          />
+        )}
+
+        {tab === "whatif" && (
+          <WhatIfPanel state={state} onApply={(id, change) => update((s) => applyPriceChange(s, id, change))} />
+        )}
+
+        {tab === "ai" && <AiAdvisor key={adviceKey} state={state} costings={costings} markets={markets} />}
+      </div>
+
+      <footer className="mt-12 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-4 text-xs text-muted">
+        <div className="flex flex-col gap-1">
+          <p>Saved in this browser only. Clearing your browser data removes it.</p>
+          <p>
+            Market prices: {markets.length > 0 ? marketSource : "not available"} ·{" "}
+            <Link href="/market-prices" className="text-action text-xs">
+              see all market prices
+            </Link>
+          </p>
+          <p>
+            <button type="button" onClick={resetDemo} className="text-action text-xs">
+              Load the starting bakery menu
+            </button>
+          </p>
+        </div>
+        {hasData && (
+          <button type="button" onClick={resetAll} className="btn btn-sm">
+            Reset all data
+          </button>
+        )}
+      </footer>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-8">
+        <h1 className="page-title">Products &amp; costing</h1>
+        <p className="mt-2 text-muted">Cost per item, profit per item and margin for everything you sell.</p>
+      </div>
+      {children}
+    </div>
+  );
+}

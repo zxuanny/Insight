@@ -20,6 +20,9 @@
 # production
 /build
 
+# PriceCatcher downloads (scripts/update_prices.py)
+/.pricecatcher_cache/
+
 # misc
 .DS_Store
 *.pem

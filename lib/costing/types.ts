@@ -1,0 +1,57 @@
+/** Units a user can buy or use an ingredient in. */
+export const UNITS = ["g", "kg", "ml", "l", "biji", "pcs"] as const;
+export type Unit = (typeof UNITS)[number];
+
+export type Ingredient = {
+  id: string;
+  name: string;
+  /** Price paid for one pack, in RM. */
+  purchasePrice: number;
+  /** Size of one pack, in packUnit (e.g. 227 g, 1 kg, 30 biji, 100 pcs). */
+  packSize: number;
+  packUnit: Unit;
+  /** Packaging (box, bag, cup) is costed like any other ingredient. */
+  isPackaging?: boolean;
+  /** `group` of a matching ingredient in data/market_prices.json, if any. */
+  marketGroup?: string;
+  /** True while the row is untouched demo data. */
+  demo?: boolean;
+};
+
+export type RecipeLine = {
+  ingredientId: string;
+  quantity: number;
+  unit: Unit;
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  /** Selling price of one item, in RM. */
+  sellingPrice: number;
+  /** Number of items one batch of the recipe makes. */
+  batchYield: number;
+  /** Quantities for one batch. */
+  recipe: RecipeLine[];
+  demo?: boolean;
+};
+
+export type CostingState = {
+  version: 1;
+  ingredients: Ingredient[];
+  products: Product[];
+};
+
+/** A market price from data/market_prices.json, reduced to what costing needs. */
+export type MarketRef = {
+  group: string;
+  name: string;
+  /** Unit label from PriceCatcher, e.g. "227g", "30 biji". */
+  unitLabel: string;
+  /** Parsed pack, or null if the label can't be converted (then no button). */
+  packSize: number | null;
+  packUnit: Unit | null;
+  price: number;
+  asOf: string | null;
+  changePct: number;
+};
