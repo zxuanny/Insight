@@ -43,6 +43,10 @@ export default function CostBreakdown({ c }: { c: ProductCosting }) {
   const starts = segments.map((_, i) => segments.slice(0, i).reduce((s, x) => s + x.share, 0));
   const tipFor = active === null ? null : segments.findIndex((s) => s.key === active);
 
+  if (!c.hasRecipe) {
+    return <p className="text-sm text-muted">No recipe yet. Edit the product and add its ingredients to see the cost.</p>;
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">

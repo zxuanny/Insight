@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LOW_MARGIN_PCT, changedPrice, whatIf } from "@/lib/costing/calc";
+import { changedPrice, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
 import { parseNum, pct, rm } from "./format";
 
@@ -24,28 +24,28 @@ const clamp = (m: number | null) => (m === null ? 0 : Math.min(Math.max(m, 0), 1
 
 /** "Now" and "After" margins as two bars on the same 0–100% scale, with the
  *  target margin marked. */
-function MarginPair({ before, after }: { before: number | null; after: number | null }) {
+function MarginPair({ before, after, target }: { before: number | null; after: number | null; target: number }) {
   const rows = [
     { key: "Now", value: before, bar: "bg-line-strong", text: "text-muted" },
     {
       key: "After",
       value: after,
-      bar: after !== null && after < LOW_MARGIN_PCT ? "bg-rise" : "bg-gain",
-      text: after !== null && after < LOW_MARGIN_PCT ? "font-semibold text-loss" : "font-semibold text-gain",
+      bar: after !== null && after < target ? "bg-rise" : "bg-gain",
+      text: after !== null && after < target ? "font-semibold text-loss" : "font-semibold text-gain",
     },
   ];
   return (
     <div
       className="relative flex flex-col gap-1.5"
       role="img"
-      aria-label={`Margin now ${pct(before)}, after the change ${pct(after)}. Target ${LOW_MARGIN_PCT}%.`}
+      aria-label={`Margin now ${pct(before)}, after the change ${pct(after)}. Target ${target}%.`}
     >
       {rows.map((r) => (
         <div key={r.key} className="flex items-center gap-2 text-xs" aria-hidden="true">
           <span className="w-9 shrink-0 text-muted">{r.key}</span>
           <div className="relative h-2.5 flex-1 rounded-full bg-cream">
             <div className={`smooth-width h-full rounded-full ${r.bar}`} style={{ width: `${clamp(r.value)}%` }} />
-            <div className="absolute -top-1 -bottom-1 w-px bg-ink/60" style={{ left: `${LOW_MARGIN_PCT}%` }} />
+            <div className="absolute -top-1 -bottom-1 w-px bg-ink/60" style={{ left: `${target}%` }} />
           </div>
           <span className={`w-12 shrink-0 text-right ${r.text}`}>{pct(r.value)}</span>
         </div>
@@ -85,6 +85,7 @@ export default function WhatIfPanel({
     () => used.find((i) => i.id === "ing-butter")?.id ?? used[0]?.id ?? "",
   );
   const [pctStr, setPctStr] = useState("10");
+  const target = marginTarget(state);
 
   const selected = used.find((i) => i.id === ingredientId) ?? used[0];
   const change = parseNum(pctStr);
@@ -197,14 +198,14 @@ export default function WhatIfPanel({
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
-                    <MarginPair before={r.before.marginPct} after={r.after.marginPct} />
+                    <MarginPair before={r.before.marginPct} after={r.after.marginPct} target={target} />
                   </div>
                   <PtsChip pts={r.marginChangePts} />
                 </div>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted">Bars show margin from 0 to 100%. The thin line marks {LOW_MARGIN_PCT}%.</p>
+          <p className="text-xs text-muted">Bars show margin from 0 to 100%. The thin line marks {target}%.</p>
         </>
       )}
     </div>

@@ -23,10 +23,13 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 ## Products & AI advisor
 
 `/products` costs each product from its recipe (packaging included), shows
-gross profit and margin (below 30% in red), runs what-if price changes, and
-compares your ingredient prices with PriceCatcher. Data is stored in the
-browser (localStorage) and starts with demo bakery data. All maths is in
-`lib/costing/calc.ts`.
+gross profit and margin (below the healthy margin target in red), runs what-if
+price changes, and compares your ingredient prices with PriceCatcher. The
+**Healthy margin target** (default 65%) is one setting on `/products`, saved
+in localStorage, and every page reads it. Average, highest and lowest margin
+count fully costed products only; a product with no recipe shows "—". Data is
+stored in the browser (localStorage) and starts with demo bakery data. All
+maths is in `lib/costing/calc.ts`.
 
 The **AI advisor** tab calls `app/api/analyze/route.ts`, which picks the 3
 weakest margins and target-margin prices in code and asks Google Gemini only

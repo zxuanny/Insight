@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { LOW_MARGIN_PCT } from "@/lib/costing/calc";
 
 const rm = (n: number) => `RM ${n.toFixed(2)}`;
 
 /**
  * One bar = the selling price. Light tan part = cost per item, the rest =
  * profit (green if healthy, orange-red if the margin is below target). A thin
- * mark shows where cost would have to stop for a LOW_MARGIN_PCT margin.
+ * mark shows where cost would have to stop to reach the `target` margin.
+ * `cost` null (no recipe yet) draws an empty grey bar.
  *
  * Grows in on first render (`delay` staggers rows). Hover, tap or keyboard
  * focus shows a tooltip with the figures; the same figures are its label for
@@ -15,25 +15,29 @@ const rm = (n: number) => `RM ${n.toFixed(2)}`;
 export default function CostBar({
   price,
   cost,
+  target,
   name,
   height = "h-3",
   showMark = true,
   delay = 0,
 }: {
   price: number;
-  cost: number;
+  /** Cost per item; null when the product has no recipe yet. */
+  cost: number | null;
+  /** Healthy margin target in % (marginTarget(state)). */
+  target: number;
   /** Product name, read out before the figures. */
   name?: string;
   height?: string;
   showMark?: boolean;
   delay?: number;
 }) {
-  if (!(price > 0)) {
+  if (!(price > 0) || cost === null) {
     return (
       <div
         className={`${height} w-full rounded-full bg-line`}
         role="img"
-        aria-label={`${name ? `${name}: ` : ""}no selling price set`}
+        aria-label={`${name ? `${name}: ` : ""}${cost === null ? "no recipe yet" : "no selling price set"}`}
       />
     );
   }
@@ -42,7 +46,7 @@ export default function CostBar({
   const loss = cost > price;
   const profit = price - cost;
   const margin = (profit / price) * 100;
-  const healthy = margin >= LOW_MARGIN_PCT;
+  const healthy = margin >= target;
   const label =
     `${name ? `${name}: ` : ""}selling price ${rm(price)}, cost ${rm(cost)}, ` +
     (loss ? `loss ${rm(-profit)} per item` : `profit ${rm(profit)}`) +
@@ -73,7 +77,7 @@ export default function CostBar({
         <div
           aria-hidden="true"
           className="absolute -top-1 -bottom-1 w-0.5 rounded bg-ink/70"
-          style={{ left: `calc(${100 - LOW_MARGIN_PCT}% - 1px)` }}
+          style={{ left: `calc(${100 - target}% - 1px)` }}
         />
       )}
       <div
@@ -92,7 +96,7 @@ export default function CostBar({
   );
 }
 
-export function CostBarLegend() {
+export function CostBarLegend({ target }: { target: number }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-label="Chart key">
       <li className="flex items-center gap-1.5">
@@ -102,10 +106,10 @@ export function CostBarLegend() {
         <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gain" /> Profit
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rise" /> Profit below {LOW_MARGIN_PCT}%
+        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rise" /> Profit below {target}%
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-3 w-0.5 rounded bg-ink/70" /> {LOW_MARGIN_PCT}% margin mark
+        <span className="inline-block h-3 w-0.5 rounded bg-ink/70" /> {target}% margin mark
       </li>
     </ul>
   );

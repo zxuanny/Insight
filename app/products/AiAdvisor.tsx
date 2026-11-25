@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import {
-  LOW_MARGIN_PCT,
+  COST_CUT_PCT,
   costCut,
+  isValidTarget,
   lowestMargins,
   marginPct,
+  marginSummary,
   priceForTargetMargin,
   type ProductCosting,
 } from "@/lib/costing/calc";
 import MarginPill from "../ui/MarginPill";
+import TargetSetting from "./TargetSetting";
 import {
   buildAnalyzeRequest,
   type AnalyzeResponse,
   type Language,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
-import { parseNum, pct, rm } from "./format";
+import { pct, rm } from "./format";
 
 const T = {
   en: {
@@ -79,26 +82,30 @@ export default function AiAdvisor({
   state,
   costings,
   markets,
+  target,
+  onTargetChange,
 }: {
   state: CostingState;
   costings: ProductCosting[];
   markets: MarketRef[];
+  /** The healthy margin target (one setting for the whole app). */
+  target: number;
+  onTargetChange: (pct: number) => void;
 }) {
   const [language, setLanguage] = useState<Language>("en");
-  const [targetStr, setTargetStr] = useState("40");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
 
-  const target = parseNum(targetStr);
-  const validTarget = target !== null && target > 0 && target < 95;
-  const priced = costings.filter((c) => c.sellingPrice > 0);
+  const validTarget = isValidTarget(target);
+  // Only fully costed products are analysed, like the average/highest/lowest.
+  const { counted: priced, notCounted } = marginSummary(costings);
 
   async function analyze() {
     if (!validTarget || priced.length === 0) return;
     setLoading(true);
     setResult(null);
     try {
-      const body = buildAnalyzeRequest(state, priced, markets, language, target as number);
+      const body = buildAnalyzeRequest(state, priced, markets, language, target);
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -117,7 +124,6 @@ export default function AiAdvisor({
   const tl = T[language];
   // Same 3 products the advice route picks (lowest margin first).
   const weakest = lowestMargins(priced, 3);
-  const COST_CUT_PCT = 10;
 
   return (
     <div className="flex flex-col gap-5">
@@ -146,10 +152,7 @@ export default function AiAdvisor({
               ))}
             </div>
           </fieldset>
-          <label className="field-label">
-            Target margin (%)
-            <input className="field w-24 text-right" inputMode="decimal" value={targetStr} onChange={(e) => setTargetStr(e.target.value)} />
-          </label>
+          <TargetSetting value={target} onChange={onTargetChange} />
           <button
             type="button"
             onClick={analyze}
@@ -159,8 +162,14 @@ export default function AiAdvisor({
             {loading ? "Writing advice…" : "Check my prices"}
           </button>
         </div>
-        {!validTarget && <p className="mt-3 text-sm text-loss">Target margin must be between 1% and 94%.</p>}
-        {priced.length === 0 && <p className="mt-3 text-sm text-muted">Add a product with a selling price first.</p>}
+        {priced.length === 0 && (
+          <p className="mt-3 text-sm text-muted">Add a product with a selling price and a complete recipe first.</p>
+        )}
+        {notCounted > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            {notCounted} product{notCounted === 1 ? "" : "s"} not counted (recipe or price missing).
+          </p>
+        )}
       </div>
 
       {weakest.length > 0 && (
@@ -185,8 +194,8 @@ export default function AiAdvisor({
             </thead>
             <tbody>
               {weakest.map((c, i) => {
-                const atTarget = validTarget && (c.marginPct as number) >= (target as number);
-                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target as number) : null;
+                const atTarget = validTarget && (c.marginPct as number) >= target;
+                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target) : null;
                 const cut = costCut(c, COST_CUT_PCT);
                 return (
                   <tr key={c.productId}>
@@ -228,7 +237,7 @@ export default function AiAdvisor({
                     <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
                     <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>{rm(c.grossProfit)}</td>
                     <td className="num">
-                      <MarginPill value={c.marginPct} />
+                      <MarginPill value={c.marginPct} target={target} />
                     </td>
                     <td className="num hidden sm:table-cell">
                       {!validTarget ? (
@@ -283,7 +292,7 @@ export default function AiAdvisor({
           <h4 className="mt-7 text-sm font-semibold text-muted">{t.weakest}</h4>
           <ol className="mt-3 flex flex-col gap-4">
             {result.products.map((p, i) => {
-              const low = p.marginPct !== null && p.marginPct < LOW_MARGIN_PCT;
+              const low = p.marginPct !== null && p.marginPct < result.targetMarginPct;
               return (
                 <li key={p.name} className="rounded-lg border border-line p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
