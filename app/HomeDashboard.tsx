@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  LOW_MARGIN_PCT,
-  costAll,
-  highestMargin,
-  isFullyCosted,
-  type ProductCosting,
-} from "@/lib/costing/calc";
+import { costAll, marginSummary, marginTarget, type ProductCosting } from "@/lib/costing/calc";
 import { useCostingState } from "@/lib/costing/store";
 import { pct, rm } from "./products/format";
 import ChangeText from "./ui/ChangeText";
@@ -38,9 +32,14 @@ function shortDate(isoDay: string) {
 }
 
 /** Extra profit if every low-margin product were priced to reach exactly
- *  LOW_MARGIN_PCT, for 100 of each sold. */
-function upliftPer100(low: ProductCosting[]): number {
-  return low.reduce((sum, c) => sum + (c.costPerItem / (1 - LOW_MARGIN_PCT / 100) - c.sellingPrice) * 100, 0);
+ *  the target margin, for 100 of each sold. */
+function upliftPer100(low: ProductCosting[], target: number): number {
+  return low.reduce((sum, c) => sum + (c.costPerItem / (1 - target / 100) - c.sellingPrice) * 100, 0);
+}
+
+/** "1 product not counted" / "2 products not counted". */
+function notCountedText(k: number) {
+  return `${k} product${k === 1 ? "" : "s"} not counted`;
 }
 
 export default function HomeDashboard({
@@ -66,25 +65,22 @@ export default function HomeDashboard({
     return <p className="text-sm text-muted">Loading your products…</p>;
   }
 
+  const target = marginTarget(state);
   const costings = costAll(state);
   const n = costings.length;
   const low = costings.filter((c) => c.lowMargin);
-  const avgMargin =
-    n && costings.every((c) => c.marginPct !== null)
-      ? costings.reduce((s, c) => s + (c.marginPct as number), 0) / n
-      : null;
-  // Products without a selling price count as lowest.
+  // Average, highest and lowest count fully costed products only.
+  const { counted, notCounted, average: avgMargin, highest, lowest } = marginSummary(costings);
+  const fullyCosted = counted.length;
+  // Products without a known margin (no price or no recipe) come first.
   const lowestFirst = [...costings].sort((a, b) => (a.marginPct ?? -Infinity) - (b.marginPct ?? -Infinity));
-  const uplift = upliftPer100(low);
-  const fullyCosted = costings.filter(isFullyCosted).length;
-  const highest = highestMargin(costings);
-  // lowestFirst puts products without a price first; skip those here.
-  const lowest = lowestFirst.find((c) => c.marginPct !== null) ?? null;
+  const uplift = upliftPer100(low, target);
   const shownProducts = showAll ? lowestFirst : lowestFirst.slice(0, SHOW_PRODUCTS);
 
   const avgNote = (
     <>
-      {n} product{n === 1 ? "" : "s"}, {fullyCosted === n ? (n === 1 ? "fully" : "all fully") : `${fullyCosted} fully`} costed
+      across {fullyCosted} fully costed product{fullyCosted === 1 ? "" : "s"}
+      {notCounted > 0 && <> · {notCountedText(notCounted)}</>}
       {highest && (
         <>
           <br />
@@ -144,10 +140,10 @@ export default function HomeDashboard({
           <>
             <h1 id="headline" className="page-title max-w-3xl">
               <span className="text-butter-bright">{low.length}</span> of your {n} products earn less than{" "}
-              {LOW_MARGIN_PCT}% margin
+              {target}% margin
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
-              Raising {low.length === 1 ? "its price" : "their prices"} to reach {LOW_MARGIN_PCT}% adds about{" "}
+              Raising {low.length === 1 ? "its price" : "their prices"} to reach {target}% adds about{" "}
               <strong className="font-semibold text-cream">RM {Math.round(uplift).toLocaleString("en-MY")}</strong>{" "}
               profit per 100 {low.length === 1 ? "sold" : "of each sold"}.
             </p>
@@ -155,11 +151,12 @@ export default function HomeDashboard({
         ) : (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              All <span className="text-butter-bright">{n}</span> of your products earn at least {LOW_MARGIN_PCT}%
-              margin
+              All <span className="text-butter-bright">{fullyCosted}</span> of your costed products earn at least{" "}
+              {target}% margin
             </h1>
             <p className="mt-4 text-lg text-espresso-muted">
-              Lowest is {lowestFirst[0].name} at {pct(lowestFirst[0].marginPct)}.
+              {lowest && <>Lowest is {lowest.name} at {pct(lowest.marginPct)}.</>}
+              {notCounted > 0 && <> {notCountedText(notCounted)} (recipe or price missing).</>}
             </p>
           </>
         )}
@@ -175,7 +172,7 @@ export default function HomeDashboard({
         />
         <Kpi
           accent="rise"
-          label={`Products below ${LOW_MARGIN_PCT}%`}
+          label={`Products below ${target}%`}
           value={
             <>
               {low.length}
@@ -205,7 +202,7 @@ export default function HomeDashboard({
           </div>
           <p className="mt-1 text-sm text-muted">Each bar is the selling price: cost on the left, profit on the right.</p>
           <div className="mt-3">
-            <CostBarLegend />
+            <CostBarLegend target={target} />
           </div>
 
           {n === 0 ? (
@@ -219,21 +216,29 @@ export default function HomeDashboard({
                       <ProductIcon productId={c.productId} />
                       <span>
                         {c.name}
-                        {c.lines.length === 0 ? (
+                        {!c.hasRecipe ? (
                           <span className="tag tag-loss ml-2">No recipe yet</span>
                         ) : (
                           !c.complete && <span className="tag tag-loss ml-2">Check recipe</span>
                         )}
                       </span>
                     </span>
-                    <MarginPill value={c.marginPct} />
+                    <MarginPill value={c.marginPct} target={target} />
                   </div>
                   <div className="mt-2 pl-10">
-                    <CostBar price={c.sellingPrice} cost={c.costPerItem} name={c.name} delay={idx * 80} />
+                    <CostBar
+                      price={c.sellingPrice}
+                      cost={c.hasRecipe ? c.costPerItem : null}
+                      target={target}
+                      name={c.name}
+                      delay={idx * 80}
+                    />
                   </div>
                   <p className="mt-1.5 pl-10 text-xs text-muted">
-                    Sells at {rm(c.sellingPrice)} · costs {rm(c.costPerItem)} ·{" "}
-                    <span className={c.grossProfit < 0 ? "text-loss" : ""}>profit {rm(c.grossProfit)}</span>
+                    Sells at {rm(c.sellingPrice)} · costs {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
+                    <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
+                      profit {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                    </span>
                   </p>
                 </li>
               ))}

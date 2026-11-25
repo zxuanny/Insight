@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  LOW_MARGIN_PCT,
   compatibleUnits,
   costProduct,
   indexIngredients,
@@ -15,12 +14,15 @@ type DraftLine = { key: number; ingredientId: string; quantity: string; unit: Un
 export default function ProductEditor({
   product,
   ingredients,
+  target,
   onSave,
   onCancel,
 }: {
   /** Null to create a new product. */
   product: Product | null;
   ingredients: Ingredient[];
+  /** Healthy margin target in % (marginTarget(state)). */
+  target: number;
   onSave: (p: Omit<Product, "id"> & { id?: string }) => void;
   onCancel: () => void;
 }) {
@@ -66,6 +68,7 @@ export default function ProductEditor({
       recipe: lines.map((l) => ({ ingredientId: l.ingredientId, quantity: parseNum(l.quantity) ?? 0, unit: l.unit })),
     },
     byId,
+    target,
   );
 
   function addLine() {
@@ -203,13 +206,14 @@ export default function ProductEditor({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-sm">
-          Cost per item <strong className="text-base font-semibold">{rm(preview.costPerItem)}</strong>
+          Cost per item{" "}
+          <strong className="text-base font-semibold">{preview.hasRecipe ? rm(preview.costPerItem) : "—"}</strong>
           <span className="mx-2 text-muted">·</span>
           Margin{" "}
           <strong className={`text-base font-semibold ${preview.lowMargin ? "text-loss" : ""}`}>
             {pct(preview.marginPct)}
           </strong>
-          {preview.lowMargin && <span className="text-loss"> (below {LOW_MARGIN_PCT}%)</span>}
+          {preview.lowMargin && <span className="text-loss"> (below {target}%)</span>}
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} className="btn">

@@ -35,7 +35,7 @@ const ingredients: Ingredient[] = [
 
 const products: Product[] = [
   {
-    id: "prd-croissant", name: "Butter Croissant", sellingPrice: 4.5, batchYield: 12,
+    id: "prd-croissant", name: "Butter Croissant", sellingPrice: 6.9, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 500, unit: "g" },
       { ingredientId: "ing-butter", quantity: 300, unit: "g" },
@@ -47,7 +47,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-eggtart", name: "Egg Tart", sellingPrice: 2.2, batchYield: 12,
+    id: "prd-eggtart", name: "Egg Tart", sellingPrice: 4.2, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 200, unit: "g" },
       { ingredientId: "ing-butter", quantity: 120, unit: "g" },
@@ -59,7 +59,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-muffin", name: "Chocolate Muffin", sellingPrice: 4.0, batchYield: 12,
+    id: "prd-muffin", name: "Chocolate Muffin", sellingPrice: 4.5, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 250, unit: "g" },
       { ingredientId: "ing-sugar", quantity: 150, unit: "g" },
@@ -74,7 +74,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-kayatoast", name: "Kaya Toast", sellingPrice: 2.6, batchYield: 1,
+    id: "prd-kayatoast", name: "Kaya Toast", sellingPrice: 3.5, batchYield: 1,
     recipe: [
       { ingredientId: "ing-bread", quantity: 60, unit: "g" },
       { ingredientId: "ing-kaya", quantity: 25, unit: "g" },
@@ -83,7 +83,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-chickenpuff", name: "Chicken Puff", sellingPrice: 3.0, batchYield: 10,
+    id: "prd-chickenpuff", name: "Chicken Puff", sellingPrice: 3.5, batchYield: 10,
     recipe: [
       { ingredientId: "ing-flour", quantity: 250, unit: "g" },
       { ingredientId: "ing-margarine", quantity: 180, unit: "g" },
@@ -96,7 +96,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-cheesebun", name: "Cheese Bun", sellingPrice: 2.5, batchYield: 10,
+    id: "prd-cheesebun", name: "Cheese Bun", sellingPrice: 4.0, batchYield: 10,
     recipe: [
       { ingredientId: "ing-flour", quantity: 400, unit: "g" },
       { ingredientId: "ing-sugar", quantity: 50, unit: "g" },
@@ -109,7 +109,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-tehtarik", name: "Teh Tarik", sellingPrice: 2.8, batchYield: 1,
+    id: "prd-tehtarik", name: "Teh Tarik", sellingPrice: 3.5, batchYield: 1,
     recipe: [
       { ingredientId: "ing-tea", quantity: 8, unit: "g" },
       { ingredientId: "ing-krimer", quantity: 45, unit: "g" },

@@ -1,5 +1,6 @@
 import { marginPct, priceForTargetMargin } from "@/lib/costing/calc";
 import type {
+  CostCutInput,
   AnalyzeProductInput,
   AnalyzeRequest,
   AnalyzeResponse,
@@ -28,6 +29,15 @@ function isNum(x: unknown): x is number {
 
 function shortText(x: unknown, max = 80): string {
   return typeof x === "string" ? x.slice(0, max) : "";
+}
+
+/** Accept the client's cost-cut scenario only if its figures are sane. */
+function parseCostCut(x: unknown, costPerItem: number): CostCutInput | null {
+  if (!x || typeof x !== "object") return null;
+  const c = x as Partial<CostCutInput>;
+  if (!shortText(c.ingredient) || !isNum(c.cutPct) || !isNum(c.savingPerItem)) return null;
+  if (c.cutPct <= 0 || c.cutPct >= 100 || c.savingPerItem < 0 || c.savingPerItem > costPerItem) return null;
+  return { ingredient: shortText(c.ingredient), cutPct: c.cutPct, savingPerItem: c.savingPerItem };
 }
 
 function parseRequest(body: unknown): AnalyzeRequest | null {
@@ -59,6 +69,7 @@ function parseRequest(body: unknown): AnalyzeRequest | null {
           youPayVsMarketPct: s.youPayVsMarketPct,
           marketWeeklyChangePct: s.marketWeeklyChangePct,
         })),
+      costCut: parseCostCut(p.costCut, p.costPerItem),
     });
   }
   return { language: b.language, targetMarginPct: b.targetMarginPct, products };
@@ -95,6 +106,7 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
     "All numbers are already calculated. Use ONLY the numbers given; never calculate, invent or change a number, price or percentage.",
     "For each product, give 1-3 likely reasons for the weak margin based on its cost breakdown, packaging cost and market signals, and one practical piece of advice.",
     "If a suggested price is given, you may mention it exactly as given. If the product is already at the target, say so.",
+    "If a cost_cut_scenario is given, you may mention it as an alternative to raising the price, using its saving and margin exactly as given.",
     "If cost data is marked incomplete, say the margin may be wrong until the recipe is fixed.",
     "Return JSON only, matching the schema. Keep product names exactly as given.",
   ].join("\n");
@@ -114,6 +126,18 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
       suggested_price_rm: p.suggestedPrice,
       margin_at_suggested_price_pct: p.marginAtSuggestedPct === null ? null : r2(p.marginAtSuggestedPct),
       already_at_target: p.alreadyAtTarget,
+      // Margin after the cut is recomputed here from code-side numbers.
+      cost_cut_scenario: p.input.costCut
+        ? {
+            ingredient: p.input.costCut.ingredient,
+            cut_pct: p.input.costCut.cutPct,
+            saving_per_item_rm: r2(p.input.costCut.savingPerItem),
+            margin_after_cut_pct: (() => {
+              const m = marginPct(p.input.sellingPrice, p.input.costPerItem - p.input.costCut.savingPerItem);
+              return m === null ? null : r2(m);
+            })(),
+          }
+        : null,
     })),
     other_products_margin_pct: req.products
       .filter((p) => !picked.some((x) => x.input.name === p.name))

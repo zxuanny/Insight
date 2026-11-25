@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
-import { LOW_MARGIN_PCT, applyPriceChange, costAll } from "@/lib/costing/calc";
+import { applyPriceChange, costAll, marginSummary, marginTarget } from "@/lib/costing/calc";
 import { demoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
@@ -14,6 +14,7 @@ import AiAdvisor from "./AiAdvisor";
 import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel, { Badge } from "./IngredientsPanel";
 import ProductEditor from "./ProductEditor";
+import TargetSetting from "./TargetSetting";
 import WhatIfPanel from "./WhatIfPanel";
 import { pct, rm } from "./format";
 
@@ -79,11 +80,11 @@ export default function ProductsClient({
     }
   }
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
+  const target = marginTarget(state);
+  const setTarget = (pct: number) => update((s) => ({ ...s, targetMarginPct: pct }));
   const lowCount = costings.filter((c) => c.lowMargin).length;
-  const avgMargin =
-    costings.length && costings.every((c) => c.marginPct !== null)
-      ? costings.reduce((s, c) => s + (c.marginPct as number), 0) / costings.length
-      : null;
+  // Average counts fully costed products only.
+  const { average: avgMargin, notCounted } = marginSummary(costings);
 
   function saveProduct(p: Omit<Product, "id"> & { id?: string }) {
     update((s) => ({
@@ -114,7 +115,8 @@ export default function ProductsClient({
       )
     )
       return;
-    update((): CostingState => ({ version: 1, products: [], ingredients: [] }));
+    // The healthy margin target is a setting, not data: keep it.
+    update((s): CostingState => ({ version: 1, products: [], ingredients: [], targetMarginPct: s.targetMarginPct }));
     setEditing(undefined);
     setExpanded(null);
     setAdviceKey((k) => k + 1);
@@ -122,7 +124,7 @@ export default function ProductsClient({
 
   function resetDemo() {
     if (!confirm("Replace ALL your products and ingredients with the starting bakery menu?")) return;
-    update(() => demoState());
+    update((s) => ({ ...demoState(), targetMarginPct: s.targetMarginPct }));
     setEditing(undefined);
   }
 
@@ -130,10 +132,15 @@ export default function ProductsClient({
     <Shell>
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi accent="brown" label="Products" value={String(state.products.length)} />
-        <Kpi accent="green" label="Average margin" value={pct(avgMargin)} />
+        <Kpi
+          accent="green"
+          label="Average margin"
+          value={pct(avgMargin)}
+          note={notCounted > 0 ? `${notCounted} product${notCounted === 1 ? "" : "s"} not counted` : undefined}
+        />
         <Kpi
           accent="rise"
-          label={`Below ${LOW_MARGIN_PCT}% margin`}
+          label={`Below ${target}% margin`}
           value={String(lowCount)}
           tone={lowCount > 0 ? "loss" : undefined}
         />
@@ -168,11 +175,14 @@ export default function ProductsClient({
                   Cost per item includes packaging. Margin = profit per item ÷ selling price. Click a product to
                   see where its cost goes.
                 </p>
-                <CostBarLegend />
+                <CostBarLegend target={target} />
               </div>
-              <button type="button" onClick={() => setEditing(null)} className="btn btn-primary">
-                Add product
-              </button>
+              <div className="flex flex-wrap items-end gap-3">
+                <TargetSetting value={target} onChange={setTarget} />
+                <button type="button" onClick={() => setEditing(null)} className="btn btn-primary">
+                  Add product
+                </button>
+              </div>
             </div>
 
             {editing !== undefined && (
@@ -180,6 +190,7 @@ export default function ProductsClient({
                 key={editing?.id ?? "new"}
                 product={editing}
                 ingredients={state.ingredients}
+                target={target}
                 onSave={saveProduct}
                 onCancel={() => setEditing(undefined)}
               />
@@ -220,7 +231,7 @@ export default function ProductsClient({
                                 {p.name}
                                 <span className="sr-only">, {open ? "hide" : "show"} cost breakdown</span>
                               </button>
-                              {c.lines.length === 0 ? (
+                              {!c.hasRecipe ? (
                                 <Badge tone="red">No recipe yet</Badge>
                               ) : (
                                 !c.complete && <Badge tone="red">Check recipe</Badge>
@@ -229,7 +240,8 @@ export default function ProductsClient({
                             <div className="mt-2 max-w-xs pl-[58px]">
                               <CostBar
                                 price={c.sellingPrice}
-                                cost={c.costPerItem}
+                                cost={c.hasRecipe ? c.costPerItem : null}
+                                target={target}
                                 name={p.name}
                                 height="h-2.5"
                                 delay={idx * 60}
@@ -237,15 +249,19 @@ export default function ProductsClient({
                             </div>
                             {/* Small screens: the three money columns fold in here. */}
                             <p className="mt-1.5 pl-[58px] text-xs text-muted md:hidden">
-                              Sells {rm(p.sellingPrice)} · cost {rm(c.costPerItem)} ·{" "}
-                              <span className={c.grossProfit < 0 ? "text-loss" : ""}>profit {rm(c.grossProfit)}</span>
+                              Sells {rm(p.sellingPrice)} · cost {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
+                              <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
+                                profit {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                              </span>
                             </p>
                           </td>
                           <td className="num hidden md:table-cell">{rm(p.sellingPrice)}</td>
-                          <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
-                          <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>{rm(c.grossProfit)}</td>
+                          <td className="num hidden md:table-cell">{c.hasRecipe ? rm(c.costPerItem) : "—"}</td>
+                          <td className={`num hidden md:table-cell ${c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}`}>
+                            {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                          </td>
                           <td className="num">
-                            <MarginPill value={c.marginPct} />
+                            <MarginPill value={c.marginPct} target={target} />
                           </td>
                           <td className="num px-2 md:px-4">
                             <button type="button" onClick={() => setEditing(p)} className="text-action px-1.5">
@@ -302,7 +318,16 @@ export default function ProductsClient({
           <WhatIfPanel state={state} onApply={(id, change) => update((s) => applyPriceChange(s, id, change))} />
         )}
 
-        {tab === "ai" && <AiAdvisor key={adviceKey} state={state} costings={costings} markets={markets} />}
+        {tab === "ai" && (
+          <AiAdvisor
+            key={adviceKey}
+            state={state}
+            costings={costings}
+            markets={markets}
+            target={target}
+            onTargetChange={setTarget}
+          />
+        )}
       </div>
 
       <footer className="mt-12 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-4 text-xs text-muted">

@@ -3,7 +3,7 @@
  * Every number is computed in code (calc.ts) before it reaches Gemini; the
  * model only explains them in words.
  */
-import { compareWithMarket, type ProductCosting } from "./calc";
+import { compareWithMarket, costCut, type ProductCosting } from "./calc";
 import type { CostingState, MarketRef } from "./types";
 
 export type Language = "en" | "ms";
@@ -29,6 +29,15 @@ export type AnalyzeProductInput = {
   topCosts: CostShare[];
   packagingCostPerItem: number;
   marketSignals: MarketSignal[];
+  /** Computed in code (calc.costCut): the biggest ingredient (packaging
+   *  excluded) cut by `cutPct`%. Null if no ingredient can be costed. */
+  costCut: CostCutInput | null;
+};
+
+export type CostCutInput = {
+  ingredient: string;
+  cutPct: number;
+  savingPerItem: number;
 };
 
 export type AnalyzeRequest = {
@@ -107,9 +116,12 @@ export function buildAnalyzeRequest(
       });
     }
 
+    const cut = costCut(c);
     return {
       name: c.name,
       sellingPrice: r2(c.sellingPrice),
+      // Unrounded saving so the server's margin maths matches the page.
+      costCut: cut ? { ingredient: cut.ingredientName, cutPct: cut.cutPct, savingPerItem: cut.savingPerItem } : null,
       // Unrounded, so the server's target-price maths matches the page.
       costPerItem: c.costPerItem,
       grossProfit: r2(c.grossProfit),

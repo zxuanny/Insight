@@ -14,8 +14,24 @@ import type {
   Unit,
 } from "./types";
 
-/** Products below this gross margin are highlighted. */
-export const LOW_MARGIN_PCT = 30;
+/** Default healthy margin target. Products below the target are highlighted.
+ *  The user can change it on /products ("Healthy margin target"); read the
+ *  current value with marginTarget(state), never this constant directly. */
+export const LOW_MARGIN_PCT = 65;
+
+/** Allowed range for the healthy margin target (the advice route needs < 95). */
+export const TARGET_MIN_PCT = 1;
+export const TARGET_MAX_PCT = 94;
+
+export function isValidTarget(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && n >= TARGET_MIN_PCT && n <= TARGET_MAX_PCT;
+}
+
+/** The one healthy-margin setting every page uses (saved with the costing
+ *  state in localStorage), or the default. */
+export function marginTarget(state: Pick<CostingState, "targetMarginPct">): number {
+  return isValidTarget(state.targetMarginPct) ? state.targetMarginPct : LOW_MARGIN_PCT;
+}
 
 // ---------------------------------------------------------------------------
 // Units
@@ -86,11 +102,15 @@ export type ProductCosting = {
   batchCost: number;
   costPerItem: number;
   grossProfit: number;
-  /** Null when the selling price is 0. */
+  /** Null when the selling price is 0 or the recipe is empty. */
   marginPct: number | null;
   lines: LineCosting[];
+  /** False when the recipe is empty: cost and profit are then unknown
+   *  (shown as "—"), not zero. */
+  hasRecipe: boolean;
   /** False when at least one recipe line could not be costed. */
   complete: boolean;
+  /** Margin below the healthy margin target. */
   lowMargin: boolean;
 };
 
@@ -118,12 +138,18 @@ export function marginPct(sellingPrice: number, cost: number): number | null {
   return sellingPrice > 0 ? ((sellingPrice - cost) / sellingPrice) * 100 : null;
 }
 
-export function costProduct(product: Product, ingredientsById: Map<string, Ingredient>): ProductCosting {
+export function costProduct(
+  product: Product,
+  ingredientsById: Map<string, Ingredient>,
+  targetPct: number = LOW_MARGIN_PCT,
+): ProductCosting {
   const lines = product.recipe.map((l) => lineCost(l, ingredientsById.get(l.ingredientId)));
+  const hasRecipe = lines.length > 0;
   const batchCost = lines.reduce((sum, l) => sum + (l.cost ?? 0), 0);
   const yieldN = product.batchYield > 0 ? product.batchYield : 1;
   const costPerItem = batchCost / yieldN;
-  const margin = marginPct(product.sellingPrice, costPerItem);
+  // No recipe: the cost is unknown, so there is no margin (not 100%).
+  const margin = hasRecipe ? marginPct(product.sellingPrice, costPerItem) : null;
   return {
     productId: product.id,
     name: product.name,
@@ -134,8 +160,9 @@ export function costProduct(product: Product, ingredientsById: Map<string, Ingre
     grossProfit: product.sellingPrice - costPerItem,
     marginPct: margin,
     lines,
+    hasRecipe,
     complete: lines.every((l) => l.cost !== null),
-    lowMargin: margin !== null && margin < LOW_MARGIN_PCT,
+    lowMargin: margin !== null && margin < targetPct,
   };
 }
 
@@ -145,7 +172,31 @@ export function indexIngredients(ingredients: Ingredient[]): Map<string, Ingredi
 
 export function costAll(state: CostingState): ProductCosting[] {
   const byId = indexIngredients(state.ingredients);
-  return state.products.map((p) => costProduct(p, byId));
+  const target = marginTarget(state);
+  return state.products.map((p) => costProduct(p, byId, target));
+}
+
+export type MarginSummary = {
+  /** Fully costed products, the only ones counted below. */
+  counted: ProductCosting[];
+  /** Products left out (no recipe, a line that can't be costed, or no price). */
+  notCounted: number;
+  average: number | null;
+  highest: ProductCosting | null;
+  lowest: ProductCosting | null;
+};
+
+/** Average, highest and lowest margin over fully costed products only. */
+export function marginSummary(costings: ProductCosting[]): MarginSummary {
+  const counted = costings.filter(isFullyCosted);
+  const m = (c: ProductCosting) => c.marginPct as number;
+  return {
+    counted,
+    notCounted: costings.length - counted.length,
+    average: counted.length ? counted.reduce((s, c) => s + m(c), 0) / counted.length : null,
+    highest: counted.reduce<ProductCosting | null>((b, c) => (b === null || m(c) > m(b) ? c : b), null),
+    lowest: counted.reduce<ProductCosting | null>((b, c) => (b === null || m(c) < m(b) ? c : b), null),
+  };
 }
 
 /** True when the product has at least one recipe line, every line could be
@@ -180,10 +231,13 @@ export type CostCut = {
   marginPctAfter: number | null;
 };
 
+/** Cost-cut scenario used on the advice tab and sent to the AI prompt. */
+export const COST_CUT_PCT = 10;
+
 /** What happens if the product's most expensive ingredient (packaging
  *  excluded) is cut by `cutPct` percent. Null if no ingredient line can be
  *  costed. */
-export function costCut(c: ProductCosting, cutPct = 10): CostCut | null {
+export function costCut(c: ProductCosting, cutPct = COST_CUT_PCT): CostCut | null {
   const top = c.lines
     .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
     .sort((a, b) => (b.cost as number) - (a.cost as number))[0];
@@ -230,11 +284,12 @@ export function whatIf(state: CostingState, ingredientId: string, pct: number): 
   );
   const before = indexIngredients(state.ingredients);
   const after = indexIngredients(changed);
+  const target = marginTarget(state);
   return state.products
     .filter((p) => p.recipe.some((l) => l.ingredientId === ingredientId))
     .map((p) => {
-      const b = costProduct(p, before);
-      const a = costProduct(p, after);
+      const b = costProduct(p, before, target);
+      const a = costProduct(p, after, target);
       return {
         productId: p.id,
         name: p.name,

@@ -40,6 +40,8 @@ export type CostingState = {
   version: 1;
   ingredients: Ingredient[];
   products: Product[];
+  /** Healthy margin target in %, set on /products. Missing = default (65). */
+  targetMarginPct?: number;
 };
 
 /** A market price from data/market_prices.json, reduced to what costing needs. */
