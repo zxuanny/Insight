@@ -27,7 +27,11 @@ gross profit and margin (below the healthy margin target in red), runs what-if
 price changes, and compares your ingredient prices with PriceCatcher. The
 **Healthy margin target** (default 65%) is one setting on `/products`, saved
 in localStorage, and every page reads it. Average, highest and lowest margin
-count fully costed products only; a product with no recipe shows "—". Data is
+count fully costed products only; a product with no recipe shows "—". For each
+product below the target, the advice tab shows options worked out in code:
+the price needed (flagged "Large increase" above +15%), the cut needed on the
+biggest ingredient, and, when neither is reasonable alone, at most +10% on
+price plus the remaining cut. Gemini is told which one is most realistic. Data is
 stored in the browser (localStorage) and starts with demo bakery data. All
 maths is in `lib/costing/calc.ts`.
 

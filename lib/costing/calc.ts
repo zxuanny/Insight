@@ -253,6 +253,153 @@ export function costCut(c: ProductCosting, cutPct = COST_CUT_PCT): CostCut | nul
   };
 }
 
+// ---------------------------------------------------------------------------
+// Two-way pricing advice (price option / cost option / combined)
+// ---------------------------------------------------------------------------
+
+/** A price rise above this is flagged "Large increase - customers may notice". */
+export const LARGE_INCREASE_PCT = 15;
+/** The combined option raises the price by at most this much. */
+export const COMBINED_MAX_INCREASE_PCT = 10;
+/** Cutting the biggest ingredient by more than this is not counted as a
+ *  reasonable cost option on its own. */
+export const REASONABLE_CUT_PCT = 15;
+
+export type BiggestIngredient = { name: string; costPerItem: number };
+
+/** Most expensive ingredient per item, packaging excluded. */
+export function biggestIngredient(c: ProductCosting): BiggestIngredient | null {
+  const top = c.lines
+    .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
+    .sort((a, b) => (b.cost as number) - (a.cost as number))[0];
+  return top ? { name: top.ingredientName, costPerItem: (top.cost as number) / c.batchYield } : null;
+}
+
+export type PriceOption = {
+  newPrice: number;
+  increasePct: number;
+  marginPctAfter: number | null;
+  /** More than LARGE_INCREASE_PCT: "Large increase - customers may notice". */
+  large: boolean;
+};
+
+export type CostOption = {
+  ingredient: string;
+  /** Whole percent to cut the ingredient by (rounded up so the target is reached). */
+  cutPct: number;
+  savingPerItem: number;
+  marginPctAfter: number | null;
+  /** False if even removing the whole ingredient would not reach the target. */
+  possible: boolean;
+  /** Possible and at most REASONABLE_CUT_PCT. */
+  reasonable: boolean;
+};
+
+export type CombinedOption = {
+  newPrice: number;
+  increasePct: number;
+  ingredient: string;
+  cutPct: number;
+  savingPerItem: number;
+  marginPctAfter: number | null;
+  possible: boolean;
+};
+
+export type PricingOptions = {
+  price: PriceOption | null;
+  cost: CostOption | null;
+  /** Only when neither the price nor the cost option is reasonable alone. */
+  combined: CombinedOption | null;
+  /** The most realistic option, chosen in code: a price rise up to +15%,
+   *  else a reasonable cost cut, else the combined option. */
+  recommended: "price" | "cost" | "combined";
+};
+
+/** Whole-percent cut of the biggest ingredient that brings the cost per item
+ *  down to what `price` allows at the target margin. */
+function cutToReach(price: number, cost: number, biggest: BiggestIngredient | null, targetPct: number) {
+  const need = cost - price * (1 - targetPct / 100);
+  if (!biggest || !(biggest.costPerItem > 0)) return null;
+  if (need <= 0) return { cutPct: 0, saving: 0, possible: true };
+  const raw = (need / biggest.costPerItem) * 100;
+  // Round the % up (with float noise removed) so the target is really reached.
+  const cutPct = Math.ceil(Math.round(raw * 1000) / 1000);
+  const capped = Math.min(cutPct, 100);
+  return { cutPct: capped, saving: (biggest.costPerItem * capped) / 100, possible: cutPct <= 100 };
+}
+
+/** Options to bring a below-target product up to the target margin. Null if
+ *  the product is already at or above the target or has no margin. Pure
+ *  numbers in, so the page and the advice route compute the same thing. */
+export function pricingOptions(
+  input: { sellingPrice: number; costPerItem: number; biggest: BiggestIngredient | null },
+  targetPct: number,
+): PricingOptions | null {
+  const { sellingPrice: sp, costPerItem: cost, biggest } = input;
+  const m = marginPct(sp, cost);
+  if (m === null || m >= targetPct) return null;
+
+  const p = priceForTargetMargin(cost, targetPct);
+  const price: PriceOption | null =
+    p === null
+      ? null
+      : {
+          newPrice: p,
+          increasePct: (p / sp - 1) * 100,
+          marginPctAfter: marginPct(p, cost),
+          large: (p / sp - 1) * 100 > LARGE_INCREASE_PCT,
+        };
+
+  const c = cutToReach(sp, cost, biggest, targetPct);
+  const costOpt: CostOption | null =
+    c && biggest
+      ? {
+          ingredient: biggest.name,
+          cutPct: c.cutPct,
+          savingPerItem: c.saving,
+          marginPctAfter: marginPct(sp, cost - c.saving),
+          possible: c.possible,
+          reasonable: c.possible && c.cutPct <= REASONABLE_CUT_PCT,
+        }
+      : null;
+
+  let combined: CombinedOption | null = null;
+  const priceOk = price !== null && !price.large;
+  if (!priceOk && !costOpt?.reasonable && biggest) {
+    // At most +10%, rounded DOWN to the RM 0.10 (float noise removed).
+    const np = Math.max(sp, Math.floor(Math.round(sp * (1 + COMBINED_MAX_INCREASE_PCT / 100) * 1000) / 100) / 10);
+    const c2 = cutToReach(np, cost, biggest, targetPct);
+    if (c2) {
+      combined = {
+        newPrice: np,
+        increasePct: (np / sp - 1) * 100,
+        ingredient: biggest.name,
+        cutPct: c2.cutPct,
+        savingPerItem: c2.saving,
+        marginPctAfter: marginPct(np, cost - c2.saving),
+        possible: c2.possible,
+      };
+    }
+  }
+
+  const recommended: PricingOptions["recommended"] = priceOk
+    ? "price"
+    : costOpt?.reasonable
+      ? "cost"
+      : combined?.possible
+        ? "combined"
+        : "price";
+  return { price, cost: costOpt, combined, recommended };
+}
+
+/** pricingOptions for a costed product. */
+export function pricingOptionsFor(c: ProductCosting, targetPct: number): PricingOptions | null {
+  return pricingOptions(
+    { sellingPrice: c.sellingPrice, costPerItem: c.costPerItem, biggest: biggestIngredient(c) },
+    targetPct,
+  );
+}
+
 /** Lowest selling price (rounded up to the next RM 0.10) that reaches the
  *  target gross margin. Null if the target is not below 100%. */
 export function priceForTargetMargin(costPerItem: number, targetPct: number): number | null {
