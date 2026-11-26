@@ -74,7 +74,10 @@ export type AnalyzeResponse =
       ok: true;
       /** Display name of the AI service, e.g. "Gemini" or "ILMU". */
       provider: string;
+      /** Model id that actually answered, e.g. "gemini-3.8-flash". */
       model: string;
+      /** Readable name of that model, e.g. "Gemini 3.8 Flash". */
+      modelName: string;
       language: Language;
       targetMarginPct: number;
       summary: string;

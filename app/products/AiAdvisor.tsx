@@ -184,15 +184,15 @@ function ApplyButton({ label, price, onApply }: { label: string; price: number; 
   );
 }
 
-/** Browser-side limit: a little longer than the server's 20 s AI timeout, so
- *  the server's own timeout message normally arrives first. */
-const CLIENT_TIMEOUT_MS = 25_000;
+/** Browser-side limit: a little longer than the server's 30 s limit for the
+ *  whole model chain, so the server's own timeout message normally arrives first. */
+const CLIENT_TIMEOUT_MS = 35_000;
 
 /** Short friendly text for each failure. The server's message adds detail. */
 const ERROR_TEXT: Record<AnalyzeErrorCode, string> = {
   missing_key: "AI analysis is not set up yet.",
   bad_request: "Your data could not be sent for analysis.",
-  timeout: "The AI took too long to answer (over 20 seconds).",
+  timeout: "The AI took too long to answer (over 30 seconds).",
   rate_limit: "The AI is busy or its daily quota is used up.",
   network: "Could not reach the AI service.",
   bad_response: "The AI sent an answer we could not read.",
@@ -217,7 +217,7 @@ async function requestAnalysis(body: unknown): Promise<AnalyzeResponse> {
   } catch {
     clearTimeout(timer);
     return ctrl.signal.aborted
-      ? { ok: false, error: "timeout", message: "No answer within 25 seconds." }
+      ? { ok: false, error: "timeout", message: "No answer within 35 seconds." }
       : { ok: false, error: "network", message: "Check your internet connection." };
   }
   try {
@@ -233,7 +233,7 @@ async function requestAnalysis(body: unknown): Promise<AnalyzeResponse> {
     };
   } catch {
     return ctrl.signal.aborted
-      ? { ok: false, error: "timeout", message: "No answer within 25 seconds." }
+      ? { ok: false, error: "timeout", message: "No answer within 35 seconds." }
       : { ok: false, error: res.status === 429 ? "rate_limit" : "bad_response", message: `Unexpected answer (HTTP ${res.status}).` };
   } finally {
     clearTimeout(timer);
@@ -566,7 +566,7 @@ export default function AiAdvisor({
 
           <footer className="mt-6 border-t border-line pt-3 text-xs text-muted">
             <p>
-              {t.writtenBy} {result.provider} ({result.model}). {t.figures}.
+              {t.writtenBy} <span title={result.model}>{result.modelName || result.provider}</span>. {t.figures}.
             </p>
             <p>
               {t.target} {result.targetMarginPct}% · {t.rounded}.

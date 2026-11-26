@@ -22,18 +22,28 @@ import type {
  * them (and recommend the option code marked most realistic) in plain
  * English or Bahasa Melayu.
  *
- * Provider, chosen with AI_PROVIDER (server-side env vars only; keys are never
- * sent to the browser):
- *   gemini (default)  GEMINI_API_KEY, GEMINI_MODEL (optional)
- *   ilmu              ILMU_API_KEY, ILMU_MODEL, ILMU_BASE_URL
- *                     (OpenAI-compatible /chat/completions endpoint)
+ * Models are tried in order until one answers (server-side env vars only;
+ * keys are never sent to the browser):
+ *   AI_PROVIDER=gemini (default)  GEMINI_API_KEY plus GEMINI_MODELS
+ *     (comma-separated) or GEMINI_MODEL (one model); then ILMU last if all
+ *     ILMU_* vars are set.
+ *   AI_PROVIDER=ilmu              ILMU_API_KEY, ILMU_MODEL, ILMU_BASE_URL
+ *     (OpenAI-compatible /chat/completions endpoint).
+ * The next model is tried on 402, 404, 429, 5xx, timeout, network error or an
+ * unreadable answer; 400/401/403 skip that provider's other models. Each model
+ * gets 15 s and the whole chain 30 s.
  *
- * Every failure (missing key, network, timeout, 429, unusable answer) comes
- * back as { ok: false, error, message } so the page can say what happened.
+ * If every model fails, the reply is { ok: false, error, message } so the
+ * page can say what happened.
  */
 
-const GEMINI_DEFAULT_MODEL = "gemini-flash-latest";
-const AI_TIMEOUT_MS = 20_000;
+const GEMINI_DEFAULT_MODELS = "gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite";
+/** Overridable with GEMINI_BASE_URL (for a proxy or a local mock). */
+const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+const AI_MODEL_TIMEOUT_MS = 15_000;
+const AI_TOTAL_TIMEOUT_MS = 30_000;
+/** Don't start another model with less time than this left. */
+const MIN_ATTEMPT_MS = 1_000;
 const MAX_PRODUCTS = 100;
 
 function reply(body: AnalyzeResponse, status: number) {
@@ -219,79 +229,99 @@ const RESPONSE_SCHEMA = {
 type ModelOut = { summary?: unknown; products?: { name?: unknown; reasons?: unknown; advice?: unknown }[] };
 
 // ---------------------------------------------------------------------------
-// Providers
+// Providers and the model chain
 // ---------------------------------------------------------------------------
 
-type ProviderConfig = {
-  id: "gemini" | "ilmu";
-  /** Shown on the page: "Written by Gemini (model)". */
+/** One model to try: provider, model id and connection details. */
+type Attempt = {
+  provider: "gemini" | "ilmu";
+  /** "Gemini" / "ILMU", used in messages and logs. */
   label: string;
-  apiKey: string;
   model: string;
+  apiKey: string;
   baseUrl: string;
 };
 
-/** Reads the provider settings from server env vars. Returns the names (never
- *  the values) of anything missing. */
-function providerConfig(): ProviderConfig | { label: string; missing: string[] } {
-  const env = (name: string) => process.env[name]?.trim() ?? "";
+const env = (name: string) => process.env[name]?.trim() ?? "";
+
+/** Gemini model ids from GEMINI_MODELS (comma-separated), else GEMINI_MODEL,
+ *  else the default list. Duplicates and blanks are dropped. */
+function geminiModels(): string[] {
+  const raw = env("GEMINI_MODELS") || env("GEMINI_MODEL") || GEMINI_DEFAULT_MODELS;
+  return [...new Set(raw.split(",").map((m) => m.trim()).filter(Boolean))];
+}
+
+/** ILMU settings, or the names (never values) of the missing ones. */
+function ilmuAttempt(): Attempt | { missing: string[] } {
+  const apiKey = env("ILMU_API_KEY");
+  const model = env("ILMU_MODEL");
+  const baseUrl = env("ILMU_BASE_URL").replace(/\/+$/, "");
+  const missing = [!apiKey && "ILMU_API_KEY", !model && "ILMU_MODEL", !baseUrl && "ILMU_BASE_URL"].filter(
+    (x): x is string => !!x,
+  );
+  return missing.length ? { missing } : { provider: "ilmu", label: "ILMU", model, apiKey, baseUrl };
+}
+
+/** The ordered list of models to try, from server env vars only.
+ *  AI_PROVIDER=gemini (default): every Gemini model, then ILMU last if all
+ *  ILMU_* vars are set. AI_PROVIDER=ilmu: ILMU only. */
+function modelChain(): { attempts: Attempt[] } | { label: string; missing: string[] } {
   const provider = env("AI_PROVIDER").toLowerCase() || "gemini";
+  const ilmu = ilmuAttempt();
 
   if (provider === "ilmu") {
-    const apiKey = env("ILMU_API_KEY");
-    const model = env("ILMU_MODEL");
-    const baseUrl = env("ILMU_BASE_URL").replace(/\/+$/, "");
-    const missing = [!apiKey && "ILMU_API_KEY", !model && "ILMU_MODEL", !baseUrl && "ILMU_BASE_URL"].filter(
-      (x): x is string => !!x,
-    );
-    if (missing.length) return { label: "ILMU", missing };
-    return { id: "ilmu", label: "ILMU", apiKey, model, baseUrl };
+    return "missing" in ilmu ? { label: "ILMU", missing: ilmu.missing } : { attempts: [ilmu] };
   }
   if (provider !== "gemini") return { label: provider, missing: ["AI_PROVIDER (gemini or ilmu)"] };
 
   const apiKey = env("GEMINI_API_KEY");
-  if (!apiKey) return { label: "Gemini", missing: ["GEMINI_API_KEY"] };
-  return {
-    id: "gemini",
-    label: "Gemini",
-    apiKey,
-    model: env("GEMINI_MODEL") || GEMINI_DEFAULT_MODEL,
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-  };
+  const baseUrl = (env("GEMINI_BASE_URL") || GEMINI_BASE_URL).replace(/\/+$/, "");
+  const attempts: Attempt[] = apiKey
+    ? geminiModels().map((model) => ({ provider: "gemini", label: "Gemini", model, apiKey, baseUrl }))
+    : [];
+  if (!("missing" in ilmu)) attempts.push(ilmu);
+  return attempts.length ? { attempts } : { label: "Gemini", missing: ["GEMINI_API_KEY"] };
 }
 
-/** A failure with the code and HTTP status the page should get. */
+/** "gemini-3.8-flash" -> "Gemini 3.8 Flash"; ILMU -> "ILMU (model)". */
+function modelDisplayName(a: Pick<Attempt, "provider" | "model">): string {
+  if (a.provider === "ilmu") return `ILMU (${a.model})`;
+  const words = a.model
+    .replace(/^models\//, "")
+    .replace(/^gemini-/i, "")
+    .split("-")
+    .filter(Boolean)
+    .map((w) => (/^\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1)));
+  return ["Gemini", ...words].join(" ");
+}
+
+/** A failed attempt. `next` says whether the next model should be tried
+ *  (402, 404, 429, 5xx, timeout, network, unreadable answer); a bad request
+ *  or rejected key (400, 401, 403) skips the provider's remaining models. */
 class AiError extends Error {
   constructor(
     readonly code: AnalyzeErrorCode,
-    readonly status: number,
-    message: string,
+    readonly reason: string,
+    readonly next: "model" | "provider",
   ) {
-    super(message);
+    super(reason);
   }
 }
 
-/** Map a non-2xx answer from the AI service to a friendly error. Details are
- *  logged on the server only; the key and raw error never reach the page. */
-async function httpError(cfg: ProviderConfig, res: Response): Promise<AiError> {
-  const body = await res.text().catch(() => "");
-  console.error(`${cfg.label} HTTP ${res.status}: ${body.slice(0, 500)}`);
-  if (res.status === 429) {
-    return new AiError("rate_limit", 429, `${cfg.label} quota or rate limit reached. Wait a minute and try again.`);
-  }
-  if (res.status === 401 || res.status === 403) {
-    return new AiError("provider_error", 502, `${cfg.label} rejected the API key. Check the key on the server.`);
-  }
-  if (res.status === 404) {
-    return new AiError("provider_error", 502, `${cfg.label} model "${cfg.model}" was not found. Check the model name.`);
-  }
-  return new AiError("provider_error", 502, `${cfg.label} returned an error (HTTP ${res.status}). Please try again.`);
+/** Turn a non-2xx answer into an AiError. The response body is read but not
+ *  logged: only the status goes to the server log, never the key. */
+async function httpError(res: Response): Promise<AiError> {
+  await res.text().catch(() => "");
+  const s = res.status;
+  if (s === 429) return new AiError("rate_limit", "HTTP 429", "model");
+  if (s === 402 || s === 404 || s >= 500) return new AiError("provider_error", `HTTP ${s}`, "model");
+  return new AiError("provider_error", `HTTP ${s}`, "provider");
 }
 
-async function callGemini(cfg: ProviderConfig, system: string, user: string, signal: AbortSignal): Promise<string> {
-  const res = await fetch(`${cfg.baseUrl}/models/${encodeURIComponent(cfg.model)}:generateContent`, {
+async function callGemini(a: Attempt, system: string, user: string, signal: AbortSignal): Promise<string> {
+  const res = await fetch(`${a.baseUrl}/models/${encodeURIComponent(a.model)}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.apiKey },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": a.apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],
@@ -299,19 +329,19 @@ async function callGemini(cfg: ProviderConfig, system: string, user: string, sig
     }),
     signal,
   });
-  if (!res.ok) throw await httpError(cfg, res);
+  if (!res.ok) throw await httpError(res);
   const data = await res.json().catch(() => null);
   const parts: unknown = data?.candidates?.[0]?.content?.parts;
   return Array.isArray(parts) ? parts.map((p: { text?: unknown }) => (typeof p?.text === "string" ? p.text : "")).join("") : "";
 }
 
 /** ILMU: OpenAI-compatible chat completions. */
-async function callIlmu(cfg: ProviderConfig, system: string, user: string, signal: AbortSignal): Promise<string> {
-  const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+async function callIlmu(a: Attempt, system: string, user: string, signal: AbortSignal): Promise<string> {
+  const res = await fetch(`${a.baseUrl}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.apiKey}` },
     body: JSON.stringify({
-      model: cfg.model,
+      model: a.model,
       temperature: 0.4,
       messages: [
         { role: "system", content: system },
@@ -320,23 +350,27 @@ async function callIlmu(cfg: ProviderConfig, system: string, user: string, signa
     }),
     signal,
   });
-  if (!res.ok) throw await httpError(cfg, res);
+  if (!res.ok) throw await httpError(res);
   const data = await res.json().catch(() => null);
   const content: unknown = data?.choices?.[0]?.message?.content;
   return typeof content === "string" ? content : "";
 }
 
 /** Parse the model's JSON, tolerating ```json fences or text around it. Null
- *  if there is no object with a summary or a products list. */
+ *  unless it has a non-empty summary or at least one product with advice or
+ *  reasons. */
 function parseModelJson(text: string): ModelOut | null {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   const candidates = [cleaned, cleaned.slice(cleaned.indexOf("{"), cleaned.lastIndexOf("}") + 1)];
   for (const c of candidates) {
     try {
       const out = JSON.parse(c) as ModelOut;
-      if (out && typeof out === "object" && (typeof out.summary === "string" || Array.isArray(out.products))) {
-        return out;
-      }
+      if (!out || typeof out !== "object") continue;
+      const hasSummary = typeof out.summary === "string" && out.summary.trim() !== "";
+      const hasAdvice =
+        Array.isArray(out.products) &&
+        out.products.some((p) => p && ((typeof p.advice === "string" && p.advice.trim()) || Array.isArray(p.reasons)));
+      if (hasSummary || hasAdvice) return out;
     } catch {
       // try the next candidate
     }
@@ -344,27 +378,77 @@ function parseModelJson(text: string): ModelOut | null {
   return null;
 }
 
-async function askModel(cfg: ProviderConfig, system: string, user: string): Promise<ModelOut> {
-  const signal = AbortSignal.timeout(AI_TIMEOUT_MS);
+/** One attempt, limited to `timeoutMs`. */
+async function askModel(a: Attempt, system: string, user: string, timeoutMs: number): Promise<ModelOut> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let text: string;
   try {
-    text =
-      cfg.id === "ilmu" ? await callIlmu(cfg, system, user, signal) : await callGemini(cfg, system, user, signal);
+    text = a.provider === "ilmu" ? await callIlmu(a, system, user, signal) : await callGemini(a, system, user, signal);
   } catch (err) {
     if (err instanceof AiError) throw err;
     const name = (err as { name?: string })?.name;
     if (name === "TimeoutError" || name === "AbortError" || signal.aborted) {
-      throw new AiError("timeout", 504, `${cfg.label} did not answer within ${AI_TIMEOUT_MS / 1000} seconds.`);
+      throw new AiError("timeout", `timeout after ${Math.round(timeoutMs / 1000)} s`, "model");
     }
-    console.error(`${cfg.label} request failed:`, err);
-    throw new AiError("network", 502, `Could not reach ${cfg.label}. Check the server's internet connection.`);
+    throw new AiError("network", `network error (${name ?? "unknown"})`, "model");
   }
   const out = text ? parseModelJson(text) : null;
-  if (!out) {
-    console.error(`${cfg.label} returned an unusable answer: ${text.slice(0, 300)}`);
-    throw new AiError("bad_response", 502, `${cfg.label} sent an answer that could not be read.`);
-  }
+  if (!out) throw new AiError("bad_response", "unreadable or empty answer", "model");
   return out;
+}
+
+/** Try each model in order until one answers. 15 s per model, 30 s in all.
+ *  Failures are logged server-side (model + status/reason only). */
+async function runChain(
+  attempts: Attempt[],
+  system: string,
+  user: string,
+): Promise<{ ok: true; out: ModelOut; used: Attempt } | { ok: false; errors: { a: Attempt; e: AiError }[]; outOfTime: boolean }> {
+  const deadline = Date.now() + AI_TOTAL_TIMEOUT_MS;
+  const errors: { a: Attempt; e: AiError }[] = [];
+  const skipped = new Set<Attempt["provider"]>();
+  for (const a of attempts) {
+    if (skipped.has(a.provider)) continue;
+    const left = deadline - Date.now();
+    if (left < MIN_ATTEMPT_MS) {
+      console.warn(`AI analysis: out of time (${AI_TOTAL_TIMEOUT_MS / 1000} s) before trying ${a.label} ${a.model}`);
+      return { ok: false, errors, outOfTime: true };
+    }
+    try {
+      const out = await askModel(a, system, user, Math.min(AI_MODEL_TIMEOUT_MS, left));
+      if (errors.length) console.warn(`AI analysis: answered by ${a.label} ${a.model} after ${errors.length} failure(s)`);
+      return { ok: true, out, used: a };
+    } catch (err) {
+      const e = err instanceof AiError ? err : new AiError("provider_error", "unexpected error", "model");
+      console.warn(`AI analysis: ${a.label} ${a.model} failed: ${e.reason}`);
+      errors.push({ a, e });
+      if (e.next === "provider") skipped.add(a.provider);
+    }
+  }
+  return { ok: false, errors, outOfTime: false };
+}
+
+/** The friendly error for "every model failed". Rate limit wins (wait and
+ *  retry), then timeout, then the last failure. Which models failed and why
+ *  stays in the server log only. */
+function chainFailure(errors: { a: Attempt; e: AiError }[], outOfTime: boolean) {
+  console.warn(
+    `AI analysis: all models failed: ${errors.map(({ a, e }) => `${a.label} ${a.model} (${e.reason})`).join(", ") || "none tried"}`,
+  );
+  const codes = errors.map(({ e }) => e.code);
+  const code: AnalyzeErrorCode = codes.includes("rate_limit")
+    ? "rate_limit"
+    : outOfTime || (codes.length > 0 && codes.every((c) => c === "timeout"))
+      ? "timeout"
+      : (codes.at(-1) ?? "provider_error");
+  const status = code === "rate_limit" ? 429 : code === "timeout" ? 504 : 502;
+  const lead =
+    code === "rate_limit"
+      ? "Quota or rate limit reached. Wait a minute and try again."
+      : code === "timeout"
+        ? `No AI model answered within ${AI_TOTAL_TIMEOUT_MS / 1000} seconds.`
+        : `None of the ${errors.length} AI model${errors.length === 1 ? "" : "s"} could answer. Please try again later.`;
+  return fail(code, lead, status);
 }
 
 // ---------------------------------------------------------------------------
@@ -372,14 +456,9 @@ async function askModel(cfg: ProviderConfig, system: string, user: string): Prom
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const cfg = providerConfig();
-  if ("missing" in cfg) {
-    return fail(
-      "missing_key",
-      `${cfg.label} needs ${cfg.missing.join(", ")} on the server.`,
-      503,
-      cfg.missing,
-    );
+  const chain = modelChain();
+  if ("missing" in chain) {
+    return fail("missing_key", `${chain.label} needs ${chain.missing.join(", ")} on the server.`, 503, chain.missing);
   }
 
   let req: AnalyzeRequest | null = null;
@@ -394,14 +473,9 @@ export async function POST(request: Request) {
   if (picked.length === 0) return fail("bad_request", "No product has a selling price above RM 0.", 400);
   const { system, user } = buildPrompt(req, picked);
 
-  let out: ModelOut;
-  try {
-    out = await askModel(cfg, system, user);
-  } catch (err) {
-    if (err instanceof AiError) return fail(err.code, err.message, err.status);
-    console.error("AI analysis failed:", err);
-    return fail("provider_error", "Something went wrong. Please try again.", 500);
-  }
+  const result = await runChain(chain.attempts, system, user);
+  if (!result.ok) return chainFailure(result.errors, result.outOfTime);
+  const { out, used } = result;
 
   // Numbers always come from code; the model only contributes text.
   const modelProducts = Array.isArray(out.products) ? out.products : [];
@@ -425,18 +499,15 @@ export async function POST(request: Request) {
     };
   });
 
-  const summary = typeof out.summary === "string" ? out.summary : "";
-  if (!summary && products.every((p) => !p.advice && p.reasons.length === 0)) {
-    return fail("bad_response", `${cfg.label} sent an empty answer.`, 502);
-  }
-
   return reply({
     ok: true,
-    provider: cfg.label,
-    model: cfg.model,
+    provider: used.label,
+    model: used.model,
+    modelName: modelDisplayName(used),
     language: req.language,
     targetMarginPct: req.targetMarginPct,
-    summary,
+    summary: typeof out.summary === "string" ? out.summary : "",
     products,
   }, 200);
 }
+
