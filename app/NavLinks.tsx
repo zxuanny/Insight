@@ -20,7 +20,7 @@ export default function NavLinks() {
               <Link
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`block rounded-md px-3 py-1.5 font-medium transition-colors ${
+                className={`block rounded-md px-3 py-2.5 font-medium sm:py-1.5 transition-colors ${
                   active ? "bg-crust-soft text-crust-dark" : "text-muted hover:bg-cream hover:text-ink"
                 }`}
               >

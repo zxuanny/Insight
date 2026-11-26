@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
-import { applyPriceChange, costAll, marginSummary, marginTarget } from "@/lib/costing/calc";
+import { applyPriceChange, applySellingPrice, costAll, marginSummary, marginTarget } from "@/lib/costing/calc";
 import { demoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
@@ -122,14 +122,33 @@ export default function ProductsClient({
     setAdviceKey((k) => k + 1);
   }
 
+  /** "Load sample data" (header) and the footer link. Asks first only when the
+   *  user has their own products or ingredients (anything not from the
+   *  sample menu), since those would be replaced. */
   function resetDemo() {
-    if (!confirm("Replace ALL your products and ingredients with the starting bakery menu?")) return;
+    if (!state) return;
+    const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
+    if (
+      ownData &&
+      !confirm(
+        "Load sample data?\n\nThis replaces ALL your products and ingredients with the sample bakery menu. It cannot be undone.",
+      )
+    )
+      return;
     update((s) => ({ ...demoState(), targetMarginPct: s.targetMarginPct }));
     setEditing(undefined);
+    setExpanded(null);
+    setAdviceKey((k) => k + 1);
   }
 
   return (
-    <Shell>
+    <Shell
+      action={
+        <button type="button" onClick={resetDemo} className="btn">
+          Load sample data
+        </button>
+      }
+    >
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi accent="brown" label="Products" value={String(state.products.length)} />
         <Kpi
@@ -147,7 +166,12 @@ export default function ProductsClient({
       </dl>
 
       {/* Tabs */}
-      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Sections">
+      {/* Phones: 2 × 2 grid so every tab is visible; wider screens: one row. */}
+      <div
+        className="mb-6 grid grid-cols-2 gap-1 border-b border-line sm:flex sm:overflow-x-auto"
+        role="tablist"
+        aria-label="Sections"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -157,7 +181,7 @@ export default function ProductsClient({
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`-mb-px whitespace-nowrap rounded-t-md border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+            className={`-mb-px rounded-t-md border-b-2 px-2 py-2.5 text-center text-sm font-medium transition-colors sm:whitespace-nowrap sm:px-3.5 ${
               tab === t.id ? "border-crust text-crust-dark" : "border-transparent text-muted hover:text-ink"
             }`}
           >
@@ -224,7 +248,7 @@ export default function ProductsClient({
                                 onClick={() => setExpanded(open ? null : p.id)}
                                 aria-expanded={open}
                                 aria-controls={`breakdown-${p.id}`}
-                                className="flex items-center gap-2 rounded text-left font-semibold hover:text-crust"
+                                className="flex min-h-10 items-center gap-2 rounded text-left font-semibold hover:text-crust md:min-h-0"
                               >
                                 <Chevron open={open} />
                                 <ProductIcon productId={p.id} size={28} />
@@ -263,7 +287,9 @@ export default function ProductsClient({
                           <td className="num">
                             <MarginPill value={c.marginPct} target={target} />
                           </td>
-                          <td className="num px-2 md:px-4">
+                          <td className="num px-1 md:px-4">
+                            {/* Phones: Edit above Delete, so the 40px targets fit. */}
+                            <div className="flex flex-col items-end md:block">
                             <button type="button" onClick={() => setEditing(p)} className="text-action px-1.5">
                               Edit
                             </button>
@@ -276,6 +302,7 @@ export default function ProductsClient({
                             >
                               Delete
                             </button>
+                            </div>
                           </td>
                         </tr>
                         {open && (
@@ -326,6 +353,7 @@ export default function ProductsClient({
             markets={markets}
             target={target}
             onTargetChange={setTarget}
+            onApplyPrice={(id, price) => update((s) => applySellingPrice(s, id, price))}
           />
         )}
       </div>
@@ -355,12 +383,15 @@ export default function ProductsClient({
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="page-title">Products &amp; costing</h1>
-        <p className="mt-2 text-muted">Cost per item, profit per item and margin for everything you sell.</p>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">Products &amp; costing</h1>
+          <p className="mt-2 text-muted">Cost per item, profit per item and margin for everything you sell.</p>
+        </div>
+        {action}
       </div>
       {children}
     </div>

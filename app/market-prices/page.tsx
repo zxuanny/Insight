@@ -9,7 +9,7 @@ export type {
 } from "@/lib/market-data";
 
 export const metadata = {
-  title: "Market Prices — Insight",
+  title: "Market Prices — LakuLaba",
   description: "Daily retail prices of common F&B ingredients in Malaysia",
 };
 

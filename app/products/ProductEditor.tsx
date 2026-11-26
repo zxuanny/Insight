@@ -7,7 +7,7 @@ import {
   indexIngredients,
 } from "@/lib/costing/calc";
 import type { Ingredient, Product, Unit } from "@/lib/costing/types";
-import { parseNum, pct, rm } from "./format";
+import { parseNum, pct, positiveProblem, rm } from "./format";
 
 type DraftLine = { key: number; ingredientId: string; quantity: string; unit: Unit };
 
@@ -38,23 +38,23 @@ export default function ProductEditor({
   const priceN = parseNum(price);
   const yieldN = parseNum(yieldStr);
 
-  const validLines = lines.every((l) => {
-    const q = parseNum(l.quantity);
-    return byId.has(l.ingredientId) && q !== null && q >= 0;
-  });
-  const valid =
-    name.trim() !== "" && priceN !== null && priceN >= 0 && yieldN !== null && yieldN > 0 && validLines;
+  // Every number must be above 0 (empty, 0, negative or not a number is
+  // refused). Save stays disabled until all are fine, so nothing bad is saved.
+  const priceProblem = positiveProblem(price, "Selling price");
+  const yieldProblem = positiveProblem(yieldStr, "Items per batch");
+  const lineProblems = lines.map((l) =>
+    positiveProblem(l.quantity, `Quantity of ${byId.get(l.ingredientId)?.name ?? "the deleted ingredient"}`),
+  );
 
   // Why Save is disabled. Shown once the form has been edited, or straight
   // away when editing an existing product.
   const problems: string[] = [];
   if (name.trim() === "") problems.push("Enter a product name.");
-  if (priceN === null || priceN < 0) problems.push("Enter a selling price of 0 or more.");
-  if (yieldN === null || yieldN <= 0) problems.push("Items per batch must be more than 0.");
+  if (priceProblem) problems.push(priceProblem);
+  if (yieldProblem) problems.push(yieldProblem);
   if (lines.some((l) => !byId.has(l.ingredientId))) problems.push("Replace or remove the deleted ingredient.");
-  if (lines.some((l) => { const q = parseNum(l.quantity); return q === null || q < 0; })) {
-    problems.push("Every recipe line needs a quantity of 0 or more.");
-  }
+  for (const p of lineProblems) if (p && !problems.includes(p)) problems.push(p);
+  const valid = problems.length === 0;
   const touched = product !== null || name !== "" || price !== "" || yieldStr !== "1" || lines.length > 0;
 
   const preview = costProduct(
@@ -120,11 +120,24 @@ export default function ProductEditor({
         </label>
         <label className="field-label">
           Selling price per item (RM)
-          <input className="field" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+          <input
+            className="field"
+            inputMode="decimal"
+            value={price}
+            aria-invalid={touched && !!priceProblem}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="0.00"
+          />
         </label>
         <label className="field-label">
           Items per batch
-          <input className="field" inputMode="decimal" value={yieldStr} onChange={(e) => setYieldStr(e.target.value)} />
+          <input
+            className="field"
+            inputMode="decimal"
+            value={yieldStr}
+            aria-invalid={!!yieldProblem}
+            onChange={(e) => setYieldStr(e.target.value)}
+          />
         </label>
       </div>
 
@@ -161,6 +174,7 @@ export default function ProductEditor({
                   className="field w-24 text-right"
                   inputMode="decimal"
                   value={l.quantity}
+                  aria-invalid={l.quantity !== "" && !!lineProblems[idx]}
                   onChange={(e) => setLine(l.key, { quantity: e.target.value })}
                   placeholder="Qty"
                 />

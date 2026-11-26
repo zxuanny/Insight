@@ -119,7 +119,7 @@ export default function HomeDashboard({
               Add your first product to see what each one earns
             </h1>
             <p className="mt-4 text-lg">
-              <Link href="/products" className="font-medium text-butter-bright underline underline-offset-4">
+              <Link href="/products" className="inline-flex min-h-10 items-center font-medium text-butter-bright underline underline-offset-4">
                 Go to Products
               </Link>
             </p>
@@ -131,7 +131,7 @@ export default function HomeDashboard({
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
               Each one needs a selling price and a recipe with ingredient prices.{" "}
-              <Link href="/products" className="font-medium text-butter-bright underline underline-offset-4">
+              <Link href="/products" className="inline-flex min-h-10 items-center font-medium text-butter-bright underline underline-offset-4">
                 Go to Products
               </Link>
             </p>

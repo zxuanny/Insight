@@ -467,6 +467,19 @@ export function applyPriceChange(state: CostingState, ingredientId: string, pct:
   };
 }
 
+/** Make a suggested selling price permanent (Pricing advice "Apply"). The
+ *  price is rounded to the sen; anything not above 0 or not finite leaves the
+ *  state unchanged. */
+export function applySellingPrice(state: CostingState, productId: string, price: number): CostingState {
+  if (!Number.isFinite(price) || !(price > 0)) return state;
+  return {
+    ...state,
+    products: state.products.map((p) =>
+      p.id === productId ? { ...p, sellingPrice: Math.round(price * 100) / 100, demo: undefined } : p,
+    ),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Market prices
 // ---------------------------------------------------------------------------

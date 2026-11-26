@@ -4,6 +4,7 @@ import { useState } from "react";
 import { changedPrice, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
 import { parseNum, pct, rm } from "./format";
+import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const PRESETS = [-10, 5, 10, 20, 30];
 const SLIDER_MIN = -30;
@@ -76,8 +77,8 @@ export default function WhatIfPanel({
   /** Save the changed price as the ingredient's new purchase price. */
   onApply?: (ingredientId: string, pct: number) => void;
 }) {
-  // Confirmation after "Use this price", announced to screen readers.
-  const [applied, setApplied] = useState<string | null>(null);
+  // Confirm, save, then a success message (same flow as Pricing advice "Apply").
+  const { message: applied, run: confirmApply } = useConfirmApply();
   const used = state.ingredients.filter((i) =>
     state.products.some((p) => p.recipe.some((l) => l.ingredientId === i.id)),
   );
@@ -109,7 +110,14 @@ export default function WhatIfPanel({
         </label>
         <label className="field-label">
           changes by (%)
-          <input className="field w-24 text-right" inputMode="decimal" value={pctStr} onChange={(e) => setPctStr(e.target.value)} />
+          <input
+            className="field w-24 text-right"
+            inputMode="decimal"
+            value={pctStr}
+            aria-invalid={!validChange}
+            aria-describedby={validChange ? undefined : "whatif-pct-error"}
+            onChange={(e) => setPctStr(e.target.value)}
+          />
         </label>
         <div className="field-label min-w-[12rem] flex-1 sm:max-w-xs">
           <span id="whatif-slider-label">Drag to try a change</span>
@@ -122,7 +130,7 @@ export default function WhatIfPanel({
             onChange={(e) => setPctStr(e.target.value)}
             aria-labelledby="whatif-slider-label"
             aria-valuetext={`${sliderValue > 0 ? "+" : ""}${sliderValue}%`}
-            className="h-9 w-full cursor-pointer accent-crust"
+            className="h-10 w-full cursor-pointer accent-crust sm:h-9"
           />
           <span className="flex justify-between text-[0.6875rem]" aria-hidden="true">
             <span>{SLIDER_MIN}%</span>
@@ -146,7 +154,10 @@ export default function WhatIfPanel({
       </div>
 
       {!validChange ? (
-        <p className="text-sm text-loss">Enter a change between −99% and +1000%.</p>
+        <p id="whatif-pct-error" className="text-sm text-loss" role="alert">
+          {pctStr.trim() === "" ? "The change is empty. " : change === null ? "The change must be a number. " : ""}
+          Enter a change between −99% and +1000%. Nothing is saved.
+        </p>
       ) : (
         <>
           {selected && (
@@ -161,10 +172,14 @@ export default function WhatIfPanel({
                   type="button"
                   onClick={() => {
                     const newPrice = rm(Math.round(changedPrice(selected.purchasePrice, change as number) * 100) / 100);
-                    if (!confirm(`Save ${newPrice} as the new price of ${selected.name}? This changes the cost of every product that uses it.`)) return;
-                    onApply(selected.id, change as number);
-                    setPctStr("0");
-                    setApplied(`${selected.name} is now ${newPrice} per ${selected.packSize} ${selected.packUnit}. All products are re-costed.`);
+                    confirmApply(
+                      `Save ${newPrice} as the new price of ${selected.name}? This changes the cost of every product that uses it.`,
+                      () => {
+                        onApply(selected.id, change as number);
+                        setPctStr("0");
+                      },
+                      `${selected.name} is now ${newPrice} per ${selected.packSize} ${selected.packUnit}. All products are re-costed.`,
+                    );
                   }}
                   className="btn btn-sm ml-2 align-baseline"
                 >
@@ -173,9 +188,7 @@ export default function WhatIfPanel({
               )}
             </p>
           )}
-          <p role="status" className="text-sm text-gain-strong empty:hidden">
-            {applied}
-          </p>
+          <ApplyStatus message={applied} />
           <ul className="card divide-y divide-line">
             {rows.map((r) => (
               <li key={r.productId} className="grid grid-cols-1 gap-4 px-5 py-4 md:grid-cols-[1.1fr_1fr_1.6fr] md:items-center">

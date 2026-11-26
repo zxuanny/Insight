@@ -3,7 +3,7 @@ import HomeDashboard, { type MarketMove } from "./HomeDashboard";
 import { windowStartFor } from "./ui/dates";
 
 export const metadata = {
-  title: "Insight — Costing & Market Prices",
+  title: "LakuLaba — Costing & Market Prices",
   description: "See which products make money, and how ingredient prices moved this week.",
 };
 

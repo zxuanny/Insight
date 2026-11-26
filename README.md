@@ -1,24 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LakuLaba
+
+LakuLaba shows small Malaysian bakeries and cafés what each product really
+costs, which ones earn too little margin, and how ingredient market prices
+(PriceCatcher) are moving. Built with [Next.js](https://nextjs.org).
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000). Your products and
+ingredients are saved in the browser (localStorage). Use **Load sample data**
+on `/products` to start from a sample bakery menu.
 
 ## Products & AI advisor
 
@@ -31,23 +26,39 @@ count fully costed products only; a product with no recipe shows "—". For each
 product below the target, the advice tab shows options worked out in code:
 the price needed (flagged "Large increase" above +15%), the cut needed on the
 biggest ingredient, and, when neither is reasonable alone, at most +10% on
-price plus the remaining cut. Gemini is told which one is most realistic. Data is
-stored in the browser (localStorage) and starts with demo bakery data. All
-maths is in `lib/costing/calc.ts`.
+price plus the remaining cut. The AI is told which one is most realistic.
+**Apply** next to a suggested price saves it as the product's new selling price
+(after a confirmation), like **Use this price** in the what-if tab. Data is
+stored in the browser (localStorage) and starts with the sample bakery data.
+All maths is in `lib/costing/calc.ts`. Every number field (prices, pack sizes,
+quantities, what-if %, target margin) is checked; empty, 0 or negative values
+show a warning and are never saved.
 
-The **AI advisor** tab calls `app/api/analyze/route.ts`, which picks the 3
-weakest margins and target-margin prices in code and asks Google Gemini only
-to explain them (English or Bahasa Melayu). To enable it, create `.env.local`
-in the project root (it is git-ignored):
+The **Pricing advice** tab's **Run AI analysis** button calls
+`app/api/analyze/route.ts`, which picks the 3 weakest margins and
+target-margin prices in code and asks the AI only to explain them (English or
+Bahasa Melayu). To enable it, create `.env.local` in the project root (it is
+git-ignored):
 
 ```bash
+# gemini (default) or ilmu
+AI_PROVIDER=gemini
+
 GEMINI_API_KEY=your-key-from-aistudio.google.com
 # optional, defaults to gemini-flash-latest
 # GEMINI_MODEL=gemini-2.5-flash
+
+# Only when AI_PROVIDER=ilmu (OpenAI-compatible chat completions API)
+# ILMU_API_KEY=your-ilmu-key
+# ILMU_MODEL=your-ilmu-model
+# ILMU_BASE_URL=https://your-ilmu-endpoint/v1
 ```
 
-Then restart `npm run dev`. The key is only read on the server. Without it,
-the tab shows a setup message and everything else keeps working.
+Then restart `npm run dev`. Keys are only read on the server and never sent to
+the browser. The AI call times out after 20 seconds. A missing key, network
+error, timeout, quota or rate limit (HTTP 429) or unreadable answer shows a
+short message with **Try again**; all costs, margins and suggested prices keep
+working.
 
 ## Updating prices
 
@@ -85,17 +96,8 @@ changed (`Last-Modified`) and commits `data/market_prices.json` only if it
 changed. It can also be started by hand from the Actions tab
 (`workflow_dispatch`).
 
-## Learn More
+## Deploy
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+LakuLaba is a standard Next.js app (`npm run build`, `npm start`), so it runs
+on Vercel or any Node host. Set the AI env vars above in the host's settings,
+never in client code.
