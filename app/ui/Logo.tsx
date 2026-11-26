@@ -1,5 +1,5 @@
 /** Square mark: a slice of bread with a pat of butter. Decorative; the
- *  "Insight" text next to it carries the name. */
+ *  "LakuLaba" text next to it carries the name. */
 export default function Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">

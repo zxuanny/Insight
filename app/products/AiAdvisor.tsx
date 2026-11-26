@@ -15,11 +15,13 @@ import MarginPill from "../ui/MarginPill";
 import TargetSetting from "./TargetSetting";
 import {
   buildAnalyzeRequest,
+  type AnalyzeErrorCode,
   type AnalyzeResponse,
   type Language,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
 import { pct, rm } from "./format";
+import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const T = {
   en: {
@@ -35,7 +37,8 @@ const T = {
     advice: "What to do",
     reaches: "margin becomes",
     writtenBy: "Written by",
-    figures: "Figures worked out by Insight",
+    figures: "Figures worked out by LakuLaba",
+    apply: "Apply",
     target: "Target margin",
     rounded: "Suggested prices rounded up to the next RM 0.10",
     product: "Product",
@@ -71,7 +74,8 @@ const T = {
     advice: "Apa perlu dibuat",
     reaches: "margin menjadi",
     writtenBy: "Ditulis oleh",
-    figures: "Angka dikira oleh Insight",
+    figures: "Angka dikira oleh LakuLaba",
+    apply: "Apply",
     target: "Sasaran margin",
     rounded: "Cadangan harga dibundarkan ke RM 0.10 berikutnya",
     product: "Produk",
@@ -103,7 +107,18 @@ const signed = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%
 /** The price / cost / combined options for one below-target product, all
  *  calculated in code (calc.pricingOptions). The option code thinks is most
  *  realistic gets a small tag. */
-function OptionsList({ o, target, tl }: { o: PricingOptions; target: number; tl: Strings }) {
+function OptionsList({
+  o,
+  target,
+  tl,
+  onApplyPrice,
+}: {
+  o: PricingOptions;
+  target: number;
+  tl: Strings;
+  /** Small screens only: the Suggested price column (with its own Apply) is hidden there. */
+  onApplyPrice?: (price: number) => void;
+}) {
   const best = (k: PricingOptions["recommended"]) =>
     o.recommended === k ? <span className="chip chip-weekly ml-1.5 align-baseline">{tl.mostRealistic}</span> : null;
   return (
@@ -116,6 +131,11 @@ function OptionsList({ o, target, tl }: { o: PricingOptions; target: number; tl:
             {signed(o.price.increasePct)}), {tl.reaches} {pct(o.price.marginPctAfter)}
             {o.price.large && <span className="tag tag-loss ml-1.5 whitespace-normal">{tl.large}</span>}
             {best("price")}
+            {onApplyPrice && (
+              <span className="mt-1 block sm:hidden">
+                <ApplyButton label={tl.apply} price={o.price.newPrice} onApply={onApplyPrice} />
+              </span>
+            )}
           </li>
         )}
         {o.cost && (
@@ -151,12 +171,82 @@ function OptionsList({ o, target, tl }: { o: PricingOptions; target: number; tl:
   );
 }
 
+function ApplyButton({ label, price, onApply }: { label: string; price: number; onApply: (price: number) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onApply(price)}
+      className="btn btn-sm"
+      aria-label={`${label} ${rm(price)}`}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** Browser-side limit: a little longer than the server's 20 s AI timeout, so
+ *  the server's own timeout message normally arrives first. */
+const CLIENT_TIMEOUT_MS = 25_000;
+
+/** Short friendly text for each failure. The server's message adds detail. */
+const ERROR_TEXT: Record<AnalyzeErrorCode, string> = {
+  missing_key: "AI analysis is not set up yet.",
+  bad_request: "Your data could not be sent for analysis.",
+  timeout: "The AI took too long to answer (over 20 seconds).",
+  rate_limit: "The AI is busy or its daily quota is used up.",
+  network: "Could not reach the AI service.",
+  bad_response: "The AI sent an answer we could not read.",
+  provider_error: "The AI service returned an error.",
+};
+
+type Failure = Extract<AnalyzeResponse, { ok: false }>;
+
+/** POST /api/analyze and always resolve to an AnalyzeResponse: network
+ *  errors, timeouts and non-JSON answers become { ok: false }. */
+async function requestAnalysis(body: unknown): Promise<AnalyzeResponse> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+  } catch {
+    clearTimeout(timer);
+    return ctrl.signal.aborted
+      ? { ok: false, error: "timeout", message: "No answer within 25 seconds." }
+      : { ok: false, error: "network", message: "Check your internet connection." };
+  }
+  try {
+    const data = (await res.json()) as Partial<AnalyzeResponse> | null;
+    if (data && data.ok === true && Array.isArray(data.products)) return data as AnalyzeResponse;
+    if (data && data.ok === false && typeof data.error === "string" && data.error in ERROR_TEXT) {
+      return data as Failure;
+    }
+    return {
+      ok: false,
+      error: res.status === 429 ? "rate_limit" : "bad_response",
+      message: `Unexpected answer (HTTP ${res.status}).`,
+    };
+  } catch {
+    return ctrl.signal.aborted
+      ? { ok: false, error: "timeout", message: "No answer within 25 seconds." }
+      : { ok: false, error: res.status === 429 ? "rate_limit" : "bad_response", message: `Unexpected answer (HTTP ${res.status}).` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default function AiAdvisor({
   state,
   costings,
   markets,
   target,
   onTargetChange,
+  onApplyPrice,
 }: {
   state: CostingState;
   costings: ProductCosting[];
@@ -164,45 +254,59 @@ export default function AiAdvisor({
   /** The healthy margin target (one setting for the whole app). */
   target: number;
   onTargetChange: (pct: number) => void;
+  /** Save a new selling price for a product (localStorage). */
+  onApplyPrice: (productId: string, price: number) => void;
 }) {
   const [language, setLanguage] = useState<Language>("en");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  // Prices applied since the advice on screen was written.
+  const [stale, setStale] = useState(false);
+  const { message: applied, run: confirmApply } = useConfirmApply();
 
   const validTarget = isValidTarget(target);
   // Only fully costed products are analysed, like the average/highest/lowest.
   const { counted: priced, notCounted } = marginSummary(costings);
+  const canRun = validTarget && priced.length > 0;
 
   async function analyze() {
-    if (!validTarget || priced.length === 0) return;
+    if (!canRun || loading) return;
     setLoading(true);
     setResult(null);
+    setStale(false);
     try {
       const body = buildAnalyzeRequest(state, priced, markets, language, target);
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as AnalyzeResponse;
-      setResult(data);
+      setResult(await requestAnalysis(body));
     } catch {
-      setResult({ ok: false, error: "gemini_error", message: "Could not reach the analysis service. Check your connection and try again." });
+      setResult({ ok: false, error: "bad_request", message: "Could not prepare the analysis." });
     } finally {
       setLoading(false);
     }
+  }
+
+  /** "Apply": same confirm → save → success flow as What-if "Use this price". */
+  function applyPrice(productId: string | undefined, price: number) {
+    const product = state.products.find((p) => p.id === productId);
+    if (!product || !Number.isFinite(price) || !(price > 0)) return;
+    const done = confirmApply(
+      `Change the selling price of ${product.name} from ${rm(product.sellingPrice)} to ${rm(price)}?`,
+      () => onApplyPrice(product.id, price),
+      `${product.name} now sells at ${rm(price)}. Margins are updated everywhere.`,
+    );
+    if (done && result?.ok) setStale(true);
   }
 
   const t = T[result?.ok ? result.language : language];
   const tl = T[language];
   // Same 3 products the advice route picks (lowest margin first).
   const weakest = lowestMargins(priced, 3);
+  const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="card p-5">
         <p className="max-w-2xl text-sm text-muted">
-          Insight works out the costs, margins and suggested prices. Gemini only writes the explanation. Only
+          LakuLaba works out the costs, margins and suggested prices. The AI only writes the explanation. Only
           product names, prices and costs are sent. The API key stays on the server.
         </p>
 
@@ -216,7 +320,7 @@ export default function AiAdvisor({
                   type="button"
                   aria-pressed={language === l}
                   onClick={() => setLanguage(l)}
-                  className={`px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  className={`px-3.5 py-2.5 text-sm font-medium transition-colors sm:py-1.5 ${
                     language === l ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
                   }`}
                 >
@@ -229,10 +333,11 @@ export default function AiAdvisor({
           <button
             type="button"
             onClick={analyze}
-            disabled={loading || !validTarget || priced.length === 0}
+            disabled={loading || !canRun}
+            aria-busy={loading}
             className="btn btn-primary"
           >
-            {loading ? "Writing advice…" : "Check my prices"}
+            {loading ? "Analysing..." : "Run AI analysis"}
           </button>
         </div>
         {priced.length === 0 && (
@@ -300,7 +405,14 @@ export default function AiAdvisor({
                           )}
                         </span>
                       )}
-                      {options && <OptionsList o={options} target={target} tl={tl} />}
+                      {options && (
+                        <OptionsList
+                          o={options}
+                          target={target}
+                          tl={tl}
+                          onApplyPrice={(price) => applyPrice(c.productId, price)}
+                        />
+                      )}
                     </td>
                     <td className="num hidden md:table-cell">{rm(c.sellingPrice)}</td>
                     <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
@@ -320,6 +432,13 @@ export default function AiAdvisor({
                             {tl.reaches} {pct(marginPct(suggested, c.costPerItem))}
                           </span>
                           {options?.price?.large && <span className="block text-xs text-loss">{tl.large}</span>}
+                          <span className="mt-1.5 block">
+                            <ApplyButton
+                              label={tl.apply}
+                              price={suggested}
+                              onApply={(price) => applyPrice(c.productId, price)}
+                            />
+                          </span>
                         </>
                       )}
                     </td>
@@ -331,22 +450,44 @@ export default function AiAdvisor({
         </section>
       )}
 
+      <ApplyStatus message={applied} />
+
       {result && !result.ok && (
         <div
           role="alert"
           className={`rounded-lg border px-4 py-3 text-sm ${
-            result.error === "missing_key" ? "border-butter bg-butter-soft" : "border-loss/30 bg-loss-soft text-loss"
+            result.error === "missing_key" ? "border-butter bg-butter-soft" : "border-loss/30 bg-loss-soft"
           }`}
         >
-          <p>{result.message}</p>
-          {result.error === "missing_key" && (
+          <p className={`font-semibold ${result.error === "missing_key" ? "" : "text-loss"}`}>
+            {ERROR_TEXT[result.error] ?? ERROR_TEXT.provider_error}
+          </p>
+          <p className="mt-1 text-muted">
+            {result.message} The costs, margins and suggested prices above are worked out in code and still correct.
+          </p>
+          {result.error === "missing_key" && !!result.missing?.length && (
             <p className="mt-2 text-xs text-muted">
-              Create <code className="rounded bg-surface px-1 text-ink">.env.local</code> in the project root with{" "}
-              <code className="rounded bg-surface px-1 text-ink">GEMINI_API_KEY=your-key</code>, then restart{" "}
-              <code className="rounded bg-surface px-1 text-ink">npm run dev</code>.
+              Add{" "}
+              {result.missing.map((name, i) => (
+                <span key={name}>
+                  {i > 0 && ", "}
+                  <code className="rounded bg-surface px-1 text-ink">{name}</code>
+                </span>
+              ))}{" "}
+              to <code className="rounded bg-surface px-1 text-ink">.env.local</code> on the server, then restart it.
             </p>
           )}
+          <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn mt-3">
+            {loading ? "Analysing..." : "Try again"}
+          </button>
         </div>
+      )}
+
+      {result?.ok && stale && (
+        <p className="rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
+          You changed a price after this advice was written, so some of its figures are out of date. Run AI analysis
+          again to refresh it.
+        </p>
       )}
 
       {result?.ok && (
@@ -387,6 +528,19 @@ export default function AiAdvisor({
                             {t.now} {rm(p.sellingPrice)} · {t.reaches}{" "}
                             <span className="font-semibold text-gain">{pct(p.marginAtSuggestedPct)}</span>
                           </p>
+                          {p.id && currentPrice(p.id) !== undefined && (
+                            <p className="mt-1.5">
+                              {currentPrice(p.id) === p.suggestedPrice ? (
+                                <span className="text-xs font-semibold text-gain-strong">Applied</span>
+                              ) : (
+                                <ApplyButton
+                                  label={t.apply}
+                                  price={p.suggestedPrice}
+                                  onApply={(price) => applyPrice(p.id, price)}
+                                />
+                              )}
+                            </p>
+                          )}
                         </>
                       )}
                     </div>
@@ -412,7 +566,7 @@ export default function AiAdvisor({
 
           <footer className="mt-6 border-t border-line pt-3 text-xs text-muted">
             <p>
-              {t.writtenBy} Gemini ({result.model}). {t.figures}.
+              {t.writtenBy} {result.provider} ({result.model}). {t.figures}.
             </p>
             <p>
               {t.target} {result.targetMarginPct}% · {t.rounded}.

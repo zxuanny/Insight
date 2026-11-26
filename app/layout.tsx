@@ -20,8 +20,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Insight",
-  description: "Product costing and ingredient market prices for small bakeries and cafés in Malaysia.",
+  title: "LakuLaba",
+  description:
+    "LakuLaba: product costing, profit margins and ingredient market prices for small bakeries and cafés in Malaysia.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -40,10 +41,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <header className="border-b border-line bg-surface/70">
           <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3.5 sm:px-6">
-            <Link href="/" className="flex items-center gap-3 rounded-md">
+            <Link href="/" className="flex min-h-10 items-center gap-3 rounded-md" aria-label="LakuLaba home">
               <Logo />
               <span className="flex flex-col">
-                <span className="text-lg font-semibold leading-tight tracking-tight">Insight</span>
+                <span className="text-lg font-semibold leading-tight tracking-tight">LakuLaba</span>
                 <span className="text-xs leading-tight text-muted" lang="ms">
                   Kos &amp; untung kedai anda
                 </span>

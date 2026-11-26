@@ -1,7 +1,7 @@
 /**
  * Contract between the Products page and app/api/analyze/route.ts.
- * Every number is computed in code (calc.ts) before it reaches Gemini; the
- * model only explains them in words.
+ * Every number is computed in code (calc.ts) before it reaches the AI
+ * (Gemini or ILMU); the model only explains them in words.
  */
 import { biggestIngredient, compareWithMarket, type BiggestIngredient, type ProductCosting } from "./calc";
 import type { CostingState, MarketRef } from "./types";
@@ -19,6 +19,7 @@ export type MarketSignal = {
 };
 
 export type AnalyzeProductInput = {
+  id?: string;
   name: string;
   sellingPrice: number;
   costPerItem: number;
@@ -42,6 +43,8 @@ export type AnalyzeRequest = {
 };
 
 export type AnalyzedProduct = {
+  /** Product id from the request, so "Apply" can save the suggested price. */
+  id?: string;
   name: string;
   sellingPrice: number;
   costPerItem: number;
@@ -55,9 +58,22 @@ export type AnalyzedProduct = {
   advice: string;
 };
 
+/** Why an analysis failed. The page shows a short friendly message for each
+ *  and keeps every code-calculated figure working. */
+export type AnalyzeErrorCode =
+  | "missing_key" // AI not set up (key / model / base URL missing on the server)
+  | "bad_request" // the page sent something the route can't use
+  | "timeout" // no answer within the time limit
+  | "rate_limit" // HTTP 429: quota or rate limit reached
+  | "network" // the AI service (or this server) could not be reached
+  | "bad_response" // an answer came back but it was not usable JSON
+  | "provider_error"; // any other error from the AI service (bad key, 5xx…)
+
 export type AnalyzeResponse =
   | {
       ok: true;
+      /** Display name of the AI service, e.g. "Gemini" or "ILMU". */
+      provider: string;
       model: string;
       language: Language;
       targetMarginPct: number;
@@ -66,8 +82,10 @@ export type AnalyzeResponse =
     }
   | {
       ok: false;
-      error: "missing_key" | "bad_request" | "gemini_error";
+      error: AnalyzeErrorCode;
       message: string;
+      /** For missing_key: names (never values) of the env vars to set. */
+      missing?: string[];
     };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -112,6 +130,7 @@ export function buildAnalyzeRequest(
     }
 
     return {
+      id: c.productId,
       name: c.name,
       sellingPrice: r2(c.sellingPrice),
       // Unrounded, so the server's options match the page exactly.

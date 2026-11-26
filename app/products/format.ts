@@ -35,3 +35,17 @@ export function parseNum(s: string): number | null {
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
+
+/** Largest price, pack size, quantity or yield a form accepts. */
+export const MAX_INPUT = 1_000_000;
+
+/** Warning for a field that must be a number above 0, or null if it is fine.
+ *  `label` starts the sentence, e.g. "Selling price". */
+export function positiveProblem(s: string, label: string): string | null {
+  if (s.trim() === "") return `${label} is empty.`;
+  const n = parseNum(s);
+  if (n === null) return `${label} must be a number.`;
+  if (n <= 0) return `${label} must be more than 0.`;
+  if (n > MAX_INPUT) return `${label} is too large.`;
+  return null;
+}

@@ -187,6 +187,9 @@ body {
     outline-offset: 0;
     border-color: var(--color-crust);
   }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-loss);
+  }
   .field-label {
     display: flex;
     flex-direction: column;
@@ -258,6 +261,22 @@ body {
     color: var(--color-muted);
     opacity: 0.55;
     cursor: not-allowed;
+  }
+
+  /* Phones and touch screens: every tap target at least 40px. Desktop with a
+     mouse keeps the compact sizes above. */
+  @media (max-width: 639px), (pointer: coarse) {
+    .btn,
+    .field {
+      min-height: 2.5rem;
+    }
+    .text-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.5rem;
+      min-width: 2.5rem;
+    }
   }
 
   /* Tables. Child selectors so a nested table keeps its own styling. */

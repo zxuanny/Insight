@@ -5,10 +5,14 @@ import { isUnit } from "./calc";
 import { demoState } from "./demo";
 import type { CostingState } from "./types";
 
-const STORAGE_KEY = "insight.costing.v1";
+const STORAGE_KEY = "lakulaba.costing.v1";
+/** Key used before the rename to LakuLaba; read once so saved data survives. */
+const LEGACY_STORAGE_KEY = "insight.costing.v1";
 
 let current: CostingState | null = null;
 const listeners = new Set<() => void>();
+
+const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
 function isValidState(x: unknown): x is CostingState {
   if (!x || typeof x !== "object") return false;
@@ -17,22 +21,23 @@ function isValidState(x: unknown): x is CostingState {
     s.version === 1 &&
     Array.isArray(s.ingredients) &&
     Array.isArray(s.products) &&
+    (s.targetMarginPct === undefined || num(s.targetMarginPct)) &&
     s.ingredients.every(
       (i) => typeof i.id === "string" && typeof i.name === "string" &&
-        typeof i.purchasePrice === "number" && typeof i.packSize === "number" && isUnit(i.packUnit),
+        num(i.purchasePrice) && num(i.packSize) && isUnit(i.packUnit),
     ) &&
     s.products.every(
       (p) => typeof p.id === "string" && typeof p.name === "string" &&
-        typeof p.sellingPrice === "number" && typeof p.batchYield === "number" &&
+        num(p.sellingPrice) && num(p.batchYield) &&
         Array.isArray(p.recipe) &&
-        p.recipe.every((l) => typeof l.ingredientId === "string" && typeof l.quantity === "number" && isUnit(l.unit)),
+        p.recipe.every((l) => typeof l.ingredientId === "string" && num(l.quantity) && isUnit(l.unit)),
     )
   );
 }
 
 function load(): CostingState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (isValidState(parsed)) return parsed;
@@ -68,6 +73,11 @@ function subscribe(listener: () => void) {
 }
 
 function save(next: CostingState) {
+  // Last line of defence: never store NaN, Infinity or a malformed state.
+  if (!isValidState(next)) {
+    console.error("Refused to save invalid costing data.");
+    return;
+  }
   current = next;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

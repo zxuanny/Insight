@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { compareWithMarket, convert } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type MarketRef, type Unit } from "@/lib/costing/types";
-import { packLabel, parseNum, rm, shortDate, unitPriceLabel } from "./format";
+import { packLabel, parseNum, positiveProblem, rm, shortDate, unitPriceLabel } from "./format";
 
 type Draft = {
   id?: string;
@@ -29,12 +29,15 @@ function IngredientForm({
   const [d, setD] = useState<Draft>(initial);
   const price = parseNum(d.price);
   const size = parseNum(d.packSize);
-  const valid = d.name.trim() !== "" && price !== null && price >= 0 && size !== null && size > 0;
-  // Why Save is disabled, once the form has been edited.
+  const priceProblem = positiveProblem(d.price, "Pack price");
+  const sizeProblem = positiveProblem(d.packSize, "Pack size");
+  // Why Save is disabled, once the form has been edited. Save stays disabled
+  // while any of these remain, so an empty, 0 or negative value is never saved.
   const problems: string[] = [];
   if (d.name.trim() === "") problems.push("Enter a name.");
-  if (price === null || price < 0) problems.push("Enter a price of 0 or more.");
-  if (size === null || size <= 0) problems.push("Pack size must be more than 0.");
+  if (priceProblem) problems.push(priceProblem);
+  if (sizeProblem) problems.push(sizeProblem);
+  const valid = problems.length === 0;
   const touched = !!d.id || d.name !== "" || d.price !== "" || d.packSize !== "";
 
   return (
@@ -47,11 +50,23 @@ function IngredientForm({
         </label>
         <label className="field-label">
           You pay (RM)
-          <input className="field" inputMode="decimal" value={d.price} onChange={(e) => setD({ ...d, price: e.target.value })} />
+          <input
+            className="field"
+            inputMode="decimal"
+            value={d.price}
+            aria-invalid={touched && !!priceProblem}
+            onChange={(e) => setD({ ...d, price: e.target.value })}
+          />
         </label>
         <label className="field-label">
           Pack size
-          <input className="field" inputMode="decimal" value={d.packSize} onChange={(e) => setD({ ...d, packSize: e.target.value })} />
+          <input
+            className="field"
+            inputMode="decimal"
+            value={d.packSize}
+            aria-invalid={touched && !!sizeProblem}
+            onChange={(e) => setD({ ...d, packSize: e.target.value })}
+          />
         </label>
         <label className="field-label">
           Unit
@@ -207,14 +222,14 @@ export default function IngredientsPanel({
       )}
 
       <div className="card overflow-x-auto">
-        <table className="ledger min-w-[760px]">
+        <table className="ledger md:min-w-[760px]">
           <thead>
             <tr>
               <th scope="col">Ingredient</th>
-              <th scope="col" className="num">You pay</th>
-              <th scope="col" className="num">Unit cost</th>
-              <th scope="col">Market price</th>
-              <th scope="col">Used in</th>
+              <th scope="col" className="num hidden md:table-cell">You pay</th>
+              <th scope="col" className="num hidden md:table-cell">Unit cost</th>
+              <th scope="col" className="hidden md:table-cell">Market price</th>
+              <th scope="col" className="hidden md:table-cell">Used in</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
@@ -230,18 +245,28 @@ export default function IngredientsPanel({
                     <span className="ml-2 inline-flex gap-1">
                       {i.isPackaging && <Badge>Packaging</Badge>}
                     </span>
+                    {/* Small screens: the other columns fold in here. */}
+                    <span className="mt-1 block text-xs text-muted md:hidden">
+                      {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(i)} ·{" "}
+                      {usedBy.length === 0 ? "not used" : `used in ${usedBy.length} product${usedBy.length > 1 ? "s" : ""}`}
+                    </span>
+                    {i.marketGroup && (
+                      <span className="mt-1.5 block text-sm md:hidden">
+                        <MarketCell ing={i} market={marketByGroup.get(i.marketGroup)} onUse={(m) => applyMarketPrice(i, m)} />
+                      </span>
+                    )}
                   </td>
-                  <td className="num">
+                  <td className="num hidden md:table-cell">
                     {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)}
                   </td>
-                  <td className="num text-muted">{unitPriceLabel(i)}</td>
-                  <td>
+                  <td className="num hidden text-muted md:table-cell">{unitPriceLabel(i)}</td>
+                  <td className="hidden md:table-cell">
                     <MarketCell ing={i} market={i.marketGroup ? marketByGroup.get(i.marketGroup) : undefined} onUse={(m) => applyMarketPrice(i, m)} />
                   </td>
-                  <td className="text-xs text-muted" title={usedBy.join(", ")}>
+                  <td className="hidden text-xs text-muted md:table-cell" title={usedBy.join(", ")}>
                     {usedBy.length === 0 ? "—" : `${usedBy.length} product${usedBy.length > 1 ? "s" : ""}`}
                   </td>
-                  <td className="num">
+                  <td className="num px-2 md:px-4">
                     <button type="button" onClick={() => setEditing(toDraft(i))} className="text-action px-1.5">
                       Edit
                     </button>
