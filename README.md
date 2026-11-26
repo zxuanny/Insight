@@ -37,28 +37,51 @@ show a warning and are never saved.
 The **Pricing advice** tab's **Run AI analysis** button calls
 `app/api/analyze/route.ts`, which picks the 3 weakest margins and
 target-margin prices in code and asks the AI only to explain them (English or
-Bahasa Melayu). To enable it, create `.env.local` in the project root (it is
-git-ignored):
+Bahasa Melayu).
+
+### AI settings
+
+All AI settings are server-side env vars. Keys are never sent to the browser.
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `AI_PROVIDER` | optional | `gemini` (default) or `ilmu` |
+| `GEMINI_API_KEY` | for Gemini | Google AI Studio API key |
+| `GEMINI_MODELS` | optional | Comma-separated Gemini models, tried in order. Default: `gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite` |
+| `GEMINI_MODEL` | optional | One Gemini model; used only when `GEMINI_MODELS` is not set |
+| `ILMU_API_KEY` | for ILMU | ILMU API key |
+| `ILMU_MODEL` | for ILMU | ILMU model name |
+| `ILMU_BASE_URL` | for ILMU | ILMU OpenAI-compatible API base URL (the route calls `<base>/chat/completions`) |
+| `GEMINI_BASE_URL` | optional | Overrides the Gemini API URL (proxy or local testing) |
+
+Example `.env.local` in the project root (git-ignored). These are
+placeholders, not real values:
 
 ```bash
-# gemini (default) or ilmu
 AI_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODELS=gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite
 
-GEMINI_API_KEY=your-key-from-aistudio.google.com
-# optional, defaults to gemini-flash-latest
-# GEMINI_MODEL=gemini-2.5-flash
-
-# Only when AI_PROVIDER=ilmu (OpenAI-compatible chat completions API)
-# ILMU_API_KEY=your-ilmu-key
-# ILMU_MODEL=your-ilmu-model
-# ILMU_BASE_URL=https://your-ilmu-endpoint/v1
+# Optional: ILMU is tried last if every Gemini model fails
+# (or used alone with AI_PROVIDER=ilmu).
+ILMU_API_KEY=your-ilmu-api-key
+ILMU_MODEL=your-ilmu-model
+ILMU_BASE_URL=https://your-ilmu-endpoint.example/v1
 ```
 
-Then restart `npm run dev`. Keys are only read on the server and never sent to
-the browser. The AI call times out after 20 seconds. A missing key, network
-error, timeout, quota or rate limit (HTTP 429) or unreadable answer shows a
-short message with **Try again**; all costs, margins and suggested prices keep
-working.
+Then restart `npm run dev`.
+
+**Model fallback.** The models are tried in order and the first answer wins.
+The next model is tried on HTTP 402, 404, 429 or 5xx, a timeout, a network
+error or an unreadable answer. HTTP 400/401/403 (bad request or key) skips the
+rest of that provider's models. Each model gets 15 seconds and the whole chain
+30 seconds. With `AI_PROVIDER=gemini` and every ILMU variable set, ILMU is
+tried after all Gemini models. The advice footer shows which model answered,
+e.g. "Written by Gemini 3.8 Flash". The server log lists each failed model
+with its status code, never the key.
+
+If every model fails (or a key is missing), the tab shows a short message with
+**Try again**; all costs, margins and suggested prices keep working.
 
 ## Updating prices
 
