@@ -55,5 +55,6 @@ export type MarketRef = {
   packUnit: Unit | null;
   price: number;
   asOf: string | null;
-  changePct: number;
+  /** Change vs about a week earlier; null for monthly-surveyed items. */
+  changePct: number | null;
 };

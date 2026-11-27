@@ -35,12 +35,36 @@ function isValidState(x: unknown): x is CostingState {
   );
 }
 
+/** Market links added to demo ingredients after people had already saved
+ *  data. Applied once per browser (marker key), only where the ingredient has
+ *  no link; prices are never touched, and a link the user clears later stays
+ *  cleared. */
+const LATE_DEMO_LINKS: Record<string, string> = { "ing-milk": "fresh_milk" };
+const LATE_DEMO_LINKS_KEY = "lakulaba.lateDemoLinks.v1";
+
+function withLateDemoLinks(s: CostingState): CostingState {
+  if (window.localStorage.getItem(LATE_DEMO_LINKS_KEY)) return s;
+  const next = {
+    ...s,
+    ingredients: s.ingredients.map((i) =>
+      i.marketGroup === undefined && LATE_DEMO_LINKS[i.id] ? { ...i, marketGroup: LATE_DEMO_LINKS[i.id] } : i,
+    ),
+  };
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(LATE_DEMO_LINKS_KEY, "1");
+  } catch {
+    // Can't persist: use the link for this session only.
+  }
+  return next;
+}
+
 function load(): CostingState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isValidState(parsed)) return parsed;
+      if (isValidState(parsed)) return withLateDemoLinks(parsed);
     }
   } catch {
     // Storage blocked or corrupt: fall back to demo data (kept in memory).

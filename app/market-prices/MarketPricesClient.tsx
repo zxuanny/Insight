@@ -21,6 +21,10 @@ function isDaily(ing: Ingredient) {
   return days >= DAILY_MIN_SURVEY_DAYS;
 }
 
+/** Surveyed nationwide about once a month (e.g. fresh milk): 90-day window,
+ *  and changes compare with the previous survey day instead of a week back. */
+const isMonthly = (ing: Ingredient) => ing.cadence === "monthly";
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-MY", {
     day: "numeric",
@@ -28,6 +32,15 @@ function formatDate(iso: string) {
     year: "numeric",
   });
 }
+
+/** "23 Nov 2026" for a YYYY-MM-DD survey day, read as a calendar date. */
+const fmtDayYear = (isoDay: string) =>
+  new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 /** The series a card draws: national history, or the selected state's own
  *  medians on the days that state was surveyed (gaps are skipped, never filled). */
@@ -48,6 +61,13 @@ function weekChange(series: HistoryPoint[]): number | null {
   const cutoff = Date.parse(`${last.date}T00:00:00Z`) - WEEK_DAYS * DAY;
   const ref = [...series].reverse().find((p) => Date.parse(`${p.date}T00:00:00Z`) <= cutoff);
   return ref ? pctChange(ref.price, last.price) : null;
+}
+
+/** Latest point vs the survey day before it (monthly items). */
+function previousSurveyChange(series: HistoryPoint[]): { pct: number | null; ref: HistoryPoint | null } {
+  const last = series.at(-1);
+  const ref = series.length > 1 ? series[series.length - 2] : null;
+  return { pct: last && ref ? pctChange(ref.price, last.price) : null, ref };
 }
 
 const trendColor = (pct: number | null) => {
@@ -81,6 +101,13 @@ function ChangeChip({ pct, label, title }: { pct: number | null; label: string; 
 }
 
 function FrequencyChip({ ing }: { ing: Ingredient }) {
+  if (isMonthly(ing)) {
+    return (
+      <span className="chip chip-weekly" title="Surveyed nationwide about once a month">
+        updated monthly
+      </span>
+    );
+  }
   const daily = isDaily(ing);
   return (
     <span
@@ -102,15 +129,28 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
   const first = series[0];
   const last = series.at(-1);
   const price = last?.price ?? ing.latest_price;
-  // National weekly change comes from the price script; a state's is worked
-  // out the same way from its own series.
-  const week = usingState ? weekChange(series) : ing.change_pct;
+  const monthly = isMonthly(ing);
+  // Weekly items: national weekly change comes from the price script; a
+  // state's is worked out the same way from its own series. Monthly items:
+  // vs the previous survey day that exists, labelled with its date.
+  const prevSurvey = monthly ? previousSurveyChange(series) : null;
+  const week = prevSurvey ? prevSurvey.pct : usingState ? weekChange(series) : ing.change_pct;
+  const weekLabel = prevSurvey
+    ? prevSurvey.ref
+      ? `since ${fmtDay(prevSurvey.ref.date)}`
+      : "no earlier survey"
+    : "this week";
   // "Since" covers exactly the drawn period: first plotted point -> latest.
   const since = first && last && series.length > 1 ? pctChange(first.price, last.price) : null;
-  const rising = week !== null && week > ALERT_THRESHOLD;
+  // Monthly with only two points: both chips would say the same thing.
+  const showSince = first && !(prevSurvey?.ref && prevSurvey.ref.date === first.date);
+  const rising = !monthly && week !== null && week > ALERT_THRESHOLD;
 
-  const weekTitle =
-    !usingState && ing.previous_date
+  const weekTitle = prevSurvey
+    ? prevSurvey.ref
+      ? `vs RM ${prevSurvey.ref.price.toFixed(2)} on ${fmtDay(prevSurvey.ref.date)}, the previous survey day (${where})`
+      : undefined
+    : !usingState && ing.previous_date
       ? `vs RM ${ing.previous_price.toFixed(2)} on ${fmtDay(ing.previous_date)} (national median)`
       : undefined;
   const sinceTitle = first ? `vs RM ${first.price.toFixed(2)} on ${fmtDay(first.date)}` : undefined;
@@ -139,8 +179,8 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
       </p>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <ChangeChip pct={week} label="this week" title={weekTitle} />
-        {first && <ChangeChip pct={since} label={`since ${fmtDay(first.date)}`} title={sinceTitle} />}
+        <ChangeChip pct={week} label={weekLabel} title={weekTitle} />
+        {first && showSince && <ChangeChip pct={since} label={`since ${fmtDay(first.date)}`} title={sinceTitle} />}
       </div>
 
       <div className="mt-4">
@@ -163,7 +203,14 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
       </div>
 
       <p className="mt-3 border-t border-line pt-2.5 text-xs text-muted">
-        Surveyed {last ? fmtDay(last.date) : "—"}
+        {monthly ? (
+          <>
+            As of <span className="font-medium text-ink">{last ? fmtDayYear(last.date) : "—"}</span> · Updated
+            monthly
+          </>
+        ) : (
+          <>Surveyed {last ? fmtDay(last.date) : "—"}</>
+        )}
       </p>
     </article>
   );
@@ -174,7 +221,9 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
 
   const [selectedState, setSelectedState] = useState<string>("Malaysia");
 
-  const alertIngredients = data.ingredients.filter((ing) => ing.change_pct > ALERT_THRESHOLD);
+  // "This week" alert: monthly items have no weekly change.
+  const alertIngredients = data.ingredients.filter((ing) => !isMonthly(ing) && ing.change_pct > ALERT_THRESHOLD);
+  const monthlyNames = data.ingredients.filter(isMonthly).map((ing) => ing.name.toLowerCase());
   const isSampleData = data.source.includes("SAMPLE");
   const sellingPrices = data.selling_prices ?? [];
 
@@ -249,6 +298,15 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
         Median price at supermarkets, mini markets, sundry shops, wet markets and wholesalers. Charts join the days
         that were actually surveyed; “since” compares the latest price with the first day drawn. Hover or tap a chart
         to read a day.
+        {monthlyNames.length > 0 && (
+          <>
+            {" "}
+            {monthlyNames.join(", ").replace(/^./, (c) => c.toUpperCase())}{" "}
+            {monthlyNames.length === 1 ? "is" : "are"} surveyed nationwide about once a month, so{" "}
+            {monthlyNames.length === 1 ? "its card covers" : "their cards cover"} 90 days and compares with the
+            previous survey day.
+          </>
+        )}
       </p>
 
       {sellingPrices.length > 0 && (

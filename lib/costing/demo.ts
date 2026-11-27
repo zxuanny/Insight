@@ -24,7 +24,7 @@ const ingredients: Ingredient[] = [
   { id: "ing-krimer", name: "Krimer manis", purchasePrice: 3.6, packSize: 500, packUnit: "g", marketGroup: "krimer_manis" },
   { id: "ing-bp", name: "Baking powder", purchasePrice: 6.6, packSize: 113, packUnit: "g", marketGroup: "baking_powder" },
   { id: "ing-oil", name: "Cooking oil", purchasePrice: 6.9, packSize: 1, packUnit: "kg", marketGroup: "cooking_oil_bottled" },
-  { id: "ing-milk", name: "Fresh milk", purchasePrice: 8.5, packSize: 1, packUnit: "l" },
+  { id: "ing-milk", name: "Fresh milk", purchasePrice: 8.5, packSize: 1, packUnit: "l", marketGroup: "fresh_milk" },
   { id: "ing-yeast", name: "Instant yeast", purchasePrice: 11.0, packSize: 500, packUnit: "g" },
   { id: "ing-cocoa", name: "Cocoa powder", purchasePrice: 12.0, packSize: 500, packUnit: "g" },
   { id: "ing-chocchips", name: "Chocolate chips", purchasePrice: 22.0, packSize: 1, packUnit: "kg" },
