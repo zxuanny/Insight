@@ -149,19 +149,23 @@ INGREDIENT_GROUPS = [
         {"name": "Sweetened Creamer (Krimer Manis)", "codes": [388, 883, 884, 1873, 1953]},
     ]},
     # Coffee: instant and ground coffee are different products, so not pooled.
-    {"group": "instant_coffee", "variants": [
+    # Instant coffee, tea and Milo are surveyed nationwide about once a month
+    # (checked 2026-11-27: 24 Aug, 21 Sep, 26 Oct, 23 Nov for 929, 2115, 180,
+    # 1650, 2114). Tea dust 1084/1647 and Milo 1636/1637 had no rows Aug-Nov
+    # 2026, so tea bags and Milo 900 g are the variants picked.
+    {"group": "instant_coffee", "cadence": "monthly", "variants": [
         {"name": "Instant Coffee", "codes": [929, 2115]},   # NESCAFE CLASSIC / INDOCAFE, 200 g
     ]},
     {"group": "ground_coffee", "variants": [
         {"name": "Ground Coffee", "codes": [1646, 1856]},   # HANG TUAH / KOPIMAS, 200 g
         {"name": "Ground Coffee", "codes": [1645]},         # KAPAL API, 180 g
     ]},
-    {"group": "tea", "variants": [
+    {"group": "tea", "cadence": "monthly", "variants": [
         {"name": "Tea Bags", "codes": [180, 1650]},         # TEH BOH / LIPTON (UNCANG), 100 beg
         {"name": "Tea Dust", "codes": [1084]},              # TEH BOH (SERBUK), 500 g
         {"name": "Tea Dust", "codes": [1647]},              # TEH LIPTON (SERBUK), 400 g
     ]},
-    {"group": "milo", "variants": [
+    {"group": "milo", "cadence": "monthly", "variants": [
         {"name": "Milo", "codes": [1636]},                  # 400 g
         {"name": "Milo", "codes": [1637]},                  # 1kg
         {"name": "Milo", "codes": [2114]},                  # 900 g

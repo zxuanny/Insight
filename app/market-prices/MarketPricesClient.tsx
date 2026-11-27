@@ -223,7 +223,10 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
 
   // "This week" alert: monthly items have no weekly change.
   const alertIngredients = data.ingredients.filter((ing) => !isMonthly(ing) && ing.change_pct > ALERT_THRESHOLD);
-  const monthlyNames = data.ingredients.filter(isMonthly).map((ing) => ing.name.toLowerCase());
+  const monthlyNames = data.ingredients.filter(isMonthly).map((ing) => ing.name);
+  // "A", "A and B", "A, B and C"
+  const monthlyList =
+    monthlyNames.length > 1 ? `${monthlyNames.slice(0, -1).join(", ")} and ${monthlyNames.at(-1)}` : monthlyNames[0];
   const isSampleData = data.source.includes("SAMPLE");
   const sellingPrices = data.selling_prices ?? [];
 
@@ -301,10 +304,9 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
         {monthlyNames.length > 0 && (
           <>
             {" "}
-            {monthlyNames.join(", ").replace(/^./, (c) => c.toUpperCase())}{" "}
-            {monthlyNames.length === 1 ? "is" : "are"} surveyed nationwide about once a month, so{" "}
-            {monthlyNames.length === 1 ? "its card covers" : "their cards cover"} 90 days and compares with the
-            previous survey day.
+            {monthlyList} {monthlyNames.length === 1 ? "is" : "are"} surveyed nationwide about once a month, so{" "}
+            {monthlyNames.length === 1 ? "its card covers 90 days and compares" : "their cards cover 90 days and compare"}{" "}
+            with the previous survey day.
           </>
         )}
       </p>
