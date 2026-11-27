@@ -96,7 +96,9 @@ function parseRequest(body: unknown): AnalyzeRequest | null {
         .map((c) => ({ ingredient: shortText(c.ingredient), costPerItem: c.costPerItem, sharePct: c.sharePct })),
       packagingCostPerItem: isNum(p.packagingCostPerItem) ? p.packagingCostPerItem : 0,
       marketSignals: (Array.isArray(p.marketSignals) ? p.marketSignals : []).slice(0, 10)
-        .filter((s) => s && isNum(s.youPayVsMarketPct) && isNum(s.marketWeeklyChangePct))
+        .filter(
+          (s) => s && isNum(s.youPayVsMarketPct) && (s.marketWeeklyChangePct === null || isNum(s.marketWeeklyChangePct)),
+        )
         .map((s) => ({
           ingredient: shortText(s.ingredient),
           youPayVsMarketPct: s.youPayVsMarketPct,

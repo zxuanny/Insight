@@ -3,7 +3,9 @@ PriceCatcher price updater.
 
 Source: https://open.dosm.gov.my/data-catalogue/pricecatcher (DOSM / KPDN, CC BY 4.0)
 
-- Downloads the current and previous month's parquet. The current month's file
+- Downloads every monthly parquet covering the longest history window (90
+  days, for monthly-surveyed groups; at least the current and previous
+  month). The current month's file
   is overwritten daily around 12:00 MYT with data up to the previous day, so
   run this after 12:00 MYT. Unchanged files are not re-downloaded (HTTP
   Last-Modified / If-Modified-Since).
@@ -16,6 +18,8 @@ Source: https://open.dosm.gov.my/data-catalogue/pricecatcher (DOSM / KPDN, CC BY
   (by_state_history), not just the latest.
   Nothing is estimated or filled in: groups without enough survey days are
   dropped and listed in the output.
+- Groups marked "cadence": "monthly" (fresh milk) use a 90-day window, need
+  only 1 nationwide survey day, and compare with the previous survey day.
 
 Writes data/market_prices.json.
 
@@ -72,6 +76,18 @@ NATIONWIDE_STATE_SHARE = 0.5
 MIN_NATIONWIDE_DAYS = 3  # within HISTORY_DAYS, else the group is dropped
 MAX_STALENESS_DAYS = 14  # latest nationwide day must be this recent vs the data's latest date
 
+# Coverage rules per survey cadence. A group opts in with "cadence": "monthly".
+# Monthly items (e.g. fresh milk, code 224) get one nationwide survey day about
+# every four weeks (2026: 24 Aug, 21 Sep, 26 Oct, 23 Nov), so they look back
+# further, accept a single survey day, and compare with the previous survey day
+# that exists instead of "a week earlier". Their 30-day change is not given.
+CADENCE_RULES = {
+    "weekly": {"history_days": HISTORY_DAYS, "min_days": MIN_NATIONWIDE_DAYS,
+               "max_staleness_days": MAX_STALENESS_DAYS},
+    "monthly": {"history_days": 90, "min_days": 1, "max_staleness_days": 45},
+}
+MAX_HISTORY_DAYS = max(r["history_days"] for r in CADENCE_RULES.values())
+
 # ---------------------------------------------------------------------------
 # Ingredients. Each group lists one or more variants; every variant has one
 # unit (checked at runtime). The best-covered variant (most nationwide survey
@@ -111,9 +127,12 @@ INGREDIENT_GROUPS = [
         {"name": "Margarine", "codes": [205, 206]},         # MARJERIN DAISY / PLANTA, 480 g
         {"name": "Margarine", "codes": [1140, 1141]},       # MARJERIN PLANTA / DAISY, 240 g
     ]},
-    {"group": "fresh_milk", "variants": [
-        # SUSU SEGAR DUTCH LADY / DESA FRESH MILK (KOTAK) / SUSU SEGAR FARM FRESH, 1 liter
-        {"name": "Fresh Milk", "codes": [224, 1852, 1959]},
+    # Surveyed nationwide about once a month. 1852 (DESA FRESH MILK (KOTAK)) and
+    # 1959 (SUSU SEGAR FARM FRESH) are also 1 liter, but checked 2026-11-27 over
+    # Aug-Nov 2026: 1852 had 108 market rows and never 2+ states on one day,
+    # 1959 had none. Not pooled, so they cannot skew 224's median.
+    {"group": "fresh_milk", "cadence": "monthly", "variants": [
+        {"name": "Fresh Milk", "codes": [224]},             # SUSU SEGAR DUTCH LADY, 1 liter
     ]},
     {"group": "uht_milk", "variants": [
         {"name": "UHT Full Cream Milk", "codes": [1506]},   # DUTCH LADY UHT FULL CREAM (KOTAK)
@@ -238,19 +257,30 @@ def fetch_lookup(url: str) -> pd.DataFrame:
 def previous_month(d: date) -> date:
     return (d.replace(day=1) - timedelta(days=1)).replace(day=1)
 
+def months_to_load(today: date, days_back: int) -> list[date]:
+    """First day of every month from today's back to the one holding
+    today - days_back, newest first (at least the current and previous)."""
+    oldest = min((today - timedelta(days=days_back)).replace(day=1),
+                 previous_month(today.replace(day=1)))
+    months, m = [], today.replace(day=1)
+    while m >= oldest:
+        months.append(m)
+        m = previous_month(m)
+    return months
+
 def load_prices(cache_dir: Path) -> tuple[pd.DataFrame, list[str]]:
-    """Current and previous month. The current month may not exist yet at the
-    start of a month; then the previous month alone is used."""
-    current = date.today().replace(day=1)
+    """Every month covering the longest history window (MAX_HISTORY_DAYS), each
+    through the Last-Modified cache. The current month may not exist yet at
+    the start of a month; missing months are skipped."""
     frames, months = [], []
-    for month in (current, previous_month(current)):
+    for month in months_to_load(date.today(), MAX_HISTORY_DAYS):
         tag = month.strftime("%Y-%m")
         path = fetch_cached(MONTH_URL.format(month=tag), cache_dir / f"pricecatcher_{tag}.parquet")
         if path is not None:
             frames.append(pd.read_parquet(path))
             months.append(tag)
     if not frames:
-        raise RuntimeError("Neither the current nor the previous month's PriceCatcher file is available")
+        raise RuntimeError("No PriceCatcher monthly file is available for the history window")
     return pd.concat(frames, ignore_index=True), months
 
 # ---------------------------------------------------------------------------
@@ -274,25 +304,25 @@ def nationwide_days(sub: pd.DataFrame, min_states: int) -> pd.Index:
     states_per_day = sub.groupby("date")["state"].nunique()
     return states_per_day[states_per_day >= min_states].index
 
-def assess(sub: pd.DataFrame, cutoff: date, latest_date: date, min_states: int) -> dict:
+def assess(sub: pd.DataFrame, cutoff: date, latest_date: date, min_states: int, rules: dict) -> dict:
     """Coverage of one variant inside the history window."""
     days = sorted(d for d in nationwide_days(sub, min_states) if d >= cutoff)
     return {
         "nationwide_days": len(days),
         "last_nationwide_day": days[-1] if days else None,
         "rows": int((sub["date"] >= cutoff).sum()),
-        "ok": len(days) >= MIN_NATIONWIDE_DAYS
-              and (latest_date - days[-1]).days <= MAX_STALENESS_DAYS,
+        "ok": len(days) >= rules["min_days"]
+              and (latest_date - days[-1]).days <= rules["max_staleness_days"],
     }
 
-def describe_coverage(cov: dict) -> str:
+def describe_coverage(cov: dict, rules: dict) -> str:
     last = cov["last_nationwide_day"]
-    return (f"{cov['nationwide_days']} nationwide survey days in the last {HISTORY_DAYS} days "
-            f"(need {MIN_NATIONWIDE_DAYS}), {cov['rows']} rows"
+    return (f"{cov['nationwide_days']} nationwide survey days in the last {rules['history_days']} days "
+            f"(need {rules['min_days']}), {cov['rows']} rows"
             + (f", last nationwide day {last}" if last else ""))
 
 def build_series(sub: pd.DataFrame, name: str, unit: str, codes: list[int],
-                 cutoff: date, min_states: int) -> dict:
+                 cutoff: date, min_states: int, cadence: str = "weekly") -> dict:
     """National/state medians on nationwide survey days only."""
     sub = sub[sub["date"].isin(nationwide_days(sub, min_states))]
     all_points = [
@@ -311,8 +341,16 @@ def build_series(sub: pd.DataFrame, name: str, unit: str, codes: list[int],
     def pct(prev: float) -> float:
         return round((latest_price - prev) / prev * 100, 2) if prev else 0.0
 
-    week_ref = on_or_before(CHANGE_DAYS) or history[0]
-    month_ref = on_or_before(MONTH_CHANGE_DAYS)   # None if data doesn't reach back
+    if cadence == "monthly":
+        # The previous nationwide survey day that exists (about a month back).
+        # With a single survey day there is nothing to compare: change 0 vs
+        # itself, flagged by previous_date == as_of.
+        earlier = [h for h in all_points if h["date"] < as_of]
+        week_ref = earlier[-1] if earlier else history[-1]
+        month_ref = None   # "30-day change" would really span ~2 surveys; not given
+    else:
+        week_ref = on_or_before(CHANGE_DAYS) or history[0]
+        month_ref = on_or_before(MONTH_CHANGE_DAYS)   # None if data doesn't reach back
 
     latest_rows = sub[sub["date"] == date.fromisoformat(as_of)]
     by_state = {
@@ -339,6 +377,10 @@ def build_series(sub: pd.DataFrame, name: str, unit: str, codes: list[int],
     return {
         "name": name,
         "unit": unit,
+        # "weekly" (the default rules) or "monthly"; previous_* is then the
+        # previous survey day, not the one a week earlier.
+        "cadence": cadence,
+        "window_days": CADENCE_RULES[cadence]["history_days"],
         "item_codes": codes,
         "pricecatcher_items": sorted(sub["item"].unique().tolist()),
         "survey_days": len(history),
@@ -357,30 +399,34 @@ def build_series(sub: pd.DataFrame, name: str, unit: str, codes: list[int],
     }
 
 def compute(df: pd.DataFrame, items: pd.DataFrame, groups: list[dict],
-            cutoff: date, latest_date: date, min_states: int, label: str) -> tuple[list, list]:
+            latest_date: date, min_states: int, label: str) -> tuple[list, list]:
     results, dropped = [], []
     log(f"\n{label}:")
     for g in groups:
+        cadence = g.get("cadence", "weekly")
+        rules = CADENCE_RULES[cadence]
+        cutoff = latest_date - timedelta(days=rules["history_days"] - 1)
         candidates = []
         for v in g["variants"]:
             unit = variant_unit(items, v["name"], v["codes"])
             sub = df[df["item_code"].isin(v["codes"])]
-            candidates.append((v, unit, sub, assess(sub, cutoff, latest_date, min_states)))
+            candidates.append((v, unit, sub, assess(sub, cutoff, latest_date, min_states, rules)))
         # Best-covered variant: most nationwide days, then most rows.
         v, unit, sub, cov = max(candidates, key=lambda c: (c[3]["nationwide_days"], c[3]["rows"]))
         tried = "; ".join(f"{c[0]['codes']} {c[1]}: {c[3]['nationwide_days']}d/{c[3]['rows']}r"
                           for c in candidates)
         if not cov["ok"]:
-            reason = describe_coverage(cov)
+            reason = describe_coverage(cov, rules)
             log(f"  DROP {g['group']:<22} best {v['codes']} {unit}: {reason}  [{tried}]")
             dropped.append({"group": g["group"], "name": v["name"],
                             "item_codes": [c for x in g["variants"] for c in x["codes"]],
                             "reason": reason})
             continue
-        series = build_series(sub, v["name"], unit, v["codes"], cutoff, min_states)
+        series = build_series(sub, v["name"], unit, v["codes"], cutoff, min_states, cadence)
         series["group"] = g["group"]
         log(f"  OK   {g['group']:<22} {v['codes']} {unit}: RM {series['latest_price']:.2f} "
-            f"as of {series['as_of']}, {series['survey_days']} survey days  [{tried}]")
+            f"as of {series['as_of']}, {series['survey_days']} survey days in {rules['history_days']}d, "
+            f"vs RM {series['previous_price']:.2f} on {series['previous_date']}  [{tried}]")
         results.append(series)
     return results, dropped
 
@@ -416,7 +462,9 @@ def main() -> None:
     n_states = int(df["state"].nunique())
     min_states = max(1, int(-(-n_states * NATIONWIDE_STATE_SHARE // 1)))  # ceil
     log(f"\n{len(df):,} rows from {months}, {df['date'].min()} to {latest_date}; "
-        f"window from {cutoff}; nationwide day = >= {min_states} of {n_states} states")
+        f"window from {cutoff} ({HISTORY_DAYS}d; monthly groups "
+        f"{CADENCE_RULES['monthly']['history_days']}d); "
+        f"nationwide day = >= {min_states} of {n_states} states")
 
     ptype = df["premise_type"].fillna("")
     market = df[ptype.isin(MARKET_PREMISE_TYPES)]
@@ -424,11 +472,11 @@ def main() -> None:
     log(f"Market rows: {len(market):,}; restaurant ready-food rows: {len(restaurant):,}")
 
     ingredients, dropped_ingredients = compute(
-        market, items_idx, INGREDIENT_GROUPS, cutoff, latest_date, min_states, "Ingredients")
+        market, items_idx, INGREDIENT_GROUPS, latest_date, min_states, "Ingredients")
     selling, dropped_selling = compute(
         restaurant, items_idx,
         [{"group": s["name"], "variants": [s]} for s in SELLING_ITEMS],
-        cutoff, latest_date, min_states, "Selling prices (restaurants)")
+        latest_date, min_states, "Selling prices (restaurants)")
 
     if not ingredients:
         sys.exit("ERROR: no ingredient passed the coverage rules; market_prices.json left unchanged.")
@@ -444,6 +492,8 @@ def main() -> None:
             "states_in_data": n_states,
             "min_nationwide_days": MIN_NATIONWIDE_DAYS,
             "max_staleness_days": MAX_STALENESS_DAYS,
+            # Groups with "cadence": "monthly" use these instead.
+            "monthly": CADENCE_RULES["monthly"],
         },
         "ingredients": ingredients,
         "dropped_ingredients": dropped_ingredients,

@@ -1,6 +1,6 @@
 import { parsePackLabel } from "@/lib/costing/calc";
 import type { MarketRef } from "@/lib/costing/types";
-import { loadMarketData } from "@/lib/market-data";
+import { isMonthly, loadMarketData } from "@/lib/market-data";
 import ProductsClient from "./ProductsClient";
 
 export const metadata = {
@@ -25,7 +25,8 @@ function marketRefs(): { refs: MarketRef[]; source: string } {
             packUnit: pack?.unit ?? null,
             price: i.latest_price,
             asOf: i.as_of ?? null,
-            changePct: i.change_pct,
+            // Monthly items' change spans about a month, not a week.
+            changePct: isMonthly(i) ? null : i.change_pct,
           };
         });
   return { refs, source: data.source };

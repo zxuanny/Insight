@@ -14,8 +14,9 @@ export type MarketSignal = {
   ingredient: string;
   /** + means the bakery pays more than the PriceCatcher median. */
   youPayVsMarketPct: number;
-  /** PriceCatcher change vs about a week earlier. */
-  marketWeeklyChangePct: number;
+  /** PriceCatcher change vs about a week earlier; null for items surveyed
+   *  only monthly (no weekly change exists). */
+  marketWeeklyChangePct: number | null;
 };
 
 export type AnalyzeProductInput = {
@@ -128,7 +129,7 @@ export function buildAnalyzeRequest(
       signals.push({
         ingredient: ing.name,
         youPayVsMarketPct: r2(diff),
-        marketWeeklyChangePct: r2(market.changePct),
+        marketWeeklyChangePct: market.changePct === null ? null : r2(market.changePct),
       });
     }
 

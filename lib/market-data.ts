@@ -9,6 +9,12 @@ export type Ingredient = {
   name: string;
   unit: string;
   group?: string;
+  /** "monthly": surveyed nationwide about once a month (90-day window);
+   *  previous_price/previous_date are then the previous survey day, not a
+   *  week earlier. Missing or "weekly": the normal 30-day rules. */
+  cadence?: "weekly" | "monthly";
+  /** History window in days (30, or 90 for monthly items). */
+  window_days?: number;
   item_codes?: number[];
   pricecatcher_items?: string[];
   /** Nationwide survey days inside the history window. */
@@ -51,6 +57,8 @@ export type MarketPricesData = {
   /** Restaurant ready-food rows found in the loaded PriceCatcher months. */
   selling_prices_restaurant_rows?: number;
 };
+
+export const isMonthly = (i: Pick<Ingredient, "cadence">) => i.cadence === "monthly";
 
 /** Server-only: reads data/market_prices.json at build/request time. */
 export function loadMarketData(): MarketPricesData {
