@@ -47,7 +47,7 @@ All AI settings are server-side env vars. Keys are never sent to the browser.
 |---|---|---|
 | `AI_PROVIDER` | optional | `gemini` (default) or `ilmu` |
 | `GEMINI_API_KEY` | for Gemini | Google AI Studio API key |
-| `GEMINI_MODELS` | optional | Comma-separated Gemini models, tried in order. Default: `gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite` |
+| `GEMINI_MODELS` | optional | Comma-separated Gemini models, tried in order. Default: `gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash` |
 | `GEMINI_MODEL` | optional | One Gemini model; used only when `GEMINI_MODELS` is not set |
 | `ILMU_API_KEY` | for ILMU | ILMU API key |
 | `ILMU_MODEL` | for ILMU | ILMU model name |
@@ -60,7 +60,7 @@ placeholders, not real values:
 ```bash
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODELS=gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite
+GEMINI_MODELS=gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash
 
 # Optional: ILMU is tried last if every Gemini model fails
 # (or used alone with AI_PROVIDER=ilmu).
@@ -77,7 +77,7 @@ error or an unreadable answer. HTTP 400/401/403 (bad request or key) skips the
 rest of that provider's models. Each model gets 15 seconds and the whole chain
 30 seconds. With `AI_PROVIDER=gemini` and every ILMU variable set, ILMU is
 tried after all Gemini models. The advice footer shows which model answered,
-e.g. "Written by Gemini 3.8 Flash". The server log lists each failed model
+e.g. "Written by Gemini 3.1 Flash Lite". The server log lists each failed model
 with its status code, never the key.
 
 If every model fails (or a key is missing), the tab shows a short message with
