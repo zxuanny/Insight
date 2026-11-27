@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { costAll, marginSummary, marginTarget, type ProductCosting } from "@/lib/costing/calc";
+import { costAll, isOutlier, marginSummary, marginTarget, type ProductCosting } from "@/lib/costing/calc";
 import { useCostingState } from "@/lib/costing/store";
-import { pct, rm } from "./products/format";
+import { pct, profitText, rm } from "./products/format";
 import ChangeText from "./ui/ChangeText";
 import CostBar, { CostBarLegend } from "./ui/CostBar";
 import Kpi from "./ui/Kpi";
@@ -68,9 +68,13 @@ export default function HomeDashboard({
   const target = marginTarget(state);
   const costings = costAll(state);
   const n = costings.length;
-  const low = costings.filter((c) => c.lowMargin);
-  // Average, highest and lowest count fully costed products only.
-  const { counted, notCounted, average: avgMargin, highest, lowest } = marginSummary(costings);
+  // Average, highest, lowest and the headline count fully costed products
+  // with a believable margin only; outliers (margin beyond ±100%, usually a
+  // typing mistake) are listed as "Check these products" instead.
+  const { counted, notCounted, outliers, average: avgMargin, highest, lowest } = marginSummary(costings);
+  const low = costings.filter((c) => c.lowMargin && !isOutlier(c));
+  // Selling below cost: said first, by name.
+  const losing = counted.filter((c) => Math.round(c.grossProfit * 100) < 0).sort((a, b) => a.grossProfit - b.grossProfit);
   const fullyCosted = counted.length;
   // Products without a known margin (no price or no recipe) come first.
   const lowestFirst = [...costings].sort((a, b) => (a.marginPct ?? -Infinity) - (b.marginPct ?? -Infinity));
@@ -85,7 +89,15 @@ export default function HomeDashboard({
         <>
           <br />
           Highest: {highest.name} {pct(highest.marginPct)},{" "}
-          <span className="whitespace-nowrap">profit {rm(highest.grossProfit)}</span>
+          <span className="whitespace-nowrap">{profitText(highest.grossProfit)}</span>
+        </>
+      )}
+      {outliers.length > 0 && (
+        <>
+          <br />
+          <span className="text-loss">
+            Check these products: {outliers.map((c) => c.name).join(", ")} (cost looks wrong, not counted)
+          </span>
         </>
       )}
     </>
@@ -97,7 +109,7 @@ export default function HomeDashboard({
         <>
           <br />
           Lowest: {lowest.name} {pct(lowest.marginPct)},{" "}
-          <span className="whitespace-nowrap">profit {rm(lowest.grossProfit)}</span>
+          <span className="whitespace-nowrap">{profitText(lowest.grossProfit)}</span>
         </>
       )}
     </>
@@ -134,6 +146,38 @@ export default function HomeDashboard({
               <Link href="/products" className="inline-flex min-h-10 items-center font-medium text-butter-bright underline underline-offset-4">
                 Go to Products
               </Link>
+            </p>
+          </>
+        ) : losing.length > 0 ? (
+          <>
+            <h1 id="headline" className="page-title max-w-3xl">
+              {losing.length === 1 ? (
+                <>
+                  {losing[0].name} is losing{" "}
+                  <span className="text-butter-bright">{rm(-losing[0].grossProfit)}</span> on every sale
+                </>
+              ) : (
+                <>
+                  <span className="text-butter-bright">{losing.length}</span> products are losing money on every sale
+                </>
+              )}
+            </h1>
+            <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
+              {losing.length === 1 ? (
+                <>
+                  It costs {rm(losing[0].costPerItem)} to make and sells for {rm(losing[0].sellingPrice)}.
+                </>
+              ) : (
+                losing.map((c, i) => (
+                  <span key={c.productId}>
+                    {i > 0 && " · "}
+                    {c.name} loses <strong className="font-semibold text-cream">{rm(-c.grossProfit)}</strong>
+                  </span>
+                ))
+              )}
+              {low.length > losing.length && (
+                <> {low.length} of your {n} products earn less than {target}% margin.</>
+              )}
             </p>
           </>
         ) : low.length > 0 ? (
@@ -218,8 +262,10 @@ export default function HomeDashboard({
                         {c.name}
                         {!c.hasRecipe ? (
                           <span className="tag tag-loss ml-2">No recipe yet</span>
+                        ) : !c.complete ? (
+                          <span className="tag tag-loss ml-2">Check recipe</span>
                         ) : (
-                          !c.complete && <span className="tag tag-loss ml-2">Check recipe</span>
+                          isOutlier(c) && <span className="tag tag-loss ml-2">Check amounts</span>
                         )}
                       </span>
                     </span>
@@ -237,7 +283,7 @@ export default function HomeDashboard({
                   <p className="mt-1.5 pl-10 text-xs text-muted">
                     Sells at {rm(c.sellingPrice)} · costs {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
                     <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
-                      profit {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                      {c.hasRecipe ? profitText(c.grossProfit) : "profit —"}
                     </span>
                   </p>
                 </li>

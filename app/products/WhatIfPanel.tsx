@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { changedPrice, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
-import { parseNum, pct, rm } from "./format";
+import { parseNum, pct, rm, rmOrLoss } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const PRESETS = [-10, 5, 10, 20, 30];
@@ -204,8 +204,8 @@ export default function WhatIfPanel({
                 <div className="text-sm">
                   <p className="text-xs text-muted">Profit per item</p>
                   <p>
-                    {rm(r.before.grossProfit)} →{" "}
-                    <span className={`font-semibold ${r.after.grossProfit < 0 ? "text-loss" : ""}`}>{rm(r.after.grossProfit)}</span>
+                    {rmOrLoss(r.before.grossProfit)} →{" "}
+                    <span className={`font-semibold ${r.after.grossProfit < 0 ? "text-loss" : ""}`}>{rmOrLoss(r.after.grossProfit)}</span>
                   </p>
                   <ProfitDelta delta={r.after.grossProfit - r.before.grossProfit} />
                 </div>

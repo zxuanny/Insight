@@ -229,6 +229,16 @@ body {
     background: var(--color-crust-dark);
     border-color: var(--color-crust-dark);
   }
+  /* Deletes and resets in the confirm dialog. */
+  .btn-danger {
+    border-color: var(--color-loss);
+    background: var(--color-loss);
+    color: #fff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #8e3013;
+    border-color: #8e3013;
+  }
   .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
