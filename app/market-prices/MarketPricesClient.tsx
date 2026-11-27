@@ -229,6 +229,14 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
     monthlyNames.length > 1 ? `${monthlyNames.slice(0, -1).join(", ")} and ${monthlyNames.at(-1)}` : monthlyNames[0];
   const isSampleData = data.source.includes("SAMPLE");
   const sellingPrices = data.selling_prices ?? [];
+  // Survey dates come from the cards themselves (each item's as_of), never
+  // from today's date: the newest one, and the one most cards share.
+  const surveyDays = data.ingredients.map((i) => i.as_of ?? i.history.at(-1)?.date).filter((d): d is string => !!d);
+  const newest = [...surveyDays].sort().at(-1) ?? null;
+  const dayCounts = new Map<string, number>();
+  for (const d of surveyDays) dayCounts.set(d, (dayCounts.get(d) ?? 0) + 1);
+  const commonest = [...dayCounts.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
+  const newestCount = newest ? (dayCounts.get(newest) ?? 0) : 0;
 
   return (
     <div>
@@ -237,7 +245,16 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
           <h1 className="page-title">Market Prices</h1>
           <p className="mt-2 text-muted">
             Shop prices for common bakery and café ingredients in Malaysia.
-            {data.latest_date && <> Latest survey {fmtDay(data.latest_date)}.</>}
+            {newest &&
+              (commonest && commonest !== newest ? (
+                <>
+                  {" "}
+                  Latest survey {fmtDay(newest)} ({newestCount} item{newestCount === 1 ? "" : "s"}); most prices are
+                  from {fmtDay(commonest)}. Each card shows its own date.
+                </>
+              ) : (
+                <> Latest survey {fmtDay(newest)}.</>
+              ))}
           </p>
         </div>
         <div className="flex items-center gap-2">

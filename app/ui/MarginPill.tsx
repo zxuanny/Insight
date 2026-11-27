@@ -5,11 +5,14 @@ export default function MarginPill({
   value,
   target,
   size = "sm",
+  belowText,
 }: {
   value: number | null;
   /** Healthy margin target in % (marginTarget(state)). */
   target: number;
   size?: "sm" | "lg";
+  /** Screen-reader text after a low margin; default ", below 65%". */
+  belowText?: string;
 }) {
   const sizing = size === "lg" ? "px-2.5 py-0.5 text-base" : "px-2 py-0.5 text-sm";
   if (value === null) {
@@ -22,7 +25,7 @@ export default function MarginPill({
         low ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain-strong"
       }`}
     >
-      {value.toFixed(1)}%<span className="sr-only">{low ? `, below ${target}%` : ""}</span>
+      {value.toFixed(1)}%<span className="sr-only">{low ? (belowText ?? `, below ${target}%`) : ""}</span>
     </span>
   );
 }

@@ -11,7 +11,16 @@ const WINDOW_DAYS = 30;
 
 export default function HomePage() {
   const data = loadMarketData();
-  const latest = data.latest_date ?? data.ingredients.map((i) => i.as_of ?? "").sort().at(-1) ?? null;
+  // Newest survey day among the prices shown here (each item's own as_of).
+  const latest =
+    data.ingredients
+      .filter((i) => !isMonthly(i))
+      .map((i) => i.as_of ?? "")
+      .filter(Boolean)
+      .sort()
+      .at(-1) ??
+    data.latest_date ??
+    null;
   // "This week" view: monthly-surveyed items (fresh milk) have no weekly
   // change and live on Market Prices only.
   const moves: MarketMove[] = data.ingredients.filter((i) => !isMonthly(i)).map((i) => ({

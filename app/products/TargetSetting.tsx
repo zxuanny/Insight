@@ -4,14 +4,35 @@ import { useId, useState } from "react";
 import { TARGET_MAX_PCT, TARGET_MIN_PCT, isValidTarget } from "@/lib/costing/calc";
 import { parseNum } from "./format";
 
+const MSG = {
+  en: {
+    empty: "Enter a margin target.",
+    nan: "The margin target must be a number.",
+    low: "The margin target must be more than 0%.",
+    high: `The margin target must be ${TARGET_MAX_PCT}% or less.`,
+    range: `Enter ${TARGET_MIN_PCT}–${TARGET_MAX_PCT}%.`,
+    still: (v: number) => `Still using ${v}%.`,
+    notSaved: (s: string) => `“${s}” was not saved.`,
+  },
+  ms: {
+    empty: "Masukkan sasaran margin.",
+    nan: "Sasaran margin mesti nombor.",
+    low: "Sasaran margin mesti lebih daripada 0%.",
+    high: `Sasaran margin mesti ${TARGET_MAX_PCT}% atau kurang.`,
+    range: `Masukkan ${TARGET_MIN_PCT}–${TARGET_MAX_PCT}%.`,
+    still: (v: number) => `Masih guna ${v}%.`,
+    notSaved: (s: string) => `“${s}” tidak disimpan.`,
+  },
+} as const;
+
 /** Why a typed target is refused, or null if it is fine. */
-function targetProblem(draft: string): string | null {
-  if (draft.trim() === "") return "Enter a margin target.";
+function targetProblem(draft: string, m: (typeof MSG)[keyof typeof MSG]): string | null {
+  if (draft.trim() === "") return m.empty;
   const n = parseNum(draft);
-  if (n === null) return "The margin target must be a number.";
-  if (n <= 0) return "The margin target must be more than 0%.";
-  if (n > TARGET_MAX_PCT) return `The margin target must be ${TARGET_MAX_PCT}% or less.`;
-  if (!isValidTarget(n)) return `Enter ${TARGET_MIN_PCT}–${TARGET_MAX_PCT}%.`;
+  if (n === null) return m.nan;
+  if (n <= 0) return m.low;
+  if (n > TARGET_MAX_PCT) return m.high;
+  if (!isValidTarget(n)) return m.range;
   return null;
 }
 
@@ -26,16 +47,20 @@ export default function TargetSetting({
   value,
   onChange,
   label = "Healthy margin target (%)",
+  lang = "en",
 }: {
   value: number;
   onChange: (pct: number) => void;
   label?: string;
+  /** Language of the warning (the Pricing advice tab can be in BM). */
+  lang?: "en" | "ms";
 }) {
   const [draft, setDraft] = useState(String(value));
   // Set when an invalid value was typed and the field was left.
   const [rejected, setRejected] = useState<string | null>(null);
   const errId = useId();
-  const problem = targetProblem(draft);
+  const m = MSG[lang];
+  const problem = targetProblem(draft, m);
   const n = parseNum(draft);
 
   /** Save the draft if it is a valid target and differs from the saved value. */
@@ -44,9 +69,9 @@ export default function TargetSetting({
   }
 
   const message = problem
-    ? `${problem} Still using ${value}%.`
+    ? `${problem} ${m.still(value)}`
     : rejected
-      ? `“${rejected}” was not saved. Still using ${value}%.`
+      ? `${m.notSaved(rejected)} ${m.still(value)}`
       : null;
 
   return (

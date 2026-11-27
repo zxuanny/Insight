@@ -13,6 +13,7 @@ import {
 import { demoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import { useConfirm } from "../ui/ConfirmDialog";
 import CostBar, { CostBarLegend } from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
 import MarginPill from "../ui/MarginPill";
@@ -69,6 +70,7 @@ export default function ProductsClient({
   const [editingId, setEditingId] = useState<string | null | undefined>(() => loadDraft()?.productId);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"margin" | "added">("margin");
+  const { ask, dialog } = useConfirm();
   // Bumped by "Reset all data" so the advice tab drops its on-screen result.
   const [adviceKey, setAdviceKey] = useState(0);
 
@@ -136,13 +138,15 @@ export default function ProductsClient({
   /** Wipe everything: all products and ingredients (saved as empty, so the
    *  starting menu does not come back on reload) and any advice on screen
    *  (advice is never saved; remounting the tab forgets it). */
-  function resetAll() {
-    if (
-      !confirm(
-        "Reset all data?\n\nThis deletes ALL your products and ingredients, and clears any pricing advice on screen. It cannot be undone. You can load the starting bakery menu again afterwards.",
-      )
-    )
-      return;
+  async function resetAll() {
+    const ok = await ask({
+      title: "Reset all data?",
+      body: "This deletes ALL your products and ingredients, and clears any pricing advice on screen. It cannot be undone. You can load the starting bakery menu again afterwards.",
+      confirmLabel: "Delete everything",
+      cancelLabel: "Cancel",
+      tone: "danger",
+    });
+    if (!ok) return;
     // The healthy margin target is a setting, not data: keep it.
     update((s): CostingState => ({ version: 1, products: [], ingredients: [], targetMarginPct: s.targetMarginPct }));
     clearDraft();
@@ -154,14 +158,18 @@ export default function ProductsClient({
   /** "Load sample data" (header) and the footer link. Asks first only when the
    *  user has their own products or ingredients (anything not from the
    *  sample menu), since those would be replaced. */
-  function resetDemo() {
+  async function resetDemo() {
     if (!state) return;
     const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
     if (
       ownData &&
-      !confirm(
-        "Load sample data?\n\nThis replaces ALL your products and ingredients with the sample bakery menu. It cannot be undone.",
-      )
+      !(await ask({
+        title: "Load sample data?",
+        body: "This replaces ALL your products and ingredients with the sample bakery menu. It cannot be undone.",
+        confirmLabel: "Replace with sample",
+        cancelLabel: "Cancel",
+        tone: "danger",
+      }))
     )
       return;
     update((s) => ({ ...demoState(), targetMarginPct: s.targetMarginPct }));
@@ -362,8 +370,15 @@ export default function ProductsClient({
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                if (confirm(`Delete ${p.name}?`)) update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id) }));
+                              onClick={async () => {
+                                const ok = await ask({
+                                  title: `Delete ${p.name}?`,
+                                  body: "Its recipe is deleted too. Ingredients stay.",
+                                  confirmLabel: "Delete",
+                                  cancelLabel: "Cancel",
+                                  tone: "danger",
+                                });
+                                if (ok) update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id) }));
                               }}
                               className="text-action px-1.5"
                             >
@@ -407,7 +422,17 @@ export default function ProductsClient({
             markets={markets}
             usage={usage}
             onSave={saveIngredient}
-            onDelete={(id) => update((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }))}
+            onDelete={async (id) => {
+              const ing = state.ingredients.find((i) => i.id === id);
+              const ok = await ask({
+                title: `Delete ${ing?.name ?? "this ingredient"}?`,
+                body: "It is not used in any product.",
+                confirmLabel: "Delete",
+                cancelLabel: "Cancel",
+                tone: "danger",
+              });
+              if (ok) update((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }));
+            }}
           />
         )}
 
@@ -449,6 +474,7 @@ export default function ProductsClient({
           </button>
         )}
       </footer>
+      {dialog}
     </Shell>
   );
 }
