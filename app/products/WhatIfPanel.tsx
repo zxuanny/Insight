@@ -3,16 +3,21 @@
 import { useState } from "react";
 import { changedPrice, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
-import { parseNum, pct, rm, rmOrLoss } from "./format";
+import { parseNum, pct, rm, rmOrLoss, round2 } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const PRESETS = [-10, 5, 10, 20, 30];
 const SLIDER_MIN = -30;
 const SLIDER_MAX = 30;
 
-/** "+RM 0.12 per item" / "−RM 0.12 per item". */
+/** Change between two money amounts as shown on screen: worked out from the
+ *  rounded (2-decimal) figures, so "RM 2.14 → RM 2.14" can never come with
+ *  "+RM 0.01". */
+const shownDelta = (before: number, after: number) => round2(round2(after) - round2(before));
+
+/** "+RM 0.12 per item" / "−RM 0.12 per item". `delta` is already rounded. */
 function ProfitDelta({ delta }: { delta: number }) {
-  const r = Math.round(delta * 100) / 100;
+  const r = delta;
   if (r === 0) return <span className="text-xs text-muted">no change per item</span>;
   return (
     <span className={`text-xs font-semibold ${r < 0 ? "text-loss" : "text-gain"}`}>
@@ -64,7 +69,7 @@ function PtsChip({ pts }: { pts: number | null }) {
     <span className={`chip text-xs ${down ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain"}`}>
       <span aria-hidden="true">{down ? "▼ " : "▲ "}</span>
       <span className="sr-only">{down ? "down " : "up "}</span>
-      {Math.abs(r).toFixed(1)} pts
+      {Math.abs(r).toFixed(1)} percentage points
     </span>
   );
 }
@@ -78,7 +83,7 @@ export default function WhatIfPanel({
   onApply?: (ingredientId: string, pct: number) => void;
 }) {
   // Confirm, save, then a success message (same flow as Pricing advice "Apply").
-  const { message: applied, run: confirmApply } = useConfirmApply();
+  const { message: applied, run: confirmApply, dialog } = useConfirmApply();
   const used = state.ingredients.filter((i) =>
     state.products.some((p) => p.recipe.some((l) => l.ingredientId === i.id)),
   );
@@ -172,8 +177,13 @@ export default function WhatIfPanel({
                   type="button"
                   onClick={() => {
                     const newPrice = rm(Math.round(changedPrice(selected.purchasePrice, change as number) * 100) / 100);
-                    confirmApply(
-                      `Save ${newPrice} as the new price of ${selected.name}? This changes the cost of every product that uses it.`,
+                    void confirmApply(
+                      {
+                        title: `Save ${newPrice} as the new price of ${selected.name}?`,
+                        body: "This changes the cost of every product that uses it.",
+                        confirmLabel: "Save new price",
+                        cancelLabel: "Cancel",
+                      },
                       () => {
                         onApply(selected.id, change as number);
                         setPctStr("0");
@@ -197,7 +207,10 @@ export default function WhatIfPanel({
                   <p className="mt-0.5 text-sm text-muted">
                     Cost per item {rm(r.before.costPerItem)} → <span className="text-ink">{rm(r.after.costPerItem)}</span>{" "}
                     <span className="text-xs">
-                      ({r.costChange >= 0 ? "+" : "−"}{rm(Math.abs(r.costChange)).replace("RM ", "RM")})
+                      {(() => {
+                        const d = shownDelta(r.before.costPerItem, r.after.costPerItem);
+                        return d === 0 ? "(no change)" : `(${d > 0 ? "+" : "−"}${rm(Math.abs(d))})`;
+                      })()}
                     </span>
                   </p>
                 </div>
@@ -207,7 +220,7 @@ export default function WhatIfPanel({
                     {rmOrLoss(r.before.grossProfit)} →{" "}
                     <span className={`font-semibold ${r.after.grossProfit < 0 ? "text-loss" : ""}`}>{rmOrLoss(r.after.grossProfit)}</span>
                   </p>
-                  <ProfitDelta delta={r.after.grossProfit - r.before.grossProfit} />
+                  <ProfitDelta delta={shownDelta(r.before.grossProfit, r.after.grossProfit)} />
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
@@ -221,6 +234,7 @@ export default function WhatIfPanel({
           <p className="text-xs text-muted">Bars show margin from 0 to 100%. The thin line marks {target}%.</p>
         </>
       )}
+      {dialog}
     </div>
   );
 }

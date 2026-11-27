@@ -5,6 +5,7 @@ import {
   type BiggestIngredient,
   type PricingOptions,
 } from "@/lib/costing/calc";
+import { formatRmInText } from "@/lib/costing/analysis";
 import type {
   AnalyzeErrorCode,
   AnalyzeProductInput,
@@ -494,10 +495,11 @@ export async function POST(request: Request) {
       suggestedPrice: p.suggestedPrice,
       marginAtSuggestedPct: p.marginAtSuggestedPct,
       alreadyAtTarget: p.alreadyAtTarget,
+      // Money in the model's words is reformatted to "RM 3.50", like the page.
       reasons: Array.isArray(g?.reasons)
-        ? g.reasons.filter((r): r is string => typeof r === "string").slice(0, 3)
+        ? g.reasons.filter((r): r is string => typeof r === "string").slice(0, 3).map(formatRmInText)
         : [],
-      advice: typeof g?.advice === "string" ? g.advice : "",
+      advice: typeof g?.advice === "string" ? formatRmInText(g.advice) : "",
     };
   });
 
@@ -508,7 +510,7 @@ export async function POST(request: Request) {
     modelName: modelDisplayName(used),
     language: req.language,
     targetMarginPct: req.targetMarginPct,
-    summary: typeof out.summary === "string" ? out.summary : "",
+    summary: typeof out.summary === "string" ? formatRmInText(out.summary) : "",
     products,
   }, 200);
 }

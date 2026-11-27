@@ -1,7 +1,11 @@
 import { convert, pricePerBaseUnit } from "@/lib/costing/calc";
 import type { Ingredient, Unit } from "@/lib/costing/types";
 
-export const rm = (n: number) => `RM ${n.toFixed(2)}`;
+/** Round to the sen, half up (2.145 -> 2.15; plain toFixed gives 2.14
+ *  because 2.145 is stored as 2.14499...). */
+export const round2 = (n: number) => Math.sign(n) * (Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100);
+
+export const rm = (n: number) => `RM ${round2(n).toFixed(2)}`;
 
 /** "profit RM 1.88" or "loss RM 0.40" — never "profit RM -0.40". */
 export function profitText(n: number, capital = false): string {

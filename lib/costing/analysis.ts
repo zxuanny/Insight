@@ -8,6 +8,18 @@ import type { CostingState, MarketRef } from "./types";
 
 export type Language = "en" | "ms";
 
+/** Rewrite every ringgit amount in AI-written text the way the page shows
+ *  money: "RM3.5", "RM 3.5", "rm3" -> "RM 3.50"; "RM1,200" -> "RM 1,200.00".
+ *  Rounds half up to the sen. Text without amounts is returned unchanged. */
+export function formatRmInText(text: string): string {
+  return text.replace(/\bRM\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?!\d)/gi, (_m, int: string, dec?: string) => {
+    const n = Number(`${int.replace(/,/g, "")}.${dec ?? "0"}`);
+    if (!Number.isFinite(n)) return _m;
+    const rounded = Math.round((n + Number.EPSILON) * 100) / 100;
+    return `RM ${rounded.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  });
+}
+
 export type CostShare = { ingredient: string; costPerItem: number; sharePct: number };
 
 export type MarketSignal = {

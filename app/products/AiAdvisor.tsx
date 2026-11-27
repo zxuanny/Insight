@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isValidTarget,
   lowestMargins,
@@ -62,6 +62,40 @@ const T = {
     profitShort: "profit",
     lossShort: "loss",
     lossLabel: "Loss",
+    intro:
+      "LakuLaba works out the costs, margins and suggested prices. The AI only writes the explanation. Only product names, prices and costs are sent. The API key stays on the server.",
+    language: "Language",
+    targetLabel: "Healthy margin target (%)",
+    run: "Run AI analysis",
+    runAgain: "Run again",
+    tryAgain: "Try again",
+    progress: (n: number) => [
+      `Checking your ${n} product${n === 1 ? "" : "s"}...`,
+      "Writing advice...",
+      "Still writing, almost done...",
+    ],
+    needProduct: "Add a product with a selling price and a complete recipe first.",
+    notCounted: (n: number) => `${n} product${n === 1 ? "" : "s"} not counted (recipe or price missing).`,
+    stillCorrect: "The costs, margins and suggested prices above are worked out in code and still correct.",
+    addKeys: "Add these to .env.local on the server, then restart it:",
+    errors: {
+      missing_key: "AI analysis is not set up yet.",
+      bad_request: "Your data could not be sent for analysis.",
+      timeout: "The AI took too long to answer (over 30 seconds).",
+      rate_limit: "The AI is busy or its daily quota is used up.",
+      network: "Could not reach the AI service.",
+      bad_response: "The AI sent an answer we could not read.",
+      provider_error: "The AI service returned an error.",
+    } satisfies Record<AnalyzeErrorCode, string>,
+    outdated: "Outdated",
+    staleMsg: "You changed a price after this advice was written, so some of its figures are out of date.",
+    applied: "Applied",
+    confirmTitle: (name: string, from: string, to: string) => `Change the selling price of ${name} from ${from} to ${to}?`,
+    confirmBody: "Margins are re-worked everywhere. You can change it back on the Products tab.",
+    confirmYes: "Change price",
+    confirmNo: "Cancel",
+    success: (name: string, price: string) => `${name} now sells at ${price}. Margins are updated everywhere.`,
+    below: (t: number) => `, below ${t}%`,
   },
   ms: {
     note: "Nasihat",
@@ -77,7 +111,7 @@ const T = {
     reaches: "margin menjadi",
     writtenBy: "Ditulis oleh",
     figures: "Angka dikira oleh LakuLaba",
-    apply: "Apply",
+    apply: "Guna harga ini",
     target: "Sasaran margin",
     rounded: "Cadangan harga dibundarkan ke RM 0.10 berikutnya",
     product: "Produk",
@@ -101,6 +135,36 @@ const T = {
     profitShort: "untung",
     lossShort: "rugi",
     lossLabel: "Rugi",
+    intro:
+      "LakuLaba mengira kos, margin dan cadangan harga. AI hanya menulis penerangan. Hanya nama produk, harga dan kos dihantar. Kunci API kekal di pelayan.",
+    language: "Bahasa",
+    targetLabel: "Sasaran margin sihat (%)",
+    run: "Jalankan analisis AI",
+    runAgain: "Jalankan semula",
+    tryAgain: "Cuba lagi",
+    progress: (n: number) => [`Menyemak ${n} produk anda...`, "Menulis nasihat...", "Masih menulis, hampir siap..."],
+    needProduct: "Tambah produk yang ada harga jual dan resipi lengkap dahulu.",
+    notCounted: (n: number) => `${n} produk tidak dikira (resipi atau harga tiada).`,
+    stillCorrect: "Kos, margin dan cadangan harga di atas dikira oleh kod dan masih betul.",
+    addKeys: "Tambah ini ke .env.local di pelayan, kemudian mulakan semula:",
+    errors: {
+      missing_key: "Analisis AI belum disediakan.",
+      bad_request: "Data anda tidak dapat dihantar untuk analisis.",
+      timeout: "AI mengambil masa terlalu lama (lebih 30 saat).",
+      rate_limit: "AI sedang sibuk atau kuota hariannya sudah habis.",
+      network: "Tidak dapat menghubungi perkhidmatan AI.",
+      bad_response: "AI menghantar jawapan yang tidak dapat dibaca.",
+      provider_error: "Perkhidmatan AI memulangkan ralat.",
+    } satisfies Record<AnalyzeErrorCode, string>,
+    outdated: "Lapuk",
+    staleMsg: "Anda menukar harga selepas nasihat ini ditulis, jadi sebahagian angkanya sudah lapuk.",
+    applied: "Sudah digunakan",
+    confirmTitle: (name: string, from: string, to: string) => `Tukar harga jual ${name} daripada ${from} kepada ${to}?`,
+    confirmBody: "Margin dikira semula di semua tempat. Anda boleh menukarnya semula di tab Products.",
+    confirmYes: "Tukar harga",
+    confirmNo: "Batal",
+    success: (name: string, price: string) => `${name} kini dijual pada ${price}. Margin dikemas kini di semua tempat.`,
+    below: (t: number) => `, bawah ${t}%`,
   },
 } as const;
 
@@ -263,10 +327,15 @@ export default function AiAdvisor({
 }) {
   const [language, setLanguage] = useState<Language>("en");
   const [loading, setLoading] = useState(false);
+  // Progress step while analysing: 0 checking, 1 writing, 2 still writing.
+  const [phase, setPhase] = useState(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   // Prices applied since the advice on screen was written.
   const [stale, setStale] = useState(false);
-  const { message: applied, run: confirmApply } = useConfirmApply();
+  const { message: applied, run: confirmApply, dialog } = useConfirmApply();
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const validTarget = isValidTarget(target);
   // Only fully costed products are analysed, like the average/highest/lowest.
@@ -276,6 +345,9 @@ export default function AiAdvisor({
   async function analyze() {
     if (!canRun || loading) return;
     setLoading(true);
+    setPhase(0);
+    // Honest, time-based steps: the request itself has no progress events.
+    timers.current = [setTimeout(() => setPhase(1), 2500), setTimeout(() => setPhase(2), 14000)];
     setResult(null);
     setStale(false);
     try {
@@ -284,45 +356,51 @@ export default function AiAdvisor({
     } catch {
       setResult({ ok: false, error: "bad_request", message: "Could not prepare the analysis." });
     } finally {
+      timers.current.forEach(clearTimeout);
       setLoading(false);
     }
   }
 
-  /** "Apply": same confirm → save → success flow as What-if "Use this price". */
-  function applyPrice(productId: string | undefined, price: number) {
+  /** "Apply": same confirm → save → success flow as What-if "Use this price",
+   *  in the language chosen on this tab. */
+  async function applyPrice(productId: string | undefined, price: number) {
     const product = state.products.find((p) => p.id === productId);
     if (!product || !Number.isFinite(price) || !(price > 0)) return;
-    const done = confirmApply(
-      `Change the selling price of ${product.name} from ${rm(product.sellingPrice)} to ${rm(price)}?`,
+    const done = await confirmApply(
+      {
+        title: tl.confirmTitle(product.name, rm(product.sellingPrice), rm(price)),
+        body: tl.confirmBody,
+        confirmLabel: tl.confirmYes,
+        cancelLabel: tl.confirmNo,
+      },
       () => onApplyPrice(product.id, price),
-      `${product.name} now sells at ${rm(price)}. Margins are updated everywhere.`,
+      tl.success(product.name, rm(price)),
     );
     if (done && result?.ok) setStale(true);
   }
 
   const t = T[result?.ok ? result.language : language];
   const tl = T[language];
+  const progressText = tl.progress(priced.length)[phase];
   // Same 3 products the advice route picks (lowest margin first).
   const weakest = lowestMargins(priced, 3);
   const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" lang={language}>
       <div className="card p-5">
-        <p className="max-w-2xl text-sm text-muted">
-          LakuLaba works out the costs, margins and suggested prices. The AI only writes the explanation. Only
-          product names, prices and costs are sent. The API key stays on the server.
-        </p>
+        <p className="max-w-2xl text-sm text-muted">{tl.intro}</p>
 
         <div className="mt-4 flex flex-wrap items-end gap-4">
           <fieldset className="field-label">
-            <legend className="mb-1.5">Language</legend>
+            <legend className="mb-1.5">{tl.language}</legend>
             <div className="inline-flex overflow-hidden rounded-md border border-line-strong" role="group">
               {(["en", "ms"] as const).map((l) => (
                 <button
                   key={l}
                   type="button"
                   aria-pressed={language === l}
+                  lang={l}
                   onClick={() => setLanguage(l)}
                   className={`px-3.5 py-2.5 text-sm font-medium transition-colors sm:py-1.5 ${
                     language === l ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
@@ -333,7 +411,7 @@ export default function AiAdvisor({
               ))}
             </div>
           </fieldset>
-          <TargetSetting value={target} onChange={onTargetChange} />
+          <TargetSetting key={language} value={target} onChange={onTargetChange} label={tl.targetLabel} lang={language} />
           <button
             type="button"
             onClick={analyze}
@@ -341,17 +419,16 @@ export default function AiAdvisor({
             aria-busy={loading}
             className="btn btn-primary"
           >
-            {loading ? "Analysing..." : "Run AI analysis"}
+            {loading ? progressText : tl.run}
           </button>
         </div>
-        {priced.length === 0 && (
-          <p className="mt-3 text-sm text-muted">Add a product with a selling price and a complete recipe first.</p>
-        )}
-        {notCounted > 0 && (
-          <p className="mt-3 text-sm text-muted">
-            {notCounted} product{notCounted === 1 ? "" : "s"} not counted (recipe or price missing).
+        {loading && (
+          <p role="status" className="mt-3 text-sm text-muted">
+            {progressText}
           </p>
         )}
+        {priced.length === 0 && <p className="mt-3 text-sm text-muted">{tl.needProduct}</p>}
+        {notCounted > 0 && <p className="mt-3 text-sm text-muted">{tl.notCounted(notCounted)}</p>}
       </div>
 
       {weakest.length > 0 && (
@@ -424,7 +501,7 @@ export default function AiAdvisor({
                       {Math.round(c.grossProfit * 100) < 0 ? `${tl.lossLabel} ${rm(-c.grossProfit)}` : rm(c.grossProfit)}
                     </td>
                     <td className="num">
-                      <MarginPill value={c.marginPct} target={target} />
+                      <MarginPill value={c.marginPct} target={target} belowText={tl.below(target)} />
                     </td>
                     <td className="num hidden sm:table-cell">
                       {!validTarget ? (
@@ -466,43 +543,52 @@ export default function AiAdvisor({
           }`}
         >
           <p className={`font-semibold ${result.error === "missing_key" ? "" : "text-loss"}`}>
-            {ERROR_TEXT[result.error] ?? ERROR_TEXT.provider_error}
+            {tl.errors[result.error] ?? tl.errors.provider_error}
           </p>
           <p className="mt-1 text-muted">
-            {result.message} The costs, margins and suggested prices above are worked out in code and still correct.
+            {result.message} {tl.stillCorrect}
           </p>
           {result.error === "missing_key" && !!result.missing?.length && (
             <p className="mt-2 text-xs text-muted">
-              Add{" "}
+              {tl.addKeys}{" "}
               {result.missing.map((name, i) => (
                 <span key={name}>
                   {i > 0 && ", "}
                   <code className="rounded bg-surface px-1 text-ink">{name}</code>
                 </span>
-              ))}{" "}
-              to <code className="rounded bg-surface px-1 text-ink">.env.local</code> on the server, then restart it.
+              ))}
             </p>
           )}
           <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn mt-3">
-            {loading ? "Analysing..." : "Try again"}
+            {loading ? progressText : tl.tryAgain}
           </button>
         </div>
       )}
 
       {result?.ok && stale && (
-        <p className="rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
-          You changed a price after this advice was written, so some of its figures are out of date. Run AI analysis
-          again to refresh it.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
+          <p>{tl.staleMsg}</p>
+          <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm">
+            {loading ? progressText : tl.runAgain}
+          </button>
+        </div>
       )}
 
       {result?.ok && (
         <article
-          className="card max-w-3xl p-6 sm:p-8"
+          className={`card max-w-3xl p-6 transition-opacity sm:p-8 ${stale ? "opacity-60" : ""}`}
           lang={result.language === "ms" ? "ms" : "en"}
           aria-labelledby="advice-heading"
+          aria-describedby={stale ? "advice-outdated" : undefined}
         >
-          <h3 id="advice-heading" className="label">{t.note}</h3>
+          <h3 id="advice-heading" className="label">
+            {t.note}
+            {stale && (
+              <span id="advice-outdated" className="chip chip-weekly ml-2 align-middle normal-case tracking-normal">
+                {t.outdated}
+              </span>
+            )}
+          </h3>
 
           {result.summary && <p className="mt-3 text-[1.0625rem] leading-relaxed">{result.summary}</p>}
 
@@ -537,7 +623,7 @@ export default function AiAdvisor({
                           {p.id && currentPrice(p.id) !== undefined && (
                             <p className="mt-1.5">
                               {currentPrice(p.id) === p.suggestedPrice ? (
-                                <span className="text-xs font-semibold text-gain-strong">Applied</span>
+                                <span className="text-xs font-semibold text-gain-strong">{t.applied}</span>
                               ) : (
                                 <ApplyButton
                                   label={t.apply}
@@ -580,6 +666,7 @@ export default function AiAdvisor({
           </footer>
         </article>
       )}
+      {dialog}
     </div>
   );
 }

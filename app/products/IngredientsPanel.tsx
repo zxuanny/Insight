@@ -287,7 +287,7 @@ export default function IngredientsPanel({
                       aria-describedby={usedBy.length > 0 ? `used-${i.id} used-md-${i.id}` : undefined}
                       onClick={() => {
                         if (usedBy.length > 0) setBlocked(i.id);
-                        else if (confirm(`Delete ${i.name}?`)) onDelete(i.id);
+                        else onDelete(i.id); // asks first (in-app dialog)
                       }}
                       className={`text-action px-1.5 ${usedBy.length > 0 ? "cursor-not-allowed !text-muted opacity-55" : ""}`}
                     >
