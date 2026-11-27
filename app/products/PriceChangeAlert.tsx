@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { costProduct, indexIngredients, marginTarget, pricePerBaseUnit } from "@/lib/costing/calc";
+import type { CostingState, Ingredient } from "@/lib/costing/types";
+import { packLabel, pct, rm } from "./format";
+
+export type PriceChange = {
+  ingredient: string;
+  /** Pack price and size before and after, for the first line. */
+  from: string;
+  to: string;
+  /** Cost per g/ml/piece went up or down (unchanged: no alert at all). */
+  direction: "up" | "down";
+  target: number;
+  rows: {
+    productId: string;
+    name: string;
+    before: number | null;
+    after: number | null;
+    crossedBelow: boolean;
+    crossedAbove: boolean;
+  }[];
+};
+
+/**
+ * What saving `next` would do to every product that uses it. Null when it is
+ * a new ingredient or its cost per g/ml/piece does not change (e.g. only the
+ * name was edited), so no message is shown.
+ */
+export function priceChangeFor(state: CostingState, next: Omit<Ingredient, "id"> & { id?: string }): PriceChange | null {
+  const old = next.id ? state.ingredients.find((i) => i.id === next.id) : undefined;
+  if (!old) return null;
+  const a = pricePerBaseUnit(old);
+  const b = pricePerBaseUnit(next);
+  if (a === null || b === null || Math.abs(a - b) < 1e-12) return null;
+
+  const target = marginTarget(state);
+  const before = indexIngredients(state.ingredients);
+  const after = indexIngredients(state.ingredients.map((i) => (i.id === old.id ? { ...i, ...next, id: i.id } : i)));
+  const rows = state.products
+    .filter((p) => p.recipe.some((l) => l.ingredientId === old.id))
+    .map((p) => {
+      const mb = costProduct(p, before, target).marginPct;
+      const ma = costProduct(p, after, target).marginPct;
+      return {
+        productId: p.id,
+        name: p.name,
+        before: mb,
+        after: ma,
+        crossedBelow: mb !== null && ma !== null && mb >= target && ma < target,
+        crossedAbove: mb !== null && ma !== null && mb < target && ma >= target,
+      };
+    });
+  return {
+    ingredient: next.name,
+    from: `${rm(old.purchasePrice)} / ${packLabel(old.packSize, old.packUnit)}`,
+    to: `${rm(next.purchasePrice)} / ${packLabel(next.packSize, next.packUnit)}`,
+    direction: b > a ? "up" : "down",
+    target,
+    rows,
+  };
+}
+
+/** Message after an ingredient's price is saved: every product that uses it,
+ *  margin before → after. Products that fell below the target are red (with a
+ *  link to the advice), ones that rose above it green. Stays until dismissed. */
+export default function PriceChangeAlert({
+  change,
+  onDismiss,
+  onAdvice,
+}: {
+  change: PriceChange;
+  onDismiss: () => void;
+  onAdvice: () => void;
+}) {
+  const { ingredient, from, to, direction, target, rows } = change;
+  const fell = rows.filter((r) => r.crossedBelow);
+  const rose = rows.filter((r) => r.crossedAbove);
+  const ref = useRef<HTMLElement>(null);
+  // On a phone, "Use market price" is tapped far down the list: bring the
+  // message into view whenever a new change arrives.
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [change]);
+  return (
+    <section
+      ref={ref}
+      role="status"
+      aria-labelledby="price-change-title"
+      className={`mb-6 rounded-lg border border-l-4 px-4 py-3 text-sm ${
+        fell.length > 0 ? "border-loss/25 border-l-loss bg-loss-soft" : "border-line border-l-gain bg-surface"
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 id="price-change-title" className="font-semibold">
+            {ingredient} price updated.
+          </h2>
+          <p className={`mt-0.5 ${direction === "down" ? "text-gain-strong" : "text-muted"}`}>
+            {from} → {to}
+            {direction === "down" ? " — cheaper, margins go up." : " — dearer, margins go down."}
+          </p>
+        </div>
+        <button type="button" onClick={onDismiss} className="btn btn-sm" aria-label="Dismiss price update message">
+          Dismiss
+        </button>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="mt-2 text-muted">It is not used in any product yet.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-1">
+          {rows.map((r) => (
+            <li
+              key={r.productId}
+              className={r.crossedBelow ? "font-semibold text-loss" : r.crossedAbove ? "font-semibold text-gain-strong" : ""}
+            >
+              {r.name} {pct(r.before)} → {pct(r.after)}
+              {r.crossedBelow && <> (now below {target}%)</>}
+              {r.crossedAbove && <> (now above {target}%)</>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {fell.length > 0 && (
+        <p className="mt-2">
+          <button type="button" onClick={onAdvice} className="text-action text-sm">
+            Get pricing advice →
+          </button>
+        </p>
+      )}
+      {fell.length === 0 && rose.length > 0 && (
+        <p className="mt-2 text-gain-strong">
+          {rose.map((r) => r.name).join(", ")} now above {target}%.
+        </p>
+      )}
+    </section>
+  );
+}
