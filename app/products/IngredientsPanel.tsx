@@ -46,7 +46,7 @@ function IngredientForm({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <label className="field-label col-span-2">
           Name
-          <input className="field" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Butter" />
+          <input className="field" value={d.name} maxLength={60} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Butter" />
         </label>
         <label className="field-label">
           You pay (RM)
@@ -174,6 +174,8 @@ export default function IngredientsPanel({
   onDelete: (id: string) => void;
 }) {
   const [editing, setEditing] = useState<Draft | null>(null);
+  // Ingredient whose Delete was tapped while it is still used in recipes.
+  const [blocked, setBlocked] = useState<string | null>(null);
   const marketByGroup = new Map(markets.map((m) => [m.group, m]));
 
   const toDraft = (i: Ingredient): Draft => ({
@@ -247,9 +249,16 @@ export default function IngredientsPanel({
                     </span>
                     {/* Small screens: the other columns fold in here. */}
                     <span className="mt-1 block text-xs text-muted md:hidden">
-                      {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(i)} ·{" "}
-                      {usedBy.length === 0 ? "not used" : `used in ${usedBy.length} product${usedBy.length > 1 ? "s" : ""}`}
+                      {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(i)}
                     </span>
+                    <span id={`used-${i.id}`} className="mt-0.5 block text-xs text-muted md:hidden">
+                      {usedBy.length === 0 ? "Not used in any product" : `Used in: ${usedBy.join(", ")}`}
+                    </span>
+                    {blocked === i.id && usedBy.length > 0 && (
+                      <span role="alert" className="mt-1 block text-xs text-loss">
+                        Can’t delete {i.name}: it is used in {usedBy.join(", ")}. Remove it from those recipes first.
+                      </span>
+                    )}
                     {i.marketGroup && (
                       <span className="mt-1.5 block text-sm md:hidden">
                         <MarketCell ing={i} market={marketByGroup.get(i.marketGroup)} onUse={(m) => applyMarketPrice(i, m)} />
@@ -263,22 +272,32 @@ export default function IngredientsPanel({
                   <td className="hidden md:table-cell">
                     <MarketCell ing={i} market={i.marketGroup ? marketByGroup.get(i.marketGroup) : undefined} onUse={(m) => applyMarketPrice(i, m)} />
                   </td>
-                  <td className="hidden text-xs text-muted md:table-cell" title={usedBy.join(", ")}>
-                    {usedBy.length === 0 ? "—" : `${usedBy.length} product${usedBy.length > 1 ? "s" : ""}`}
+                  <td id={`used-md-${i.id}`} className="hidden max-w-[14rem] text-xs text-muted md:table-cell">
+                    {usedBy.length === 0 ? "—" : usedBy.join(", ")}
                   </td>
                   <td className="num px-2 md:px-4">
                     <button type="button" onClick={() => setEditing(toDraft(i))} className="text-action px-1.5">
                       Edit
                     </button>
+                    {/* Still tappable when in use (aria-disabled, not disabled), so a
+                        tap explains why instead of doing nothing. */}
                     <button
                       type="button"
-                      disabled={usedBy.length > 0}
-                      title={usedBy.length > 0 ? `Used in ${usedBy.join(", ")}. Remove it from those recipes first.` : undefined}
-                      onClick={() => { if (confirm(`Delete ${i.name}?`)) onDelete(i.id); }}
-                      className="text-action px-1.5"
+                      aria-disabled={usedBy.length > 0}
+                      aria-describedby={usedBy.length > 0 ? `used-${i.id} used-md-${i.id}` : undefined}
+                      onClick={() => {
+                        if (usedBy.length > 0) setBlocked(i.id);
+                        else if (confirm(`Delete ${i.name}?`)) onDelete(i.id);
+                      }}
+                      className={`text-action px-1.5 ${usedBy.length > 0 ? "cursor-not-allowed !text-muted opacity-55" : ""}`}
                     >
                       Delete
                     </button>
+                    {blocked === i.id && usedBy.length > 0 && (
+                      <span role="alert" className="mt-1 hidden max-w-[12rem] text-left text-xs text-loss md:block">
+                        Used in {usedBy.join(", ")}. Remove it from those recipes first.
+                      </span>
+                    )}
                   </td>
                 </tr>
               );

@@ -21,6 +21,7 @@ import AiAdvisor from "./AiAdvisor";
 import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel, { Badge } from "./IngredientsPanel";
 import ProductEditor from "./ProductEditor";
+import { clearDraft, loadDraft } from "./productDraft";
 import TargetSetting from "./TargetSetting";
 import WhatIfPanel from "./WhatIfPanel";
 import { pct, profitText, rm, rmOrLoss } from "./format";
@@ -63,9 +64,11 @@ export default function ProductsClient({
 }) {
   const { state, update } = useCostingState();
   const [tab, setTab] = useState<Tab>(tabFromUrl);
-  // undefined = closed, null = new product
-  const [editing, setEditing] = useState<Product | null | undefined>(undefined);
+  // Product id being edited: undefined = form closed, null = new product.
+  // Reopens by itself when unsaved changes were left (see productDraft.ts).
+  const [editingId, setEditingId] = useState<string | null | undefined>(() => loadDraft()?.productId);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"margin" | "added">("margin");
   // Bumped by "Reset all data" so the advice tab drops its on-screen result.
   const [adviceKey, setAdviceKey] = useState(0);
 
@@ -79,6 +82,20 @@ export default function ProductsClient({
 
   const costings = costAll(state);
   const costingById = new Map(costings.map((c) => [c.productId, c]));
+  // A product that was deleted while its edit was pending closes the form.
+  const editing: Product | null | undefined =
+    editingId === undefined ? undefined : editingId === null ? null : state.products.find((p) => p.id === editingId);
+  const setEditing = (p: Product | null | undefined) => setEditingId(p === undefined ? undefined : p === null ? null : p.id);
+  // Lowest margin first; products without a margin (no recipe or price) on top,
+  // since they need attention. "Order added" keeps the saved order.
+  const shownProducts =
+    sortBy === "added"
+      ? state.products
+      : [...state.products].sort((a, b) => {
+          const ma = costingById.get(a.id)?.marginPct ?? -Infinity;
+          const mb = costingById.get(b.id)?.marginPct ?? -Infinity;
+          return ma - mb;
+        });
   const usage = new Map<string, string[]>();
   for (const p of state.products) {
     for (const l of p.recipe) {
@@ -104,13 +121,16 @@ export default function ProductsClient({
     setEditing(undefined);
   }
 
-  function saveIngredient(i: Omit<Ingredient, "id"> & { id?: string }) {
+  /** Save an ingredient; returns its id (a new one for a new ingredient). */
+  function saveIngredient(i: Omit<Ingredient, "id"> & { id?: string }): string {
+    const id = i.id ?? newId("ing");
     update((s) => ({
       ...s,
       ingredients: i.id
         ? s.ingredients.map((x) => (x.id === i.id ? { ...i, id: x.id, demo: undefined } : x))
-        : [...s.ingredients, { ...i, id: newId("ing") }],
+        : [...s.ingredients, { ...i, id }],
     }));
+    return id;
   }
 
   /** Wipe everything: all products and ingredients (saved as empty, so the
@@ -125,6 +145,7 @@ export default function ProductsClient({
       return;
     // The healthy margin target is a setting, not data: keep it.
     update((s): CostingState => ({ version: 1, products: [], ingredients: [], targetMarginPct: s.targetMarginPct }));
+    clearDraft();
     setEditing(undefined);
     setExpanded(null);
     setAdviceKey((k) => k + 1);
@@ -144,6 +165,7 @@ export default function ProductsClient({
     )
       return;
     update((s) => ({ ...demoState(), targetMarginPct: s.targetMarginPct }));
+    clearDraft();
     setEditing(undefined);
     setExpanded(null);
     setAdviceKey((k) => k + 1);
@@ -235,7 +257,34 @@ export default function ProductsClient({
                 target={target}
                 onSave={saveProduct}
                 onCancel={() => setEditing(undefined)}
+                onCreateIngredient={(i) => saveIngredient(i)}
               />
+            )}
+
+            {state.products.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span id="sort-label" className="text-muted">Sort</span>
+                <div className="inline-flex overflow-hidden rounded-md border border-line-strong" role="group" aria-labelledby="sort-label">
+                  {(
+                    [
+                      ["margin", "Lowest margin first"],
+                      ["added", "Order added"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={sortBy === id}
+                      onClick={() => setSortBy(id)}
+                      className={`px-3 py-2 text-sm font-medium transition-colors sm:py-1.5 ${
+                        sortBy === id ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             <div className="card overflow-x-auto">
@@ -253,7 +302,7 @@ export default function ProductsClient({
                   </tr>
                 </thead>
                 <tbody>
-                  {state.products.map((p, idx) => {
+                  {shownProducts.map((p, idx) => {
                     const c = costingById.get(p.id)!;
                     const open = expanded === p.id;
                     return (
@@ -326,7 +375,10 @@ export default function ProductsClient({
                         {open && (
                           <tr id={`breakdown-${p.id}`} className="bg-cream/70">
                             <td colSpan={6} className="px-3 pb-5 pt-1 sm:px-5">
-                              <div className="rounded-lg border border-line bg-surface p-4 sm:p-5">
+                              {/* w-0 + min-w-full: fill the row but never widen the table.
+                                  The bar's no-wrap labels would otherwise set its min width
+                                  and push the page sideways on phones. */}
+                              <div className="w-0 min-w-full rounded-lg border border-line bg-surface p-4 sm:p-5">
                                 <h3 className="label mb-2">Where the cost of one {p.name} goes</h3>
                                 <CostBreakdown c={c} />
                               </div>
