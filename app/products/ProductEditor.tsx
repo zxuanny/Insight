@@ -444,7 +444,7 @@ function NewIngredientInline({
             {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </label>
-        <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-sm sm:col-span-1">
+        <label className="col-span-2 flex min-h-10 items-center gap-2 self-end text-sm sm:col-span-1">
           <input
             type="checkbox"
             className="h-4 w-4 accent-crust"

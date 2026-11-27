@@ -38,11 +38,17 @@ import type {
  * page can say what happened.
  */
 
-const GEMINI_DEFAULT_MODELS = "gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite";
+/** Fastest first: in local tests gemini-3.8-flash often needed 8-15 s and hit
+ *  the per-model limit, while flash-lite answered in about 2 s. */
+const GEMINI_DEFAULT_MODELS = "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash";
 /** Overridable with GEMINI_BASE_URL (for a proxy or a local mock). */
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const AI_MODEL_TIMEOUT_MS = 15_000;
 const AI_TOTAL_TIMEOUT_MS = 30_000;
+
+/** Vercel function limit for this route (seconds). Above the 30 s model
+ *  budget so the route's own timeout message always gets back to the page. */
+export const maxDuration = 60;
 /** Don't start another model with less time than this left. */
 const MIN_ATTEMPT_MS = 1_000;
 const MAX_PRODUCTS = 100;

@@ -295,7 +295,7 @@ export default function ProductsClient({
                       type="button"
                       aria-pressed={sortBy === id}
                       onClick={() => setSortBy(id)}
-                      className={`px-3 py-2 text-sm font-medium transition-colors sm:py-1.5 ${
+                      className={`px-3 py-2.5 text-sm font-medium transition-colors sm:py-1.5 ${
                         sortBy === id ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
                       }`}
                     >
