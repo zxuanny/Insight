@@ -7,6 +7,7 @@ import { useCostingState } from "@/lib/costing/store";
 import { pct, profitText, rm } from "./products/format";
 import ChangeText from "./ui/ChangeText";
 import CostBar, { CostBarLegend } from "./ui/CostBar";
+import FirstVisitNote from "./ui/FirstVisitNote";
 import Kpi from "./ui/Kpi";
 import MarginPill from "./ui/MarginPill";
 import ProductIcon from "./ui/ProductIcon";
@@ -117,6 +118,9 @@ export default function HomeDashboard({
 
   return (
     <div className="flex flex-col gap-8">
+      {/* First visit: say the products are an example, not hers. */}
+      <FirstVisitNote show={n > 0 && state.products.every((p) => p.demo)} />
+
       {/* 1. The story in one sentence */}
       {/* The only dark block on the page. */}
       <section aria-labelledby="headline" className="rounded-lg bg-espresso px-6 py-8 text-cream sm:px-10 sm:py-10">
