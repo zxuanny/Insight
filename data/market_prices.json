@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-27T13:58:55Z",
+  "updated_at": "2026-11-27T14:11:46Z",
   "source": "PriceCatcher, DOSM (CC BY 4.0)",
   "data_months": [
     "2026-11",
@@ -882,144 +882,142 @@
       "group": "krimer_manis"
     },
     {
-      "name": "Instant Coffee",
+      "name": "Instant Coffee (Nescafe Classic)",
       "unit": "200g",
       "cadence": "monthly",
       "window_days": 90,
-      "item_codes": [929, 2115],
+      "item_codes": [929],
       "pricecatcher_items": [
-        "INDOCAFE (ORIGINAL BLEND) (PAKET)",
         "NESCAFE CLASSIC (PAKET)"
       ],
       "survey_days": 3,
       "as_of": "2026-11-23",
-      "latest_price": 21.5,
-      "previous_price": 20.99,
+      "latest_price": 23.8,
+      "previous_price": 23.75,
       "previous_date": "2026-10-26",
-      "change_pct": 2.43,
+      "change_pct": 0.21,
       "price_30d": null,
       "price_30d_date": null,
       "change_30d_pct": null,
       "history": [
         {
           "date": "2026-09-21",
-          "price": 21.5
+          "price": 23.99
         },
         {
           "date": "2026-10-26",
-          "price": 20.99
+          "price": 23.75
         },
         {
           "date": "2026-11-23",
-          "price": 21.5
+          "price": 23.8
         }
       ],
       "by_state": {
-        "Johor": 21.5,
-        "Kedah": 20.9,
-        "Kelantan": 22.0,
-        "Melaka": 21.5,
-        "Negeri Sembilan": 21.0,
-        "Pahang": 21.5,
-        "Perak": 19.9,
-        "Perlis": 21.5,
-        "Pulau Pinang": 20.9,
-        "Sabah": 20.9,
-        "Sarawak": 24.9,
-        "Selangor": 20.9,
-        "Terengganu": 21.9,
-        "W.P. Kuala Lumpur": 22.6,
-        "W.P. Labuan": 20.2,
-        "W.P. Putrajaya": 21.7
+        "Johor": 23.5,
+        "Kedah": 21.99,
+        "Kelantan": 23.0,
+        "Melaka": 22.5,
+        "Negeri Sembilan": 22.9,
+        "Pahang": 22.99,
+        "Perak": 21.99,
+        "Perlis": 22.4,
+        "Pulau Pinang": 22.9,
+        "Sabah": 26.35,
+        "Sarawak": 26.2,
+        "Selangor": 22.25,
+        "Terengganu": 23.9,
+        "W.P. Kuala Lumpur": 24.9,
+        "W.P. Labuan": 25.25,
+        "W.P. Putrajaya": 25.8
       },
       "by_state_history": {
-        "Johor": [20.9, 20.84, 21.5],
-        "Kedah": [21.2, 20.9, 20.9],
-        "Kelantan": [22.5, 22.0, 22.0],
-        "Melaka": [20.9, 20.9, 21.5],
-        "Negeri Sembilan": [20.99, 20.9, 21.0],
-        "Pahang": [20.96, 20.5, 21.5],
-        "Perak": [19.95, 19.99, 19.9],
-        "Perlis": [21.25, 21.0, 21.5],
-        "Pulau Pinang": [20.5, 20.9, 20.9],
-        "Sabah": [20.8, 20.8, 20.9],
-        "Sarawak": [23.8, 24.9, 24.9],
-        "Selangor": [20.9, 25.1, 20.9],
-        "Terengganu": [22.0, 21.9, 21.9],
-        "W.P. Kuala Lumpur": [22.5, 22.5, 22.6],
-        "W.P. Labuan": [20.2, 20.05, 20.2],
-        "W.P. Putrajaya": [22.2, 21.2, 21.7]
+        "Johor": [22.99, 22.9, 23.5],
+        "Kedah": [22.1, 21.99, 21.99],
+        "Kelantan": [23.9, 23.5, 23.0],
+        "Melaka": [22.45, 22.24, 22.5],
+        "Negeri Sembilan": [22.9, 22.9, 22.9],
+        "Pahang": [23.0, 22.9, 22.99],
+        "Perak": [22.9, 21.9, 21.99],
+        "Perlis": [21.9, 21.9, 22.4],
+        "Pulau Pinang": [22.9, 22.7, 22.9],
+        "Sabah": [26.35, 26.3, 26.35],
+        "Sarawak": [26.3, 26.35, 26.2],
+        "Selangor": [22.99, 27.7, 22.25],
+        "Terengganu": [24.0, 23.9, 23.9],
+        "W.P. Kuala Lumpur": [25.9, 24.9, 24.9],
+        "W.P. Labuan": [25.7, 25.5, 25.25],
+        "W.P. Putrajaya": [24.9, 23.95, 25.8]
       },
       "group": "instant_coffee"
     },
     {
-      "name": "Tea Bags",
+      "name": "Tea Bags (Boh)",
       "unit": "100 beg",
       "cadence": "monthly",
       "window_days": 90,
-      "item_codes": [180, 1650],
+      "item_codes": [180],
       "pricecatcher_items": [
-        "TEH BOH (UNCANG)",
-        "TEH LIPTON (UNCANG)"
+        "TEH BOH (UNCANG)"
       ],
       "survey_days": 3,
       "as_of": "2026-11-23",
-      "latest_price": 14.8,
-      "previous_price": 14.6,
+      "latest_price": 14.3,
+      "previous_price": 14.3,
       "previous_date": "2026-10-26",
-      "change_pct": 1.37,
+      "change_pct": 0.0,
       "price_30d": null,
       "price_30d_date": null,
       "change_30d_pct": null,
       "history": [
         {
           "date": "2026-09-21",
-          "price": 14.5
+          "price": 14.3
         },
         {
           "date": "2026-10-26",
-          "price": 14.6
+          "price": 14.3
         },
         {
           "date": "2026-11-23",
-          "price": 14.8
+          "price": 14.3
         }
       ],
       "by_state": {
-        "Johor": 14.97,
-        "Kedah": 14.7,
-        "Kelantan": 14.97,
-        "Melaka": 14.5,
-        "Negeri Sembilan": 14.54,
+        "Johor": 14.29,
+        "Kedah": 14.3,
+        "Kelantan": 14.5,
+        "Melaka": 14.0,
+        "Negeri Sembilan": 14.4,
         "Pahang": 14.3,
-        "Perak": 14.0,
-        "Perlis": 14.89,
-        "Pulau Pinang": 14.89,
-        "Sabah": 15.38,
-        "Sarawak": 15.7,
-        "Selangor": 14.0,
-        "Terengganu": 14.89,
-        "W.P. Kuala Lumpur": 14.89,
-        "W.P. Labuan": 15.0,
-        "W.P. Putrajaya": 15.99
+        "Perak": 13.5,
+        "Perlis": 14.5,
+        "Pulau Pinang": 13.99,
+        "Sabah": 14.5,
+        "Sarawak": 14.3,
+        "Selangor": 13.99,
+        "Terengganu": 14.3,
+        "W.P. Kuala Lumpur": 14.5,
+        "W.P. Labuan": 14.7,
+        "W.P. Putrajaya": 14.9
       },
       "by_state_history": {
-        "Johor": [14.5, 14.89, 14.97],
-        "Kedah": [14.3, 14.5, 14.7],
-        "Kelantan": [15.05, 14.7, 14.97],
-        "Melaka": [14.5, 14.8, 14.5],
-        "Negeri Sembilan": [13.99, 14.15, 14.54],
-        "Pahang": [13.59, 13.9, 14.3],
-        "Perak": [13.5, 12.65, 14.0],
-        "Perlis": [14.89, 14.9, 14.89],
-        "Pulau Pinang": [14.25, 14.5, 14.89],
-        "Sabah": [15.38, 15.29, 15.38],
-        "Sarawak": [15.9, 15.55, 15.7],
-        "Selangor": [13.99, 16.2, 14.0],
-        "Terengganu": [14.89, 14.75, 14.89],
-        "W.P. Kuala Lumpur": [14.5, 14.79, 14.89],
-        "W.P. Labuan": [15.0, 15.0, 15.0],
-        "W.P. Putrajaya": [15.72, 14.9, 15.99]
+        "Johor": [14.1, 14.0, 14.29],
+        "Kedah": [14.15, 14.0, 14.3],
+        "Kelantan": [14.5, 14.3, 14.5],
+        "Melaka": [14.0, 14.0, 14.0],
+        "Negeri Sembilan": [13.99, 14.15, 14.4],
+        "Pahang": [13.8, 13.5, 14.3],
+        "Perak": [13.5, 12.65, 13.5],
+        "Perlis": [14.5, 14.5, 14.5],
+        "Pulau Pinang": [13.5, 13.5, 13.99],
+        "Sabah": [14.5, 14.5, 14.5],
+        "Sarawak": [14.3, 14.3, 14.3],
+        "Selangor": [13.99, 15.9, 13.99],
+        "Terengganu": [14.3, 14.3, 14.3],
+        "W.P. Kuala Lumpur": [14.5, 14.5, 14.5],
+        "W.P. Labuan": [14.5, 14.7, 14.7],
+        "W.P. Putrajaya": [14.3, 14.5, 14.9]
       },
       "group": "tea"
     },
