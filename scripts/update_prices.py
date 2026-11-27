@@ -152,18 +152,19 @@ INGREDIENT_GROUPS = [
     # Instant coffee, tea and Milo are surveyed nationwide about once a month
     # (checked 2026-11-27: 24 Aug, 21 Sep, 26 Oct, 23 Nov for 929, 2115, 180,
     # 1650, 2114). Tea dust 1084/1647 and Milo 1636/1637 had no rows Aug-Nov
-    # 2026, so tea bags and Milo 900 g are the variants picked.
+    # 2026, so tea is Boh tea bags only and Milo 900 g is the variant picked.
+    # Coffee and tea are single-brand: pooling Nescafe (~RM 23.80) with
+    # Indocafe (~RM 19.50), or Boh with Lipton, made the median and its change
+    # follow the brand mix in the sample rather than real price moves.
     {"group": "instant_coffee", "cadence": "monthly", "variants": [
-        {"name": "Instant Coffee", "codes": [929, 2115]},   # NESCAFE CLASSIC / INDOCAFE, 200 g
+        {"name": "Instant Coffee (Nescafe Classic)", "codes": [929]},  # NESCAFE CLASSIC (PAKET), 200 g
     ]},
     {"group": "ground_coffee", "variants": [
         {"name": "Ground Coffee", "codes": [1646, 1856]},   # HANG TUAH / KOPIMAS, 200 g
         {"name": "Ground Coffee", "codes": [1645]},         # KAPAL API, 180 g
     ]},
     {"group": "tea", "cadence": "monthly", "variants": [
-        {"name": "Tea Bags", "codes": [180, 1650]},         # TEH BOH / LIPTON (UNCANG), 100 beg
-        {"name": "Tea Dust", "codes": [1084]},              # TEH BOH (SERBUK), 500 g
-        {"name": "Tea Dust", "codes": [1647]},              # TEH LIPTON (SERBUK), 400 g
+        {"name": "Tea Bags (Boh)", "codes": [180]},         # TEH BOH (UNCANG), 100 beg
     ]},
     {"group": "milo", "cadence": "monthly", "variants": [
         {"name": "Milo", "codes": [1636]},                  # 400 g
