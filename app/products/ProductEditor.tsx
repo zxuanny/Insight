@@ -5,11 +5,17 @@ import {
   compatibleUnits,
   costProduct,
   indexIngredients,
+  recipeUnitFor,
 } from "@/lib/costing/calc";
 import type { Ingredient, Product, Unit } from "@/lib/costing/types";
+import { useConfirm } from "../ui/ConfirmDialog";
 import { parseNum, pct, positiveProblem, rm } from "./format";
 
 type DraftLine = { key: number; ingredientId: string; quantity: string; unit: Unit };
+
+/** One recipe line costing more than this (for the whole batch) is probably
+ *  a unit mistake, e.g. 100 kg typed for 100 g. */
+const SUSPICIOUS_LINE_RM = 20;
 
 export default function ProductEditor({
   product,
@@ -71,10 +77,12 @@ export default function ProductEditor({
     target,
   );
 
+  const { ask, dialog } = useConfirm();
+
   function addLine() {
     const first = ingredients[0];
     if (!first) return;
-    setLines([...lines, { key: nextKey, ingredientId: first.id, quantity: "", unit: first.packUnit }]);
+    setLines([...lines, { key: nextKey, ingredientId: first.id, quantity: "", unit: recipeUnitFor(first.packUnit) }]);
     setNextKey(nextKey + 1);
   }
 
@@ -82,17 +90,44 @@ export default function ProductEditor({
     setLines(lines.map((l) => {
       if (l.key !== key) return l;
       const next = { ...l, ...patch };
-      // Switching ingredient: keep the unit only if it still converts.
+      // Switching ingredient: the unit follows it (g, ml or its own count unit).
       if (patch.ingredientId) {
         const ing = byId.get(patch.ingredientId);
-        if (ing && !compatibleUnits(ing.packUnit).includes(next.unit)) next.unit = ing.packUnit;
+        if (ing) next.unit = recipeUnitFor(ing.packUnit);
       }
       return next;
     }));
   }
 
-  function save() {
+  async function save() {
     if (!valid) return;
+    // Probable unit mistakes: ask before saving, never block.
+    const bigLines = preview.lines.filter((l) => l.cost !== null && l.cost > SUSPICIOUS_LINE_RM);
+    const costOverPrice = preview.hasRecipe && priceN !== null && preview.costPerItem > priceN;
+    if (bigLines.length > 0 || costOverPrice) {
+      const bigUnits = new Set(bigLines.map((l) => l.unit));
+      const hint = bigUnits.has("kg") ? " Did you mean grams?" : bigUnits.has("l") ? " Did you mean millilitres?" : "";
+      const ok = await ask({
+        title: `This looks too high.${hint}`,
+        body: (
+          <ul className="flex flex-col gap-1">
+            {costOverPrice && (
+              <li>
+                Cost per item {rm(preview.costPerItem)} is more than the selling price {rm(priceN as number)}.
+              </li>
+            )}
+            {bigLines.map((l, i) => (
+              <li key={i}>
+                {l.ingredientName}: {l.quantity} {l.unit} costs {rm(l.cost as number)} for the batch.
+              </li>
+            ))}
+          </ul>
+        ),
+        confirmLabel: "Save anyway",
+        cancelLabel: "Go back",
+      });
+      if (!ok) return;
+    }
     onSave({
       id: product?.id,
       name: name.trim(),
@@ -238,6 +273,7 @@ export default function ProductEditor({
           </button>
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

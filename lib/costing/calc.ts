@@ -79,6 +79,14 @@ export function baseUnitLabel(unit: Unit): string {
   return BASE_UNIT[UNIT_INFO[unit].dim];
 }
 
+/** Smallest unit a recipe line should start in for an ingredient bought in
+ *  `packUnit`: g for mass, ml for volume, and the ingredient's own count unit
+ *  (biji or pcs). Never kg or l, so "100" can't silently mean 100 kg. */
+export function recipeUnitFor(packUnit: Unit): Unit {
+  const dim = UNIT_INFO[packUnit].dim;
+  return dim === "mass" ? "g" : dim === "volume" ? "ml" : packUnit;
+}
+
 // ---------------------------------------------------------------------------
 // Product costing
 // ---------------------------------------------------------------------------
@@ -177,22 +185,38 @@ export function costAll(state: CostingState): ProductCosting[] {
 }
 
 export type MarginSummary = {
-  /** Fully costed products, the only ones counted below. */
+  /** Fully costed products with a believable margin, the only ones counted below. */
   counted: ProductCosting[];
-  /** Products left out (no recipe, a line that can't be costed, or no price). */
+  /** Products left out (no recipe, a line that can't be costed, or no price).
+   *  Outliers are not included here; they are listed separately. */
   notCounted: number;
+  /** Fully costed, but the margin is outside OUTLIER_MARGIN_PCT (almost
+   *  always a typing mistake, e.g. 100 kg instead of 100 g). Left out of the
+   *  average, highest, lowest and the profit headline; shown as "Check these
+   *  products". */
+  outliers: ProductCosting[];
   average: number | null;
   highest: ProductCosting | null;
   lowest: ProductCosting | null;
 };
 
-/** Average, highest and lowest margin over fully costed products only. */
+/** Margins below -100% (cost more than twice the price) or above 100% are
+ *  treated as probable data mistakes, not real results. */
+export const OUTLIER_MARGIN_PCT = 100;
+
+export function isOutlier(c: ProductCosting): boolean {
+  return isFullyCosted(c) && Math.abs(c.marginPct as number) > OUTLIER_MARGIN_PCT;
+}
+
+/** Average, highest and lowest margin over fully costed, believable products only. */
 export function marginSummary(costings: ProductCosting[]): MarginSummary {
-  const counted = costings.filter(isFullyCosted);
+  const outliers = costings.filter(isOutlier);
+  const counted = costings.filter((c) => isFullyCosted(c) && !isOutlier(c));
   const m = (c: ProductCosting) => c.marginPct as number;
   return {
     counted,
-    notCounted: costings.length - counted.length,
+    notCounted: costings.length - counted.length - outliers.length,
+    outliers,
     average: counted.length ? counted.reduce((s, c) => s + m(c), 0) / counted.length : null,
     highest: counted.reduce<ProductCosting | null>((b, c) => (b === null || m(c) > m(b) ? c : b), null),
     lowest: counted.reduce<ProductCosting | null>((b, c) => (b === null || m(c) < m(b) ? c : b), null),

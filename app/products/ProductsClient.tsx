@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
-import { applyPriceChange, applySellingPrice, costAll, marginSummary, marginTarget } from "@/lib/costing/calc";
+import {
+  applyPriceChange,
+  applySellingPrice,
+  costAll,
+  isOutlier,
+  marginSummary,
+  marginTarget,
+} from "@/lib/costing/calc";
 import { demoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
@@ -16,7 +23,7 @@ import IngredientsPanel, { Badge } from "./IngredientsPanel";
 import ProductEditor from "./ProductEditor";
 import TargetSetting from "./TargetSetting";
 import WhatIfPanel from "./WhatIfPanel";
-import { pct, rm } from "./format";
+import { pct, profitText, rm, rmOrLoss } from "./format";
 
 type Tab = "products" | "ingredients" | "whatif" | "ai";
 const TABS: { id: Tab; label: string }[] = [
@@ -82,9 +89,10 @@ export default function ProductsClient({
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
   const target = marginTarget(state);
   const setTarget = (pct: number) => update((s) => ({ ...s, targetMarginPct: pct }));
-  const lowCount = costings.filter((c) => c.lowMargin).length;
+  // Outliers (probable typing mistakes) are listed under "Check these products" instead.
+  const lowCount = costings.filter((c) => c.lowMargin && !isOutlier(c)).length;
   // Average counts fully costed products only.
-  const { average: avgMargin, notCounted } = marginSummary(costings);
+  const { average: avgMargin, notCounted, outliers } = marginSummary(costings);
 
   function saveProduct(p: Omit<Product, "id"> & { id?: string }) {
     update((s) => ({
@@ -155,7 +163,17 @@ export default function ProductsClient({
           accent="green"
           label="Average margin"
           value={pct(avgMargin)}
-          note={notCounted > 0 ? `${notCounted} product${notCounted === 1 ? "" : "s"} not counted` : undefined}
+          note={
+            notCounted > 0 || outliers.length > 0 ? (
+              <>
+                {notCounted > 0 && `${notCounted} product${notCounted === 1 ? "" : "s"} not counted`}
+                {notCounted > 0 && outliers.length > 0 && <br />}
+                {outliers.length > 0 && (
+                  <span className="text-loss">Check these products: {outliers.map((o) => o.name).join(", ")}</span>
+                )}
+              </>
+            ) : undefined
+          }
         />
         <Kpi
           accent="rise"
@@ -275,14 +293,14 @@ export default function ProductsClient({
                             <p className="mt-1.5 pl-[58px] text-xs text-muted md:hidden">
                               Sells {rm(p.sellingPrice)} · cost {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
                               <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
-                                profit {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                                {c.hasRecipe ? profitText(c.grossProfit) : "profit —"}
                               </span>
                             </p>
                           </td>
                           <td className="num hidden md:table-cell">{rm(p.sellingPrice)}</td>
                           <td className="num hidden md:table-cell">{c.hasRecipe ? rm(c.costPerItem) : "—"}</td>
                           <td className={`num hidden md:table-cell ${c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}`}>
-                            {c.hasRecipe ? rm(c.grossProfit) : "—"}
+                            {c.hasRecipe ? rmOrLoss(c.grossProfit) : "—"}
                           </td>
                           <td className="num">
                             <MarginPill value={c.marginPct} target={target} />

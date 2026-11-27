@@ -3,6 +3,16 @@ import type { Ingredient, Unit } from "@/lib/costing/types";
 
 export const rm = (n: number) => `RM ${n.toFixed(2)}`;
 
+/** "profit RM 1.88" or "loss RM 0.40" — never "profit RM -0.40". */
+export function profitText(n: number, capital = false): string {
+  const loss = Math.round(n * 100) < 0;
+  const word = loss ? "loss" : "profit";
+  return `${capital ? word[0].toUpperCase() + word.slice(1) : word} ${rm(Math.abs(n))}`;
+}
+
+/** Money cell: "RM 1.88", or "Loss RM 0.40" for a negative amount. */
+export const rmOrLoss = (n: number) => (Math.round(n * 100) < 0 ? `Loss ${rm(-n)}` : rm(n));
+
 export const pct = (n: number | null, digits = 1) =>
   n === null ? "—" : `${n.toFixed(digits)}%`;
 

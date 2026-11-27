@@ -60,6 +60,8 @@ const T = {
     sellsShort: "Sells",
     costShort: "cost",
     profitShort: "profit",
+    lossShort: "loss",
+    lossLabel: "Loss",
   },
   ms: {
     note: "Nasihat",
@@ -97,6 +99,8 @@ const T = {
     sellsShort: "Jual",
     costShort: "kos",
     profitShort: "untung",
+    lossShort: "rugi",
+    lossLabel: "Rugi",
   },
 } as const;
 
@@ -385,7 +389,7 @@ export default function AiAdvisor({
                       <span className="mt-0.5 block text-xs text-muted md:hidden">
                         {tl.sellsShort} {rm(c.sellingPrice)} · {tl.costShort} {rm(c.costPerItem)} ·{" "}
                         <span className={c.grossProfit < 0 ? "text-loss" : ""}>
-                          {tl.profitShort} {rm(c.grossProfit)}
+                          {Math.round(c.grossProfit * 100) < 0 ? tl.lossShort : tl.profitShort} {rm(Math.abs(c.grossProfit))}
                         </span>
                       </span>
                       {/* Very small screens: the suggested price folds in too
@@ -416,7 +420,9 @@ export default function AiAdvisor({
                     </td>
                     <td className="num hidden md:table-cell">{rm(c.sellingPrice)}</td>
                     <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
-                    <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>{rm(c.grossProfit)}</td>
+                    <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>
+                      {Math.round(c.grossProfit * 100) < 0 ? `${tl.lossLabel} ${rm(-c.grossProfit)}` : rm(c.grossProfit)}
+                    </td>
                     <td className="num">
                       <MarginPill value={c.marginPct} target={target} />
                     </td>
