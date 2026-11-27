@@ -21,6 +21,7 @@ import ProductIcon from "../ui/ProductIcon";
 import AiAdvisor from "./AiAdvisor";
 import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel, { Badge } from "./IngredientsPanel";
+import PriceChangeAlert, { priceChangeFor, type PriceChange } from "./PriceChangeAlert";
 import ProductEditor from "./ProductEditor";
 import { clearDraft, loadDraft } from "./productDraft";
 import TargetSetting from "./TargetSetting";
@@ -70,6 +71,8 @@ export default function ProductsClient({
   const [editingId, setEditingId] = useState<string | null | undefined>(() => loadDraft()?.productId);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"margin" | "added">("margin");
+  // Last ingredient price change and its effect on margins (until dismissed).
+  const [priceChange, setPriceChange] = useState<PriceChange | null>(null);
   const { ask, dialog } = useConfirm();
   // Bumped by "Reset all data" so the advice tab drops its on-screen result.
   const [adviceKey, setAdviceKey] = useState(0);
@@ -237,6 +240,14 @@ export default function ProductsClient({
           </button>
         ))}
       </div>
+
+      {priceChange && (
+        <PriceChangeAlert
+          change={priceChange}
+          onDismiss={() => setPriceChange(null)}
+          onAdvice={() => setTab("ai")}
+        />
+      )}
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "products" && (
@@ -421,7 +432,12 @@ export default function ProductsClient({
             ingredients={state.ingredients}
             markets={markets}
             usage={usage}
-            onSave={saveIngredient}
+            onSave={(i) => {
+              // Edit form and "Use market price": say what the new price does to margins.
+              const change = priceChangeFor(state, i);
+              saveIngredient(i);
+              if (change) setPriceChange(change);
+            }}
             onDelete={async (id) => {
               const ing = state.ingredients.find((i) => i.id === id);
               const ok = await ask({
