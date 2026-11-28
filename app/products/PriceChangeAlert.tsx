@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { costProduct, indexIngredients, marginTarget, pricePerBaseUnit } from "@/lib/costing/calc";
+import {
+  costProduct,
+  effectiveIngredient,
+  effectiveIngredients,
+  indexIngredients,
+  isFranchise,
+  marginTarget,
+  pricePerBaseUnit,
+} from "@/lib/costing/calc";
 import type { CostingState, Ingredient } from "@/lib/costing/types";
 import { packLabel, pct, rm } from "./format";
 
@@ -29,15 +37,21 @@ export type PriceChange = {
  * name was edited), so no message is shown.
  */
 export function priceChangeFor(state: CostingState, next: Omit<Ingredient, "id"> & { id?: string }): PriceChange | null {
-  const old = next.id ? state.ingredients.find((i) => i.id === next.id) : undefined;
-  if (!old) return null;
+  const raw = next.id ? state.ingredients.find((i) => i.id === next.id) : undefined;
+  if (!raw) return null;
+  // Compare the prices used for costing (HQ's, if HQ supplies it in franchise mode).
+  const franchise = isFranchise(state);
+  const updated: Ingredient = { ...raw, ...next, id: raw.id };
+  const old = effectiveIngredient(raw, franchise);
+  const nextEff = effectiveIngredient(updated, franchise);
   const a = pricePerBaseUnit(old);
-  const b = pricePerBaseUnit(next);
+  const b = pricePerBaseUnit(nextEff);
   if (a === null || b === null || Math.abs(a - b) < 1e-12) return null;
 
   const target = marginTarget(state);
-  const before = indexIngredients(state.ingredients);
-  const after = indexIngredients(state.ingredients.map((i) => (i.id === old.id ? { ...i, ...next, id: i.id } : i)));
+  const current = effectiveIngredients(state);
+  const before = indexIngredients(current);
+  const after = indexIngredients(current.map((i) => (i.id === raw.id ? nextEff : i)));
   const rows = state.products
     .filter((p) => p.recipe.some((l) => l.ingredientId === old.id))
     .map((p) => {
@@ -55,7 +69,7 @@ export function priceChangeFor(state: CostingState, next: Omit<Ingredient, "id">
   return {
     ingredient: next.name,
     from: `${rm(old.purchasePrice)} / ${packLabel(old.packSize, old.packUnit)}`,
-    to: `${rm(next.purchasePrice)} / ${packLabel(next.packSize, next.packUnit)}`,
+    to: `${rm(nextEff.purchasePrice)} / ${packLabel(nextEff.packSize, nextEff.packUnit)}`,
     direction: b > a ? "up" : "down",
     target,
     rows,

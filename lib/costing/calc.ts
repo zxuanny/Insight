@@ -178,8 +178,33 @@ export function indexIngredients(ingredients: Ingredient[]): Map<string, Ingredi
   return new Map(ingredients.map((i) => [i.id, i]));
 }
 
+// ---------------------------------------------------------------------------
+// Business type (SME / franchise outlet)
+// ---------------------------------------------------------------------------
+
+export function isFranchise(state: Pick<CostingState, "businessType">): boolean {
+  return state.businessType === "franchise";
+}
+
+/** True when this ingredient's cost comes from HQ (franchise mode only). */
+export function usesHqPrice(ing: Ingredient, franchise: boolean): boolean {
+  return franchise && typeof ing.hqSupplyPrice === "number" && ing.hqSupplyPrice > 0;
+}
+
+/** The price the outlet really pays per pack: HQ's supply price for
+ *  HQ-supplied ingredients in franchise mode, else the purchase price. */
+export function effectiveIngredient(ing: Ingredient, franchise: boolean): Ingredient {
+  return usesHqPrice(ing, franchise) ? { ...ing, purchasePrice: ing.hqSupplyPrice as number } : ing;
+}
+
+/** Every ingredient at the price used for costing (see effectiveIngredient). */
+export function effectiveIngredients(state: Pick<CostingState, "ingredients" | "businessType">): Ingredient[] {
+  const franchise = isFranchise(state);
+  return state.ingredients.map((i) => effectiveIngredient(i, franchise));
+}
+
 export function costAll(state: CostingState): ProductCosting[] {
-  const byId = indexIngredients(state.ingredients);
+  const byId = indexIngredients(effectiveIngredients(state));
   const target = marginTarget(state);
   return state.products.map((p) => costProduct(p, byId, target));
 }
@@ -450,10 +475,12 @@ export type WhatIfRow = {
 /** Re-cost every product that uses `ingredientId` with its price changed by
  *  `pct` percent. */
 export function whatIf(state: CostingState, ingredientId: string, pct: number): WhatIfRow[] {
-  const changed = state.ingredients.map((i) =>
+  // The price that changes is the one used for costing (HQ's, if HQ supplies it).
+  const current = effectiveIngredients(state);
+  const changed = current.map((i) =>
     i.id === ingredientId ? { ...i, purchasePrice: i.purchasePrice * (1 + pct / 100) } : i,
   );
-  const before = indexIngredients(state.ingredients);
+  const before = indexIngredients(current);
   const after = indexIngredients(changed);
   const target = marginTarget(state);
   return state.products
@@ -478,15 +505,20 @@ export function changedPrice(purchasePrice: number, pct: number): number {
   return purchasePrice * (1 + pct / 100);
 }
 
-/** Make a what-if change permanent: the ingredient's saved purchase price is
- *  changed by `pct` percent, rounded to the sen. */
+/** Make a what-if change permanent: the price used for costing (the HQ
+ *  supply price for HQ-supplied ingredients in franchise mode, else the
+ *  purchase price) is changed by `pct` percent, rounded to the sen. */
 export function applyPriceChange(state: CostingState, ingredientId: string, pct: number): CostingState {
+  const franchise = isFranchise(state);
+  const r = (n: number) => Math.round(changedPrice(n, pct) * 100) / 100;
   return {
     ...state,
     ingredients: state.ingredients.map((i) =>
-      i.id === ingredientId
-        ? { ...i, purchasePrice: Math.round(changedPrice(i.purchasePrice, pct) * 100) / 100, demo: undefined }
-        : i,
+      i.id !== ingredientId
+        ? i
+        : usesHqPrice(i, franchise)
+          ? { ...i, hqSupplyPrice: r(i.hqSupplyPrice as number), demo: undefined }
+          : { ...i, purchasePrice: r(i.purchasePrice), demo: undefined },
     ),
   };
 }
@@ -538,4 +570,103 @@ export function compareWithMarket(ing: Ingredient, market: MarketRef): number | 
   if (mine === null || theirs === null || theirs === 0) return null;
   if (UNIT_INFO[ing.packUnit].dim !== UNIT_INFO[market.packUnit].dim) return null;
   return ((mine - theirs) / theirs) * 100;
+}
+
+/** HQ supply price vs the KPDN market price, per base unit, in %. Positive =
+ *  HQ charges more than the market. Null without an HQ price or a market. */
+export function hqVsMarket(ing: Ingredient, market: MarketRef | undefined): number | null {
+  if (!market || !(typeof ing.hqSupplyPrice === "number" && ing.hqSupplyPrice > 0)) return null;
+  return compareWithMarket({ ...ing, purchasePrice: ing.hqSupplyPrice }, market);
+}
+
+// ---------------------------------------------------------------------------
+// Franchise: "Can I raise my price?"
+// ---------------------------------------------------------------------------
+
+/** HQ supplies costing this much more than the market (cost-weighted, %)
+ *  count as "expensive": worth raising with HQ before raising prices. */
+export const HQ_SUPPLY_HIGH_PCT = 10;
+
+export type RaiseVerdict = "no_change" | "room_to_raise" | "raise_carefully" | "talk_to_hq";
+
+export type RaiseCheck = {
+  productId: string;
+  name: string;
+  sellingPrice: number;
+  marginPct: number;
+  targetPct: number;
+  /** Lowest price (next RM 0.10) that reaches the target; null if already there. */
+  priceNeeded: number | null;
+  /** HQ's recommended price, if the outlet entered one. */
+  hqRecommendedPrice: number | null;
+  /** Current selling price vs HQ's recommendation, in %. */
+  sellingVsRrpPct: number | null;
+  /** priceNeeded vs HQ's recommendation, in % (positive = above it). */
+  neededVsRrpPct: number | null;
+  /** HQ-supplied ingredients in this product vs the KPDN market price,
+   *  weighted by their cost in the recipe, in %. Null if none can be compared. */
+  supplyVsMarketPct: number | null;
+  verdict: RaiseVerdict;
+};
+
+/**
+ * Per product, all in code: margin now vs target, the price needed for the
+ * target, how far that is above HQ's recommendation, and how HQ's supply
+ * prices compare with the market. Verdict:
+ *  - margin at or above target                      -> "no_change"
+ *  - price needed is within HQ's recommendation
+ *    (or there is no recommendation)                -> "room_to_raise"
+ *  - price needed is above HQ's recommendation and
+ *    HQ supplies cost > HQ_SUPPLY_HIGH_PCT above market -> "talk_to_hq"
+ *  - price needed is above HQ's recommendation      -> "raise_carefully"
+ * HQ prices are recommendations; the owner decides.
+ */
+export function raiseCheck(
+  product: Product,
+  c: ProductCosting,
+  rawById: Map<string, Ingredient>,
+  marketByGroup: Map<string, MarketRef>,
+  targetPct: number,
+): RaiseCheck | null {
+  if (!isFullyCosted(c)) return null;
+  const margin = c.marginPct as number;
+  const rrp = typeof product.hqRecommendedPrice === "number" && product.hqRecommendedPrice > 0 ? product.hqRecommendedPrice : null;
+  const priceNeeded = margin >= targetPct ? null : priceForTargetMargin(c.costPerItem, targetPct);
+
+  let weight = 0;
+  let weighted = 0;
+  for (const l of c.lines) {
+    const ing = rawById.get(l.ingredientId);
+    if (!ing || l.cost === null || !(l.cost > 0) || !ing.marketGroup) continue;
+    const diff = hqVsMarket(ing, marketByGroup.get(ing.marketGroup));
+    if (diff === null) continue;
+    weight += l.cost;
+    weighted += l.cost * diff;
+  }
+  const supplyVsMarketPct = weight > 0 ? weighted / weight : null;
+  const pctVs = (a: number, b: number) => (a / b - 1) * 100;
+  const neededVsRrpPct = priceNeeded !== null && rrp !== null ? pctVs(priceNeeded, rrp) : null;
+
+  const verdict: RaiseVerdict =
+    priceNeeded === null
+      ? "no_change"
+      : rrp === null || priceNeeded <= rrp
+        ? "room_to_raise"
+        : supplyVsMarketPct !== null && supplyVsMarketPct > HQ_SUPPLY_HIGH_PCT
+          ? "talk_to_hq"
+          : "raise_carefully";
+
+  return {
+    productId: c.productId,
+    name: c.name,
+    sellingPrice: c.sellingPrice,
+    marginPct: margin,
+    targetPct,
+    priceNeeded,
+    hqRecommendedPrice: rrp,
+    sellingVsRrpPct: rrp !== null ? pctVs(c.sellingPrice, rrp) : null,
+    neededVsRrpPct,
+    supplyVsMarketPct,
+    verdict,
+  };
 }

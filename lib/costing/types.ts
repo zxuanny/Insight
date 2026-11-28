@@ -14,6 +14,10 @@ export type Ingredient = {
   isPackaging?: boolean;
   /** `group` of a matching ingredient in data/market_prices.json, if any. */
   marketGroup?: string;
+  /** Franchise outlets: what HQ (the franchisor) charges for the same pack, in
+   *  RM. When set in franchise mode it is the outlet's cost instead of
+   *  purchasePrice. Ignored in SME mode. */
+  hqSupplyPrice?: number;
   /** True while the row is untouched demo data. */
   demo?: boolean;
 };
@@ -33,8 +37,15 @@ export type Product = {
   batchYield: number;
   /** Quantities for one batch. */
   recipe: RecipeLine[];
+  /** Franchise outlets: HQ's recommended selling price (RRP), in RM. A
+   *  recommendation only; shown and compared, never enforced. */
+  hqRecommendedPrice?: number;
   demo?: boolean;
 };
+
+/** "sme": independent shop (compare with KPDN market prices). "franchise":
+ *  franchise outlet (also HQ supply prices and HQ recommended prices). */
+export type BusinessType = "sme" | "franchise";
 
 export type CostingState = {
   version: 1;
@@ -42,6 +53,8 @@ export type CostingState = {
   products: Product[];
   /** Healthy margin target in %, set on /products. Missing = default (65). */
   targetMarginPct?: number;
+  /** Missing = not chosen yet (treated as "sme"). */
+  businessType?: BusinessType;
 };
 
 /** A market price from data/market_prices.json, reduced to what costing needs. */

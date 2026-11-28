@@ -22,13 +22,16 @@ function isValidState(x: unknown): x is CostingState {
     Array.isArray(s.ingredients) &&
     Array.isArray(s.products) &&
     (s.targetMarginPct === undefined || num(s.targetMarginPct)) &&
+    (s.businessType === undefined || s.businessType === "sme" || s.businessType === "franchise") &&
     s.ingredients.every(
       (i) => typeof i.id === "string" && typeof i.name === "string" &&
-        num(i.purchasePrice) && num(i.packSize) && isUnit(i.packUnit),
+        num(i.purchasePrice) && num(i.packSize) && isUnit(i.packUnit) &&
+        (i.hqSupplyPrice === undefined || num(i.hqSupplyPrice)),
     ) &&
     s.products.every(
       (p) => typeof p.id === "string" && typeof p.name === "string" &&
         num(p.sellingPrice) && num(p.batchYield) &&
+        (p.hqRecommendedPrice === undefined || num(p.hqRecommendedPrice)) &&
         Array.isArray(p.recipe) &&
         p.recipe.every((l) => typeof l.ingredientId === "string" && num(l.quantity) && isUnit(l.unit)),
     )

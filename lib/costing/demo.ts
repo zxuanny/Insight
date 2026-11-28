@@ -137,3 +137,100 @@ export function demoState(): CostingState {
     products: products.map((p) => ({ ...p, demo: true, recipe: p.recipe.map((l) => ({ ...l })) })),
   };
 }
+
+/**
+ * Starting menu for a franchise sandwich-and-coffee kiosk. HQ supply prices
+ * are made up for the example: most are a little above the PriceCatcher
+ * median (butter about +12%, fresh milk +8%), cheese slightly below. HQ
+ * recommended prices are recommendations only. The six products cover every
+ * "Can I raise my price?" result: no change, room to raise, raise carefully,
+ * and talk to HQ about supply costs first. Egg Mayo Sandwich is priced above
+ * HQ's recommendation.
+ */
+const franchiseIngredients: Ingredient[] = [
+  { id: "fr-bread", name: "Sandwich bread", purchasePrice: 6.5, hqSupplyPrice: 7.2, packSize: 600, packUnit: "g" },
+  { id: "fr-butter", name: "Butter (salted)", purchasePrice: 15.6, hqSupplyPrice: 17.5, packSize: 227, packUnit: "g", marketGroup: "butter" },
+  { id: "fr-eggs", name: "Eggs (Grade A)", purchasePrice: 14.6, hqSupplyPrice: 15.9, packSize: 30, packUnit: "biji", marketGroup: "eggs" },
+  { id: "fr-chicken", name: "Chicken (standard)", purchasePrice: 8.8, hqSupplyPrice: 10.2, packSize: 1, packUnit: "kg", marketGroup: "chicken" },
+  { id: "fr-cheese", name: "Cheese slices", purchasePrice: 12.6, hqSupplyPrice: 12.2, packSize: 250, packUnit: "g", marketGroup: "cheese" },
+  { id: "fr-milk", name: "Fresh milk", purchasePrice: 8.5, hqSupplyPrice: 9.2, packSize: 1, packUnit: "l", marketGroup: "fresh_milk" },
+  { id: "fr-coffee", name: "Coffee beans (HQ blend)", purchasePrice: 78, hqSupplyPrice: 78, packSize: 1, packUnit: "kg" },
+  { id: "fr-kaya", name: "Kaya", purchasePrice: 8.5, hqSupplyPrice: 9.5, packSize: 480, packUnit: "g" },
+  // Bought locally (no HQ price): the outlet pays its own purchase price.
+  { id: "fr-sugar", name: "White sugar", purchasePrice: 2.85, packSize: 1, packUnit: "kg", marketGroup: "sugar" },
+  { id: "fr-mayo", name: "Mayonnaise", purchasePrice: 12.0, packSize: 1, packUnit: "kg" },
+  { id: "fr-lettuce", name: "Lettuce", purchasePrice: 8.0, packSize: 1, packUnit: "kg" },
+  // Packaging
+  { id: "fr-box", name: "Sandwich box", purchasePrice: 30.0, hqSupplyPrice: 35.0, packSize: 100, packUnit: "pcs", isPackaging: true },
+  { id: "fr-cup", name: "Coffee cup + lid", purchasePrice: 22.0, hqSupplyPrice: 25.0, packSize: 50, packUnit: "pcs", isPackaging: true },
+];
+
+const franchiseProducts: Product[] = [
+  {
+    id: "fr-p-chicken", name: "Chicken Sandwich", sellingPrice: 9.9, hqRecommendedPrice: 9.9, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
+      { ingredientId: "fr-chicken", quantity: 90, unit: "g" },
+      { ingredientId: "fr-mayo", quantity: 15, unit: "g" },
+      { ingredientId: "fr-lettuce", quantity: 15, unit: "g" },
+      { ingredientId: "fr-cheese", quantity: 12.5, unit: "g" },
+      { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
+    ],
+  },
+  {
+    id: "fr-p-eggmayo", name: "Egg Mayo Sandwich", sellingPrice: 7.5, hqRecommendedPrice: 6.9, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
+      { ingredientId: "fr-eggs", quantity: 2, unit: "biji" },
+      { ingredientId: "fr-mayo", quantity: 25, unit: "g" },
+      { ingredientId: "fr-lettuce", quantity: 10, unit: "g" },
+      { ingredientId: "fr-butter", quantity: 8, unit: "g" },
+      { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
+    ],
+  },
+  {
+    id: "fr-p-cheesetoast", name: "Cheese Toast", sellingPrice: 5.9, hqRecommendedPrice: 5.9, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
+      { ingredientId: "fr-cheese", quantity: 20, unit: "g" },
+      { ingredientId: "fr-butter", quantity: 10, unit: "g" },
+      { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
+    ],
+  },
+  {
+    id: "fr-p-kayatoast", name: "Kaya Butter Toast", sellingPrice: 4.5, hqRecommendedPrice: 5.2, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-bread", quantity: 60, unit: "g" },
+      { ingredientId: "fr-kaya", quantity: 20, unit: "g" },
+      { ingredientId: "fr-butter", quantity: 8, unit: "g" },
+    ],
+  },
+  {
+    id: "fr-p-latte", name: "Latte", sellingPrice: 9.5, hqRecommendedPrice: 9.5, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
+      { ingredientId: "fr-milk", quantity: 200, unit: "ml" },
+      { ingredientId: "fr-sugar", quantity: 5, unit: "g" },
+      { ingredientId: "fr-cup", quantity: 1, unit: "pcs" },
+    ],
+  },
+  {
+    id: "fr-p-icedwhite", name: "Iced White Coffee", sellingPrice: 7.5, hqRecommendedPrice: 8.9, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
+      { ingredientId: "fr-milk", quantity: 120, unit: "ml" },
+      { ingredientId: "fr-sugar", quantity: 15, unit: "g" },
+      { ingredientId: "fr-cup", quantity: 1, unit: "pcs" },
+    ],
+  },
+];
+
+/** Sample franchise outlet (sandwich-and-coffee kiosk), business type set. */
+export function franchiseDemoState(): CostingState {
+  return {
+    version: 1,
+    businessType: "franchise",
+    ingredients: franchiseIngredients.map((i) => ({ ...i, demo: true })),
+    products: franchiseProducts.map((p) => ({ ...p, demo: true, recipe: p.recipe.map((l) => ({ ...l })) })),
+  };
+}

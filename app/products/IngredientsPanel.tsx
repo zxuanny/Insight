@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { compareWithMarket, convert } from "@/lib/costing/calc";
+import { compareWithMarket, convert, effectiveIngredient, hqVsMarket, usesHqPrice } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type MarketRef, type Unit } from "@/lib/costing/types";
 import { packLabel, parseNum, positiveProblem, rm, shortDate, unitPriceLabel } from "./format";
 
@@ -13,16 +13,22 @@ type Draft = {
   packUnit: Unit;
   isPackaging: boolean;
   marketGroup: string;
+  /** Franchise: HQ supply price per pack as typed ("" = not from HQ). */
+  hq: string;
+  /** Saved HQ price, kept unchanged when the form is used in SME mode. */
+  savedHq?: number;
 };
 
 function IngredientForm({
   initial,
   markets,
+  franchise,
   onSave,
   onCancel,
 }: {
   initial: Draft;
   markets: MarketRef[];
+  franchise: boolean;
   onSave: (d: Omit<Ingredient, "id"> & { id?: string }) => void;
   onCancel: () => void;
 }) {
@@ -31,12 +37,14 @@ function IngredientForm({
   const size = parseNum(d.packSize);
   const priceProblem = positiveProblem(d.price, "Pack price");
   const sizeProblem = positiveProblem(d.packSize, "Pack size");
+  const hqProblem = franchise && d.hq.trim() !== "" ? positiveProblem(d.hq, "HQ supply price") : null;
   // Why Save is disabled, once the form has been edited. Save stays disabled
   // while any of these remain, so an empty, 0 or negative value is never saved.
   const problems: string[] = [];
   if (d.name.trim() === "") problems.push("Enter a name.");
   if (priceProblem) problems.push(priceProblem);
   if (sizeProblem) problems.push(sizeProblem);
+  if (hqProblem) problems.push(hqProblem);
   const valid = problems.length === 0;
   const touched = !!d.id || d.name !== "" || d.price !== "" || d.packSize !== "";
 
@@ -68,6 +76,23 @@ function IngredientForm({
             onChange={(e) => setD({ ...d, packSize: e.target.value })}
           />
         </label>
+        {franchise && (
+          <label className="field-label col-span-2 sm:col-span-1">
+            HQ supply price (RM per pack, optional)
+            <input
+              className="field"
+              inputMode="decimal"
+              value={d.hq}
+              aria-invalid={!!hqProblem}
+              aria-describedby="hq-price-help"
+              onChange={(e) => setD({ ...d, hq: e.target.value })}
+              placeholder="if HQ supplies it"
+            />
+            <span id="hq-price-help" className="font-normal">
+              When set, this is your cost for this item.
+            </span>
+          </label>
+        )}
         <label className="field-label">
           Unit
           <select className="field" value={d.packUnit} onChange={(e) => setD({ ...d, packUnit: e.target.value as Unit })}>
@@ -109,6 +134,7 @@ function IngredientForm({
               packUnit: d.packUnit,
               isPackaging: d.isPackaging || undefined,
               marketGroup: d.marketGroup || undefined,
+              hqSupplyPrice: franchise ? (d.hq.trim() === "" ? undefined : (parseNum(d.hq) as number)) : d.savedHq,
             })
           }
           className="btn btn-primary"
@@ -124,13 +150,35 @@ function MarketCell({
   ing,
   market,
   onUse,
+  fromHq,
 }: {
   ing: Ingredient;
   market: MarketRef | undefined;
   onUse: (m: MarketRef) => void;
+  /** Franchise, HQ-supplied: compare HQ's price; no "Use market price". */
+  fromHq: boolean;
 }) {
   if (!ing.marketGroup) return <span className="text-muted">—</span>;
   if (!market) return <span className="text-xs text-muted">No current market price</span>;
+  if (fromHq) {
+    const hq = hqVsMarket(ing, market);
+    const r = hq === null ? null : Math.round(hq);
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span>
+          {rm(market.price)} / {market.unitLabel}
+          {market.asOf && <span className="text-xs text-muted"> · {shortDate(market.asOf)}</span>}
+        </span>
+        {r !== null && (
+          <span className={`text-xs ${r > 0 ? "text-loss" : r < 0 ? "text-gain" : "text-muted"}`}>
+            {r === 0
+              ? `HQ charges about the market price for ${ing.name.toLowerCase()}`
+              : `HQ charges ${Math.abs(r)}% ${r > 0 ? "more" : "less"} than the market for ${ing.name.toLowerCase()}`}
+          </span>
+        )}
+      </div>
+    );
+  }
   const diff = compareWithMarket(ing, market);
   const convertible =
     market.packSize !== null && market.packUnit !== null && convert(1, ing.packUnit, market.packUnit) !== null;
@@ -165,6 +213,7 @@ export default function IngredientsPanel({
   usage,
   onSave,
   onDelete,
+  franchise = false,
 }: {
   ingredients: Ingredient[];
   markets: MarketRef[];
@@ -172,6 +221,8 @@ export default function IngredientsPanel({
   usage: Map<string, string[]>;
   onSave: (i: Omit<Ingredient, "id"> & { id?: string }) => void;
   onDelete: (id: string) => void;
+  /** Franchise outlet: HQ supply prices are shown, edited and used as cost. */
+  franchise?: boolean;
 }) {
   const [editing, setEditing] = useState<Draft | null>(null);
   // Ingredient whose Delete was tapped while it is still used in recipes.
@@ -186,6 +237,8 @@ export default function IngredientsPanel({
     packUnit: i.packUnit,
     isPackaging: !!i.isPackaging,
     marketGroup: i.marketGroup ?? "",
+    hq: i.hqSupplyPrice !== undefined ? String(i.hqSupplyPrice) : "",
+    savedHq: i.hqSupplyPrice,
   });
 
   function applyMarketPrice(ing: Ingredient, m: MarketRef) {
@@ -203,10 +256,11 @@ export default function IngredientsPanel({
         <p className="max-w-2xl text-sm text-muted">
           What you pay per pack. Market prices are only for comparison. They never change your prices unless you
           click “Use market price”.
+          {franchise && " Items with an HQ supply price are costed at HQ’s price and compared with the market."}
         </p>
         <button
           type="button"
-          onClick={() => setEditing({ name: "", price: "", packSize: "", packUnit: "g", isPackaging: false, marketGroup: "" })}
+          onClick={() => setEditing({ name: "", price: "", packSize: "", packUnit: "g", isPackaging: false, marketGroup: "", hq: "" })}
           className="btn btn-primary"
         >
           Add ingredient
@@ -218,6 +272,7 @@ export default function IngredientsPanel({
           key={editing.id ?? "new"}
           initial={editing}
           markets={markets}
+          franchise={franchise}
           onSave={(i) => { onSave(i); setEditing(null); }}
           onCancel={() => setEditing(null)}
         />
@@ -240,16 +295,21 @@ export default function IngredientsPanel({
           <tbody>
             {sorted.map((i) => {
               const usedBy = usage.get(i.id) ?? [];
+              // HQ-supplied (franchise): HQ's price is the cost shown and used.
+              const fromHq = usesHqPrice(i, franchise);
+              const eff = effectiveIngredient(i, franchise);
               return (
                 <tr key={i.id}>
                   <td>
                     <span className="font-medium">{i.name}</span>
                     <span className="ml-2 inline-flex gap-1">
                       {i.isPackaging && <Badge>Packaging</Badge>}
+                      {fromHq && <Badge>HQ supply</Badge>}
                     </span>
                     {/* Small screens: the other columns fold in here. */}
                     <span className="mt-1 block text-xs text-muted md:hidden">
-                      {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(i)}
+                      {fromHq && "HQ "}
+                      {rm(eff.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(eff)}
                     </span>
                     <span id={`used-${i.id}`} className="mt-0.5 block text-xs text-muted md:hidden">
                       {usedBy.length === 0 ? "Not used in any product" : `Used in: ${usedBy.join(", ")}`}
@@ -261,16 +321,22 @@ export default function IngredientsPanel({
                     )}
                     {i.marketGroup && (
                       <span className="mt-1.5 block text-sm md:hidden">
-                        <MarketCell ing={i} market={marketByGroup.get(i.marketGroup)} onUse={(m) => applyMarketPrice(i, m)} />
+                        <MarketCell ing={i} market={marketByGroup.get(i.marketGroup)} onUse={(m) => applyMarketPrice(i, m)} fromHq={fromHq} />
                       </span>
                     )}
                   </td>
                   <td className="num hidden md:table-cell">
-                    {rm(i.purchasePrice)} / {packLabel(i.packSize, i.packUnit)}
+                    {fromHq && <span className="text-xs text-muted">HQ </span>}
+                    {rm(eff.purchasePrice)} / {packLabel(i.packSize, i.packUnit)}
                   </td>
-                  <td className="num hidden text-muted md:table-cell">{unitPriceLabel(i)}</td>
+                  <td className="num hidden text-muted md:table-cell">{unitPriceLabel(eff)}</td>
                   <td className="hidden md:table-cell">
-                    <MarketCell ing={i} market={i.marketGroup ? marketByGroup.get(i.marketGroup) : undefined} onUse={(m) => applyMarketPrice(i, m)} />
+                    <MarketCell
+                      ing={i}
+                      market={i.marketGroup ? marketByGroup.get(i.marketGroup) : undefined}
+                      onUse={(m) => applyMarketPrice(i, m)}
+                      fromHq={fromHq}
+                    />
                   </td>
                   <td id={`used-md-${i.id}`} className="hidden max-w-[14rem] text-xs text-muted md:table-cell">
                     {usedBy.length === 0 ? "—" : usedBy.join(", ")}

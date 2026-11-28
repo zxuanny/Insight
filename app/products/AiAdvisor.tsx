@@ -2,15 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  indexIngredients,
+  isFranchise,
   isValidTarget,
   lowestMargins,
   marginPct,
   marginSummary,
   priceForTargetMargin,
   pricingOptionsFor,
+  raiseCheck,
   type PricingOptions,
   type ProductCosting,
+  type RaiseCheck,
 } from "@/lib/costing/calc";
+import { HqNote, VERDICT_LABEL, VERDICT_TONE } from "../ui/BusinessType";
 import MarginPill from "../ui/MarginPill";
 import TargetSetting from "./TargetSetting";
 import {
@@ -20,7 +25,7 @@ import {
   type Language,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
-import { pct, rm } from "./format";
+import { pct, rm, signedPctText } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const T = {
@@ -96,6 +101,19 @@ const T = {
     confirmNo: "Cancel",
     success: (name: string, price: string) => `${name} now sells at ${price}. Margins are updated everywhere.`,
     below: (t: number) => `, below ${t}%`,
+    raiseTitle: "Can I raise my price?",
+    raiseNote: "Worked out in code from your prices, HQ's recommended prices and HQ's supply costs.",
+    marginVsTarget: (m: string, t: number) => `Margin ${m} · target ${t}%`,
+    needed: (p: string) => `Price needed for the target: ${p}`,
+    atTargetNow: "Already at the target margin",
+    rrpLine: (sell: string, rrp: string, diff: string) => `You sell at ${sell}, HQ recommends ${rrp} (${diff})`,
+    neededVsRrp: (p: number) =>
+      p > 0 ? `The price needed is ${p}% above HQ's recommendation` : `The price needed is within HQ's recommendation`,
+    noRrp: "No HQ recommended price entered",
+    supplyLine: (p: number) =>
+      p === 0 ? "HQ supplies cost about the market price" : `HQ supplies cost ${Math.abs(p)}% ${p > 0 ? "more" : "less"} than the market`,
+    noSupply: "No HQ supply price to compare with the market",
+    same: "same",
   },
   ms: {
     note: "Nasihat",
@@ -165,6 +183,21 @@ const T = {
     confirmNo: "Batal",
     success: (name: string, price: string) => `${name} kini dijual pada ${price}. Margin dikemas kini di semua tempat.`,
     below: (t: number) => `, bawah ${t}%`,
+    raiseTitle: "Bolehkah saya naikkan harga?",
+    raiseNote: "Dikira oleh kod daripada harga anda, harga cadangan HQ dan kos bekalan HQ.",
+    marginVsTarget: (m: string, t: number) => `Margin ${m} · sasaran ${t}%`,
+    needed: (p: string) => `Harga yang perlu untuk capai sasaran: ${p}`,
+    atTargetNow: "Sudah mencapai sasaran margin",
+    rrpLine: (sell: string, rrp: string, diff: string) => `Anda jual ${sell}, HQ mencadangkan ${rrp} (${diff})`,
+    neededVsRrp: (p: number) =>
+      p > 0 ? `Harga yang perlu ${p}% melebihi cadangan HQ` : `Harga yang perlu masih dalam cadangan HQ`,
+    noRrp: "Tiada harga cadangan HQ dimasukkan",
+    supplyLine: (p: number) =>
+      p === 0
+        ? "Kos bekalan HQ lebih kurang harga pasaran"
+        : `Kos bekalan HQ ${Math.abs(p)}% ${p > 0 ? "lebih mahal" : "lebih murah"} daripada harga pasaran`,
+    noSupply: "Tiada harga bekalan HQ untuk dibandingkan dengan pasaran",
+    same: "sama",
   },
 } as const;
 
@@ -382,6 +415,21 @@ export default function AiAdvisor({
   const t = T[result?.ok ? result.language : language];
   const tl = T[language];
   const progressText = tl.progress(priced.length)[phase];
+
+  // Franchise: "Can I raise my price?" for every fully costed product (code only).
+  const franchise = isFranchise(state);
+  const rawById = indexIngredients(state.ingredients);
+  const marketByGroup = new Map(markets.map((m) => [m.group, m]));
+  const checks: RaiseCheck[] =
+    franchise && validTarget
+      ? priced
+          .map((c) => {
+            const p = state.products.find((x) => x.id === c.productId);
+            return p ? raiseCheck(p, c, rawById, marketByGroup, target) : null;
+          })
+          .filter((x): x is RaiseCheck => x !== null)
+          .sort((a, b) => a.marginPct - b.marginPct)
+      : [];
   // Same 3 products the advice route picks (lowest margin first).
   const weakest = lowestMargins(priced, 3);
   const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
@@ -429,7 +477,52 @@ export default function AiAdvisor({
         )}
         {priced.length === 0 && <p className="mt-3 text-sm text-muted">{tl.needProduct}</p>}
         {notCounted > 0 && <p className="mt-3 text-sm text-muted">{tl.notCounted(notCounted)}</p>}
+        {franchise && (
+          <div className="mt-3">
+            <HqNote lang={language} />
+          </div>
+        )}
       </div>
+
+      {checks.length > 0 && (
+        <section className="card p-4 sm:p-5" aria-labelledby="raise-heading">
+          <h3 id="raise-heading" className="label">
+            {tl.raiseTitle}
+          </h3>
+          <p className="mt-1 text-sm text-muted">{tl.raiseNote}</p>
+          <ul className="mt-3 flex flex-col divide-y divide-line">
+            {checks.map((r) => {
+              const rrpDiff =
+                r.hqRecommendedPrice !== null
+                  ? Math.round(r.sellingVsRrpPct as number) === 0
+                    ? tl.same
+                    : signedPctText(r.sellingPrice, r.hqRecommendedPrice)
+                  : null;
+              return (
+                <li key={r.productId} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{r.name}</span>
+                    <span className={`chip px-2 py-0.5 text-xs font-semibold ${VERDICT_TONE[r.verdict]}`}>
+                      {VERDICT_LABEL[r.verdict][language]}
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-0.5 text-xs text-muted">
+                    <li>{tl.marginVsTarget(pct(r.marginPct), r.targetPct)}</li>
+                    <li>{r.priceNeeded === null ? tl.atTargetNow : tl.needed(rm(r.priceNeeded))}</li>
+                    <li>
+                      {r.hqRecommendedPrice === null
+                        ? tl.noRrp
+                        : tl.rrpLine(rm(r.sellingPrice), rm(r.hqRecommendedPrice), rrpDiff as string)}
+                    </li>
+                    {r.neededVsRrpPct !== null && <li>{tl.neededVsRrp(Math.round(r.neededVsRrpPct))}</li>}
+                    <li>{r.supplyVsMarketPct === null ? tl.noSupply : tl.supplyLine(Math.round(r.supplyVsMarketPct))}</li>
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {weakest.length > 0 && (
         <section className="card overflow-x-auto" aria-labelledby="figures-heading" lang={language}>

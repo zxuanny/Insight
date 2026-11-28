@@ -3,8 +3,19 @@
  * Every number is computed in code (calc.ts) before it reaches the AI
  * (Gemini or ILMU); the model only explains them in words.
  */
-import { biggestIngredient, compareWithMarket, type BiggestIngredient, type ProductCosting } from "./calc";
-import type { CostingState, MarketRef } from "./types";
+import {
+  biggestIngredient,
+  compareWithMarket,
+  effectiveIngredients,
+  indexIngredients,
+  isFranchise,
+  raiseCheck,
+  usesHqPrice,
+  type BiggestIngredient,
+  type ProductCosting,
+  type RaiseVerdict,
+} from "./calc";
+import type { BusinessType, CostingState, MarketRef } from "./types";
 
 export type Language = "en" | "ms";
 
@@ -29,7 +40,22 @@ export type MarketSignal = {
   /** PriceCatcher change vs about a week earlier; null for items surveyed
    *  only monthly (no weekly change exists). */
   marketWeeklyChangePct: number | null;
+  /** Franchise: the compared price is HQ's supply price, not the outlet's own. */
+  fromHq?: boolean;
 };
+
+/** Franchise outlets: the "Can I raise my price?" check, computed in code
+ *  (calc.raiseCheck). HQ prices are recommendations only. */
+export type FranchiseCheck = {
+  hqRecommendedPrice: number | null;
+  sellingVsRrpPct: number | null;
+  priceNeeded: number | null;
+  neededVsRrpPct: number | null;
+  supplyVsMarketPct: number | null;
+  verdict: RaiseVerdict;
+};
+
+export const RAISE_VERDICTS: readonly RaiseVerdict[] = ["no_change", "room_to_raise", "raise_carefully", "talk_to_hq"];
 
 export type AnalyzeProductInput = {
   id?: string;
@@ -47,12 +73,16 @@ export type AnalyzeProductInput = {
    *  can compute the price / cost / combined options with
    *  calc.pricingOptions. Null if no ingredient can be costed. */
   biggestIngredient: BiggestIngredient | null;
+  /** Franchise mode only. */
+  franchise?: FranchiseCheck;
 };
 
 export type AnalyzeRequest = {
   language: Language;
   targetMarginPct: number;
   products: AnalyzeProductInput[];
+  /** Missing = "sme". */
+  businessType?: BusinessType;
 };
 
 export type AnalyzedProduct = {
@@ -113,8 +143,12 @@ export function buildAnalyzeRequest(
   language: Language,
   targetMarginPct: number,
 ): AnalyzeRequest {
-  const ingById = new Map(state.ingredients.map((i) => [i.id, i]));
+  const franchise = isFranchise(state);
+  const rawById = indexIngredients(state.ingredients);
+  // At the price used for costing (HQ's where it applies), for "you pay vs market".
+  const ingById = indexIngredients(effectiveIngredients(state));
   const marketByGroup = new Map(markets.map((m) => [m.group, m]));
+  const productById = new Map(state.products.map((p) => [p.id, p]));
 
   const products = costings.map((c) => {
     const perItem = c.lines
@@ -138,12 +172,18 @@ export function buildAnalyzeRequest(
       if (!ing || !market) continue;
       const diff = compareWithMarket(ing, market);
       if (diff === null || signals.some((s) => s.ingredient === ing.name)) continue;
+      const raw = rawById.get(l.ingredientId);
       signals.push({
         ingredient: ing.name,
         youPayVsMarketPct: r2(diff),
         marketWeeklyChangePct: market.changePct === null ? null : r2(market.changePct),
+        ...(raw && usesHqPrice(raw, franchise) ? { fromHq: true } : {}),
       });
     }
+
+    const product = productById.get(c.productId);
+    const check = franchise && product ? raiseCheck(product, c, rawById, marketByGroup, targetMarginPct) : null;
+    const rd = (n: number | null) => (n === null ? null : r2(n));
 
     return {
       id: c.productId,
@@ -159,8 +199,20 @@ export function buildAnalyzeRequest(
       topCosts,
       packagingCostPerItem: r2(packaging),
       marketSignals: signals,
+      ...(check
+        ? {
+            franchise: {
+              hqRecommendedPrice: check.hqRecommendedPrice,
+              sellingVsRrpPct: rd(check.sellingVsRrpPct),
+              priceNeeded: check.priceNeeded,
+              neededVsRrpPct: rd(check.neededVsRrpPct),
+              supplyVsMarketPct: rd(check.supplyVsMarketPct),
+              verdict: check.verdict,
+            },
+          }
+        : {}),
     };
   });
 
-  return { language, targetMarginPct, products };
+  return { language, targetMarginPct, products, ...(franchise ? { businessType: "franchise" as const } : {}) };
 }

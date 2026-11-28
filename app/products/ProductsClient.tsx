@@ -6,13 +6,16 @@ import {
   applyPriceChange,
   applySellingPrice,
   costAll,
+  effectiveIngredients,
+  isFranchise,
   isOutlier,
   marginSummary,
   marginTarget,
 } from "@/lib/costing/calc";
-import { demoState } from "@/lib/costing/demo";
+import { demoState, franchiseDemoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
-import type { CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import type { BusinessType, CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import { BusinessTypePicker, HqNote } from "../ui/BusinessType";
 import { useConfirm } from "../ui/ConfirmDialog";
 import CostBar, { CostBarLegend } from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
@@ -26,7 +29,7 @@ import ProductEditor from "./ProductEditor";
 import { clearDraft, loadDraft } from "./productDraft";
 import TargetSetting from "./TargetSetting";
 import WhatIfPanel from "./WhatIfPanel";
-import { pct, profitText, rm, rmOrLoss } from "./format";
+import { pct, profitText, rm, rmOrLoss, signedPctText } from "./format";
 
 type Tab = "products" | "ingredients" | "whatif" | "ai";
 const TABS: { id: Tab; label: string }[] = [
@@ -111,6 +114,10 @@ export default function ProductsClient({
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
   const target = marginTarget(state);
   const setTarget = (pct: number) => update((s) => ({ ...s, targetMarginPct: pct }));
+  const franchise = isFranchise(state);
+  const setBusinessType = (t: BusinessType) => update((s) => ({ ...s, businessType: t }));
+  // Prices used for costing (HQ's supply price where it applies).
+  const costIngredients = effectiveIngredients(state);
   // Outliers (probable typing mistakes) are listed under "Check these products" instead.
   const lowCount = costings.filter((c) => c.lowMargin && !isOutlier(c)).length;
   // Average counts fully costed products only.
@@ -150,32 +157,44 @@ export default function ProductsClient({
       tone: "danger",
     });
     if (!ok) return;
-    // The healthy margin target is a setting, not data: keep it.
-    update((s): CostingState => ({ version: 1, products: [], ingredients: [], targetMarginPct: s.targetMarginPct }));
+    // The healthy margin target and business type are settings, not data: keep them.
+    update((s): CostingState => ({
+      version: 1,
+      products: [],
+      ingredients: [],
+      targetMarginPct: s.targetMarginPct,
+      businessType: s.businessType,
+    }));
     clearDraft();
     setEditing(undefined);
     setExpanded(null);
     setAdviceKey((k) => k + 1);
   }
 
-  /** "Load sample data" (header) and the footer link. Asks first only when the
-   *  user has their own products or ingredients (anything not from the
-   *  sample menu), since those would be replaced. */
-  async function resetDemo() {
+  /** "Load sample data" (header: the sample for the chosen business type)
+   *  and the footer links. Asks first only when the user has their own
+   *  products or ingredients (anything not from a sample menu), since those
+   *  would be replaced. The franchise sample also switches to franchise mode. */
+  async function resetDemo(kind: "bakery" | "franchise") {
     if (!state) return;
     const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
+    const sampleName = kind === "franchise" ? "sample franchise outlet (sandwiches and coffee)" : "sample bakery menu";
     if (
       ownData &&
       !(await ask({
         title: "Load sample data?",
-        body: "This replaces ALL your products and ingredients with the sample bakery menu. It cannot be undone.",
+        body: `This replaces ALL your products and ingredients with the ${sampleName}. It cannot be undone.`,
         confirmLabel: "Replace with sample",
         cancelLabel: "Cancel",
         tone: "danger",
       }))
     )
       return;
-    update((s) => ({ ...demoState(), targetMarginPct: s.targetMarginPct }));
+    update((s) =>
+      kind === "franchise"
+        ? { ...franchiseDemoState(), targetMarginPct: s.targetMarginPct }
+        : { ...demoState(), targetMarginPct: s.targetMarginPct, businessType: s.businessType },
+    );
     clearDraft();
     setEditing(undefined);
     setExpanded(null);
@@ -185,11 +204,24 @@ export default function ProductsClient({
   return (
     <Shell
       action={
-        <button type="button" onClick={resetDemo} className="btn">
+        <button type="button" onClick={() => resetDemo(franchise ? "franchise" : "bakery")} className="btn">
           Load sample data
         </button>
       }
     >
+      {/* Settings: business type (also asked on first visit, on Home). */}
+      <section className="mb-6 flex flex-col gap-2" aria-labelledby="business-type-label">
+        <p id="business-type-label" className="field-label">
+          Business type · <span lang="ms">Jenis perniagaan</span>
+        </p>
+        <BusinessTypePicker value={state.businessType ?? "sme"} onChange={setBusinessType} labelledBy="business-type-label" />
+        {franchise ? (
+          <HqNote />
+        ) : (
+          <p className="text-xs text-muted">Ingredient costs are compared with KPDN PriceCatcher market prices.</p>
+        )}
+      </section>
+
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi accent="brown" label="Products" value={String(state.products.length)} />
         <Kpi
@@ -272,7 +304,8 @@ export default function ProductsClient({
               <ProductEditor
                 key={editing?.id ?? "new"}
                 product={editing}
-                ingredients={state.ingredients}
+                ingredients={costIngredients}
+                franchise={franchise}
                 target={target}
                 onSave={saveProduct}
                 onCancel={() => setEditing(undefined)}
@@ -364,6 +397,14 @@ export default function ProductsClient({
                                 {c.hasRecipe ? profitText(c.grossProfit) : "profit —"}
                               </span>
                             </p>
+                            {franchise && p.hqRecommendedPrice !== undefined && p.hqRecommendedPrice > 0 && (
+                              <p className="mt-1 pl-[58px] text-xs text-muted">
+                                You sell at {rm(p.sellingPrice)}, HQ recommends {rm(p.hqRecommendedPrice)}
+                                {p.sellingPrice !== p.hqRecommendedPrice && (
+                                  <> ({signedPctText(p.sellingPrice, p.hqRecommendedPrice)})</>
+                                )}
+                              </p>
+                            )}
                           </td>
                           <td className="num hidden md:table-cell">{rm(p.sellingPrice)}</td>
                           <td className="num hidden md:table-cell">{c.hasRecipe ? rm(c.costPerItem) : "—"}</td>
@@ -430,6 +471,7 @@ export default function ProductsClient({
         {tab === "ingredients" && (
           <IngredientsPanel
             ingredients={state.ingredients}
+            franchise={franchise}
             markets={markets}
             usage={usage}
             onSave={(i) => {
@@ -479,8 +521,13 @@ export default function ProductsClient({
             </Link>
           </p>
           <p>
-            <button type="button" onClick={resetDemo} className="text-action text-xs">
+            <button type="button" onClick={() => resetDemo("bakery")} className="text-action text-xs">
               Load the starting bakery menu
+            </button>
+          </p>
+          <p>
+            <button type="button" onClick={() => resetDemo("franchise")} className="text-action text-xs">
+              Load the sample franchise outlet
             </button>
           </p>
         </div>
