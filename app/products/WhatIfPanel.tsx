@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { changedPrice, marginTarget, whatIf } from "@/lib/costing/calc";
+import { changedPrice, effectiveIngredients, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
 import { parseNum, pct, rm, rmOrLoss, round2 } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
@@ -84,7 +84,8 @@ export default function WhatIfPanel({
 }) {
   // Confirm, save, then a success message (same flow as Pricing advice "Apply").
   const { message: applied, run: confirmApply, dialog } = useConfirmApply();
-  const used = state.ingredients.filter((i) =>
+  // At the price used for costing: HQ's supply price where it applies (franchise).
+  const used = effectiveIngredients(state).filter((i) =>
     state.products.some((p) => p.recipe.some((l) => l.ingredientId === i.id)),
   );
   const [ingredientId, setIngredientId] = useState(

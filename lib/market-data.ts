@@ -1,5 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
+import { parsePackLabel } from "./costing/calc";
+import type { MarketRef } from "./costing/types";
 
 /** Shape of data/market_prices.json, written by scripts/update_prices.py. */
 
@@ -64,4 +66,29 @@ export const isMonthly = (i: Pick<Ingredient, "cadence">) => i.cadence === "mont
 export function loadMarketData(): MarketPricesData {
   const filePath = join(process.cwd(), "data", "market_prices.json");
   return JSON.parse(readFileSync(filePath, "utf-8"));
+}
+
+/** Server-only: market prices reduced to what costing needs (Products page
+ *  and Home). Empty for sample data. */
+export function loadMarketRefs(data: MarketPricesData = loadMarketData()): { refs: MarketRef[]; source: string } {
+  const isSample = data.source.includes("SAMPLE");
+  const refs = isSample
+    ? []
+    : data.ingredients
+        .filter((i) => i.group)
+        .map((i) => {
+          const pack = parsePackLabel(i.unit);
+          return {
+            group: i.group as string,
+            name: i.name,
+            unitLabel: i.unit,
+            packSize: pack?.size ?? null,
+            packUnit: pack?.unit ?? null,
+            price: i.latest_price,
+            asOf: i.as_of ?? null,
+            // Monthly items' change spans about a month, not a week.
+            changePct: isMonthly(i) ? null : i.change_pct,
+          };
+        });
+  return { refs, source: data.source };
 }

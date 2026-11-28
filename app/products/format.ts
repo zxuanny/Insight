@@ -23,6 +23,12 @@ export const pct = (n: number | null, digits = 1) =>
 export const signedPct = (n: number, digits = 1) =>
   `${n > 0 ? "+" : ""}${n.toFixed(digits)}%`;
 
+/** `value` vs `base` as a signed whole percent: "+9%", "−6%", "same". */
+export function signedPctText(value: number, base: number): string {
+  const p = Math.round((value / base - 1) * 100);
+  return p === 0 ? "same" : `${p > 0 ? "+" : "−"}${Math.abs(p)}%`;
+}
+
 export const packLabel = (size: number, unit: Unit) => `${size} ${unit}`;
 
 /** Readable unit price: per kg, per litre or per piece. */

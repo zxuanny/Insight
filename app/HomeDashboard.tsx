@@ -2,9 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { costAll, isOutlier, marginSummary, marginTarget, type ProductCosting } from "@/lib/costing/calc";
+import {
+  costAll,
+  hqVsMarket,
+  isFranchise,
+  isOutlier,
+  marginSummary,
+  marginTarget,
+  usesHqPrice,
+  type ProductCosting,
+} from "@/lib/costing/calc";
+import { franchiseDemoState } from "@/lib/costing/demo";
 import { useCostingState } from "@/lib/costing/store";
-import { pct, profitText, rm } from "./products/format";
+import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
+import { pct, profitText, rm, signedPctText } from "./products/format";
+import { HqNote } from "./ui/BusinessType";
 import ChangeText from "./ui/ChangeText";
 import CostBar, { CostBarLegend } from "./ui/CostBar";
 import FirstVisitNote from "./ui/FirstVisitNote";
@@ -48,13 +60,16 @@ export default function HomeDashboard({
   latestDate,
   windowStart,
   isSample,
+  markets,
 }: {
   moves: MarketMove[];
   latestDate: string | null;
   windowStart: string | null;
   isSample: boolean;
+  /** KPDN market prices, for "Paying above market" (franchise). */
+  markets: MarketRef[];
 }) {
-  const { state } = useCostingState();
+  const { state, update } = useCostingState();
   const [showAll, setShowAll] = useState(false);
 
   // Market side (no browser data needed).
@@ -77,6 +92,31 @@ export default function HomeDashboard({
   // Selling below cost: said first, by name.
   const losing = counted.filter((c) => Math.round(c.grossProfit * 100) < 0).sort((a, b) => a.grossProfit - b.grossProfit);
   const fullyCosted = counted.length;
+
+  // Franchise outlet: HQ-supplied ingredients dearer than the KPDN price, and
+  // products priced above HQ's recommendation (a recommendation, not a rule).
+  const franchise = isFranchise(state);
+  const marketByGroup = new Map(markets.map((m) => [m.group, m]));
+  const hqSupplied = state.ingredients.filter((i) => usesHqPrice(i, franchise));
+  const hqCompared = hqSupplied
+    .map((i) => ({ ing: i, diff: i.marketGroup ? hqVsMarket(i, marketByGroup.get(i.marketGroup)) : null }))
+    .filter((x): x is { ing: Ingredient; diff: number } => x.diff !== null);
+  const payingAbove = hqCompared.filter((x) => Math.round(x.diff) > 0).sort((a, b) => b.diff - a.diff);
+  const aboveRrp = franchise
+    ? state.products.filter((p) => typeof p.hqRecommendedPrice === "number" && p.hqRecommendedPrice > 0 && p.sellingPrice > p.hqRecommendedPrice)
+    : [];
+  const allExample = n > 0 && state.products.every((p) => p.demo);
+
+  function chooseType(t: BusinessType) {
+    update((s) => {
+      // Still the untouched sample bakery and a franchise outlet chosen: show
+      // the sample outlet instead (nothing of the user's is replaced).
+      const untouchedBakery =
+        s.products.length > 0 && s.products.every((p) => p.demo) && s.ingredients.every((i) => i.demo) && !s.products.some((p) => p.id.startsWith("fr-"));
+      if (t === "franchise" && untouchedBakery) return { ...franchiseDemoState(), targetMarginPct: s.targetMarginPct };
+      return { ...s, businessType: t };
+    });
+  }
   // Products without a known margin (no price or no recipe) come first.
   const lowestFirst = [...costings].sort((a, b) => (a.marginPct ?? -Infinity) - (b.marginPct ?? -Infinity));
   const uplift = upliftPer100(low, target);
@@ -119,7 +159,12 @@ export default function HomeDashboard({
   return (
     <div className="flex flex-col gap-8">
       {/* First visit: say the products are an example, not hers. */}
-      <FirstVisitNote show={n > 0 && state.products.every((p) => p.demo)} />
+      <FirstVisitNote
+        showExample={allExample}
+        exampleKind={state.products.some((p) => p.id.startsWith("fr-")) ? "franchise" : "bakery"}
+        businessType={state.businessType}
+        onChooseType={chooseType}
+      />
 
       {/* 1. The story in one sentence */}
       {/* The only dark block on the page. */}
@@ -210,8 +255,8 @@ export default function HomeDashboard({
         )}
       </section>
 
-      {/* 2. Three numbers */}
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* 2. Three numbers (four for a franchise outlet) */}
+      <dl className={`grid grid-cols-1 gap-4 ${franchise ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         <Kpi
           accent="brown"
           label="Average margin"
@@ -236,7 +281,57 @@ export default function HomeDashboard({
           value={biggest ? <ChangeText pct={biggest.changePct} className="font-semibold" /> : "—"}
           note={biggest ? `${biggest.name}, now ${rm(biggest.price)} / ${biggest.unit}` : "No ingredient changed"}
         />
+        {franchise && (
+          <Kpi
+            accent="rise"
+            label="Paying above market"
+            value={
+              <>
+                {payingAbove.length}
+                <span className="ml-1.5 text-base font-normal text-muted">of {hqCompared.length}</span>
+              </>
+            }
+            tone={payingAbove.length > 0 ? "loss" : undefined}
+            note={
+              hqCompared.length === 0
+                ? "No HQ-supplied ingredient has a KPDN market price to compare."
+                : payingAbove.length === 0
+                  ? "HQ-supplied ingredients compared with KPDN prices: none above market."
+                  : `HQ-supplied, vs KPDN price: ${payingAbove
+                      .slice(0, 3)
+                      .map((x) => `${x.ing.name} +${Math.round(x.diff)}%`)
+                      .join(", ")}${payingAbove.length > 3 ? ", …" : ""}`
+            }
+          />
+        )}
       </dl>
+
+      {franchise && (
+        <section className="card p-5 sm:p-6" aria-labelledby="rrp-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="rrp-heading" className="section-title">Priced above HQ recommendation</h2>
+            <Link href="/products?tab=ai" className="text-action">Can I raise my price? →</Link>
+          </div>
+          {aboveRrp.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">None of your products is priced above HQ’s recommended price.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col">
+              {aboveRrp.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-2.5 last:border-0">
+                  <span className="font-medium">{p.name}</span>
+                  <span className="text-sm text-muted">
+                    You sell at {rm(p.sellingPrice)}, HQ recommends {rm(p.hqRecommendedPrice as number)} (
+                    {signedPctText(p.sellingPrice, p.hqRecommendedPrice as number)})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3">
+            <HqNote />
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* 3. Lowest margins as bars */}

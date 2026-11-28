@@ -5,7 +5,8 @@ import {
   type BiggestIngredient,
   type PricingOptions,
 } from "@/lib/costing/calc";
-import { formatRmInText } from "@/lib/costing/analysis";
+import { RAISE_VERDICTS, formatRmInText, type FranchiseCheck } from "@/lib/costing/analysis";
+import type { RaiseVerdict } from "@/lib/costing/calc";
 import type {
   AnalyzeErrorCode,
   AnalyzeProductInput,
@@ -110,11 +111,39 @@ function parseRequest(body: unknown): AnalyzeRequest | null {
           ingredient: shortText(s.ingredient),
           youPayVsMarketPct: s.youPayVsMarketPct,
           marketWeeklyChangePct: s.marketWeeklyChangePct,
+          ...(s.fromHq === true ? { fromHq: true } : {}),
         })),
       biggestIngredient: parseBiggest(p.biggestIngredient, p.costPerItem),
+      ...(b.businessType === "franchise" ? parseFranchise(p.franchise) : {}),
     });
   }
-  return { language: b.language, targetMarginPct: b.targetMarginPct, products };
+  return {
+    language: b.language,
+    targetMarginPct: b.targetMarginPct,
+    products,
+    ...(b.businessType === "franchise" ? { businessType: "franchise" as const } : {}),
+  };
+}
+
+const numOrNull = (x: unknown): number | null => (isNum(x) ? x : null);
+
+/** The page's "Can I raise my price?" check for one product; dropped unless
+ *  the verdict is one of the known codes. */
+function parseFranchise(x: unknown): { franchise: FranchiseCheck } | Record<string, never> {
+  if (!x || typeof x !== "object") return {};
+  const f = x as Partial<FranchiseCheck>;
+  if (!RAISE_VERDICTS.includes(f.verdict as RaiseVerdict)) return {};
+  const rrp = numOrNull(f.hqRecommendedPrice);
+  return {
+    franchise: {
+      hqRecommendedPrice: rrp !== null && rrp > 0 ? rrp : null,
+      sellingVsRrpPct: numOrNull(f.sellingVsRrpPct),
+      priceNeeded: numOrNull(f.priceNeeded),
+      neededVsRrpPct: numOrNull(f.neededVsRrpPct),
+      supplyVsMarketPct: numOrNull(f.supplyVsMarketPct),
+      verdict: f.verdict as RaiseVerdict,
+    },
+  };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -180,7 +209,9 @@ type Picked = ReturnType<typeof weakestThree>[number];
 function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; user: string } {
   const lang = req.language === "ms" ? "simple Bahasa Melayu" : "simple English";
   const system = [
-    "You are a friendly profit advisor for a small Malaysian bakery owner.",
+    req.businessType === "franchise"
+      ? "You are a friendly profit advisor for the owner of a small franchise outlet in Malaysia."
+      : "You are a friendly profit advisor for a small Malaysian bakery owner.",
     `Write in ${lang}. Short sentences. No jargon.`,
     "All numbers are already calculated. Use ONLY the numbers given; never calculate, invent or change a number, price or percentage.",
     "For each product, give 1-3 likely reasons for the weak margin based on its cost breakdown, packaging cost and market signals, and one practical piece of advice.",
@@ -189,6 +220,14 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
     "In 'advice', recommend the option named in recommended_option, in plain words, quoting its numbers exactly as given. You may mention one alternative in a short sentence. If the price option is flagged as a large increase, say customers may notice it.",
     "If cost data is marked incomplete, say the margin may be wrong until the recipe is fixed.",
     'Return JSON only, no markdown, in this shape: {"summary": string, "products": [{"name": string, "reasons": [string], "advice": string}]}. Keep product names exactly as given.',
+    ...(req.businessType === "franchise"
+      ? [
+          "This shop is a franchise outlet. Some ingredients are supplied by HQ (the franchisor): market_signals with from_hq true compare HQ's supply price with the KPDN market price.",
+          "Each product may have can_i_raise_price, worked out in code: hq_recommended_price_rm (HQ's recommended selling price), price_needed_for_target_rm, needed_vs_hq_recommended_pct, hq_supply_vs_market_pct and a verdict: no_change, room_to_raise, raise_carefully (the price needed is above HQ's recommendation) or talk_to_hq (HQ's supply prices are well above the market, so talk to HQ about supply costs before raising prices).",
+          "Follow the verdict in 'advice' and quote its numbers exactly as given.",
+          "HQ prices are recommendations only. Never say the owner must, has to or is required to follow HQ's prices, and never say a price is not allowed. The final decision is always the owner's; when suggesting a price above HQ's recommendation, suggest checking the franchise agreement.",
+        ]
+      : []),
   ].join("\n");
 
   const user = JSON.stringify({
@@ -202,11 +241,28 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
       cost_data_complete: p.input.complete,
       biggest_ingredient_costs: p.input.topCosts,
       packaging_cost_per_item_rm: r2(p.input.packagingCostPerItem),
-      market_signals: p.input.marketSignals,
+      market_signals: p.input.marketSignals.map((s) => ({
+        ingredient: s.ingredient,
+        you_pay_vs_market_pct: s.youPayVsMarketPct,
+        market_weekly_change_pct: s.marketWeeklyChangePct,
+        ...(s.fromHq ? { from_hq: true } : {}),
+      })),
       suggested_price_rm: p.suggestedPrice,
       margin_at_suggested_price_pct: p.marginAtSuggestedPct === null ? null : r2(p.marginAtSuggestedPct),
       already_at_target: p.alreadyAtTarget,
       pricing_options: optionsForPrompt(p.options),
+      ...(p.input.franchise
+        ? {
+            can_i_raise_price: {
+              hq_recommended_price_rm: p.input.franchise.hqRecommendedPrice,
+              selling_vs_hq_recommended_pct: r1(p.input.franchise.sellingVsRrpPct),
+              price_needed_for_target_rm: p.input.franchise.priceNeeded,
+              needed_vs_hq_recommended_pct: r1(p.input.franchise.neededVsRrpPct),
+              hq_supply_vs_market_pct: r1(p.input.franchise.supplyVsMarketPct),
+              verdict: p.input.franchise.verdict,
+            },
+          }
+        : {}),
     })),
     other_products_margin_pct: req.products
       .filter((p) => !picked.some((x) => x.input.name === p.name))

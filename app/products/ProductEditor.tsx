@@ -9,7 +9,7 @@ import {
 } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type Product, type Unit } from "@/lib/costing/types";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { parseNum, pct, positiveProblem, rm } from "./format";
+import { parseNum, pct, positiveProblem, rm, signedPctText } from "./format";
 import { clearDraft, loadDraft, saveDraft, type DraftLine, type ProductDraft } from "./productDraft";
 
 /** One recipe line costing more than this (for the whole batch) is probably
@@ -27,12 +27,14 @@ function draftFromProduct(product: Product | null): ProductDraft {
     yieldStr: product ? String(product.batchYield) : "1",
     lines: product?.recipe.map((l, i) => ({ key: i, ingredientId: l.ingredientId, quantity: String(l.quantity), unit: l.unit })) ?? [],
     nextKey: product?.recipe.length ?? 0,
+    rrp: product?.hqRecommendedPrice !== undefined ? String(product.hqRecommendedPrice) : "",
   };
 }
 
 const sameDraft = (a: ProductDraft, b: ProductDraft) =>
   a.name === b.name &&
   a.price === b.price &&
+  (a.rrp ?? "") === (b.rrp ?? "") &&
   a.yieldStr === b.yieldStr &&
   JSON.stringify(a.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit])) ===
     JSON.stringify(b.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit]));
@@ -44,10 +46,14 @@ export default function ProductEditor({
   onSave,
   onCancel,
   onCreateIngredient,
+  franchise = false,
 }: {
   /** Null to create a new product. */
   product: Product | null;
+  /** At the price used for costing (HQ supply price where it applies). */
   ingredients: Ingredient[];
+  /** Franchise outlet: also asks for HQ's recommended price (optional). */
+  franchise?: boolean;
   /** Healthy margin target in % (marginTarget(state)). */
   target: number;
   onSave: (p: Omit<Product, "id"> & { id?: string }) => void;
@@ -67,15 +73,16 @@ export default function ProductEditor({
   const [yieldStr, setYieldStr] = useState(initial.draft.yieldStr);
   const [nextKey, setNextKey] = useState(initial.draft.nextKey);
   const [lines, setLines] = useState<DraftLine[]>(initial.draft.lines);
+  const [rrp, setRrp] = useState(initial.draft.rrp ?? "");
   // Line whose "+ New ingredient" form is open.
   const [newFor, setNewFor] = useState<number | null>(null);
 
   // Keep unsaved changes; drop the draft once it matches the saved product again.
   useEffect(() => {
-    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey };
+    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp };
     if (sameDraft(current, initial.fromProduct)) clearDraft();
     else saveDraft(current);
-  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey]);
+  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey, rrp]);
 
   const byId = indexIngredients(ingredients);
   const priceN = parseNum(price);
@@ -95,6 +102,9 @@ export default function ProductEditor({
   if (name.trim() === "") problems.push("Enter a product name.");
   if (priceProblem) problems.push(priceProblem);
   if (yieldProblem) problems.push(yieldProblem);
+  // Optional; when typed it must be a price above 0.
+  const rrpProblem = franchise && rrp.trim() !== "" ? positiveProblem(rrp, "HQ recommended price") : null;
+  if (rrpProblem) problems.push(rrpProblem);
   if (lines.some((l) => l.ingredientId === "")) problems.push("Choose an ingredient for every recipe line.");
   if (lines.some((l) => l.ingredientId !== "" && !byId.has(l.ingredientId))) {
     problems.push("Replace or remove the deleted ingredient.");
@@ -191,6 +201,8 @@ export default function ProductEditor({
       name: name.trim(),
       sellingPrice: priceN as number,
       batchYield: yieldN as number,
+      // Kept as-is in SME mode (field hidden), so switching back loses nothing.
+      hqRecommendedPrice: franchise ? (rrp.trim() === "" ? undefined : (parseNum(rrp) as number)) : product?.hqRecommendedPrice,
       recipe: lines.map((l) => ({
         ingredientId: l.ingredientId,
         quantity: parseNum(l.quantity) as number,
@@ -243,7 +255,26 @@ export default function ProductEditor({
             onChange={(e) => setYieldStr(e.target.value)}
           />
         </label>
+        {franchise && (
+          <label className="field-label">
+            HQ recommended price (RM, optional)
+            <input
+              className="field"
+              inputMode="decimal"
+              value={rrp}
+              aria-invalid={!!rrpProblem}
+              onChange={(e) => setRrp(e.target.value)}
+              placeholder="e.g. 6.90"
+            />
+          </label>
+        )}
       </div>
+      {franchise && priceN !== null && priceN > 0 && parseNum(rrp) !== null && (parseNum(rrp) as number) > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          You sell at {rm(priceN)}, HQ recommends {rm(parseNum(rrp) as number)} (
+          {signedPctText(priceN, parseNum(rrp) as number)}). HQ prices are recommendations; the price is your decision.
+        </p>
+      )}
 
       <fieldset className="mt-5">
         <legend className="mb-2 text-xs text-muted">

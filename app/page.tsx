@@ -1,4 +1,4 @@
-import { isMonthly, loadMarketData } from "@/lib/market-data";
+import { isMonthly, loadMarketData, loadMarketRefs } from "@/lib/market-data";
 import HomeDashboard, { type MarketMove } from "./HomeDashboard";
 import { windowStartFor } from "./ui/dates";
 
@@ -36,6 +36,7 @@ export default function HomePage() {
       latestDate={latest}
       windowStart={latest ? windowStartFor(latest, WINDOW_DAYS) : null}
       isSample={data.source.includes("SAMPLE")}
+      markets={loadMarketRefs(data).refs}
     />
   );
 }
