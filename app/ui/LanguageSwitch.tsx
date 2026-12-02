@@ -1,0 +1,32 @@
+"use client";
+
+import { LANGS } from "@/lib/i18n/dictionary";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+/** The one EN / BM switch. Applies to the whole app and is saved. */
+export default function LanguageSwitch() {
+  const { lang, setLang, t } = useI18n();
+  return (
+    <div
+      className="inline-flex overflow-hidden rounded-md border border-line-strong"
+      role="group"
+      aria-label={t("lang.switchLabel")}
+    >
+      {LANGS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          lang={l}
+          aria-pressed={lang === l}
+          aria-label={l === "en" ? "English" : "Bahasa Melayu"}
+          onClick={() => setLang(l)}
+          className={`min-h-11 min-w-11 px-3 py-1.5 text-sm font-medium transition-colors ${
+            lang === l ? "bg-crust text-on-crust" : "bg-surface text-ink hover:bg-hover"
+          }`}
+        >
+          {l === "en" ? "EN" : "BM"}
+        </button>
+      ))}
+    </div>
+  );
+}
