@@ -9,7 +9,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   if (request.cookies.get("lakulaba_session")?.value === "demo") return NextResponse.next();
   const url = request.nextUrl.clone();
-  const from = request.nextUrl.pathname;
+  // Keep the page and its query (e.g. /products?tab=ai) so sign-in can return to it.
+  const from = request.nextUrl.pathname + request.nextUrl.search;
   url.pathname = "/login";
   url.search = "";
   if (from !== "/") url.searchParams.set("next", from);
