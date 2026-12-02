@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Sans } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
-import AppHeader from "./AppHeader";
+import AppShell from "./AppShell";
 import SkipLink from "./SkipLink";
 import "./globals.css";
 
@@ -34,10 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <I18nProvider>
           <SkipLink />
-          <AppHeader />
-          <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
-            {children}
-          </main>
+          <AppShell>{children}</AppShell>
         </I18nProvider>
       </body>
     </html>

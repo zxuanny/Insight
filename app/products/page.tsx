@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { loadMarketRefs } from "@/lib/market-data";
 import ProductsClient from "./ProductsClient";
 
@@ -8,5 +9,9 @@ export const metadata = {
 
 export default function ProductsPage() {
   const { refs, source } = loadMarketRefs();
-  return <ProductsClient markets={refs} marketSource={source} />;
+  return (
+    <Suspense fallback={null}>
+      <ProductsClient markets={refs} marketSource={source} />
+    </Suspense>
+  );
 }

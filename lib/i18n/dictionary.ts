@@ -468,6 +468,15 @@ const en = {
   "mp.weekly": "weekly",
   "mp.dailyTitle": "Surveyed nationwide most days",
   "mp.weeklyTitle": "Surveyed nationwide about once a week",
+
+  "nav.dashboard": "Dashboard",
+  "nav.costing": "Menu Costing",
+  "nav.advisor": "AI Profit Advisor",
+  "nav.whatif": "What-if Simulator",
+  "brand.by": "by Insight",
+  "side.note": "Your data is saved in this browser only.",
+  "side.open": "Open menu",
+  "side.close": "Close menu",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -930,6 +939,15 @@ const ms: Record<MessageKey, string> = {
   "mp.weekly": "mingguan",
   "mp.dailyTitle": "Ditinjau seluruh negara hampir setiap hari",
   "mp.weeklyTitle": "Ditinjau seluruh negara kira-kira seminggu sekali",
+
+  "nav.dashboard": "Papan Pemuka",
+  "nav.costing": "Kos Menu",
+  "nav.advisor": "Penasihat Untung AI",
+  "nav.whatif": "Simulator Bagaimana-jika",
+  "brand.by": "oleh Insight",
+  "side.note": "Data anda disimpan dalam pelayar ini sahaja.",
+  "side.open": "Buka menu",
+  "side.close": "Tutup menu",
 };
 
 export const dictionary = { en, ms } as const;

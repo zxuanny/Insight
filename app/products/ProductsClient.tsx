@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import {
   applyPriceChange,
@@ -41,13 +42,19 @@ const TABS: { id: Tab; label: MessageKey }[] = [
   { id: "ai", label: "pc.tabAi" },
 ];
 
-/** `/products?tab=ai` opens that tab (used by the homepage shortcut). The
- *  first client render is the loading shell, which doesn't use the tab, so
- *  reading the URL here can't cause a hydration mismatch. */
-function tabFromUrl(): Tab {
-  if (typeof window === "undefined") return "products";
-  const t = new URLSearchParams(window.location.search).get("tab");
+/** `/products?tab=ai` opens that tab (sidebar links and the homepage
+ *  shortcut use it). No tab in the URL means the Products tab. */
+function tabFromParam(t: string | null): Tab {
   return TABS.some((x) => x.id === t) ? (t as Tab) : "products";
+}
+
+/** Keep the address bar's ?tab= in step with the open tab, so the sidebar
+ *  highlights the right item and a reload or shared link opens the same tab. */
+function writeTabToUrl(tab: Tab) {
+  const url = new URL(window.location.href);
+  if (tab === "products") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", tab);
+  window.history.replaceState(null, "", url);
 }
 
 function Chevron({ open }: { open: boolean }) {
@@ -71,7 +78,21 @@ export default function ProductsClient({
 }) {
   const { t } = useI18n();
   const { state, update } = useCostingState();
-  const [tab, setTab] = useState<Tab>(tabFromUrl);
+  // The URL is the source of truth when it changes (sidebar links); clicking a
+  // tab updates both. Compared during render, the way React advises, so there
+  // is no extra effect pass.
+  const urlTab = tabFromParam(useSearchParams().get("tab"));
+  const [tab, setTabState] = useState<Tab>(urlTab);
+  const [seenUrlTab, setSeenUrlTab] = useState<Tab>(urlTab);
+  if (seenUrlTab !== urlTab) {
+    setSeenUrlTab(urlTab);
+    setTabState(urlTab);
+  }
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    setSeenUrlTab(next);
+    writeTabToUrl(next);
+  };
   // Product id being edited: undefined = form closed, null = new product.
   // Reopens by itself when unsaved changes were left (see productDraft.ts).
   const [editingId, setEditingId] = useState<string | null | undefined>(() => loadDraft()?.productId);
