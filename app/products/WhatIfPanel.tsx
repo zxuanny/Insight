@@ -7,7 +7,7 @@ import { parseNum, pct, rm, rmOrLoss, round2 } from "./format";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
-const PRESETS = [-10, 5, 10, 20, 30];
+const PRESETS = [10, 20, -10];
 const SLIDER_MIN = -30;
 const SLIDER_MAX = 30;
 
