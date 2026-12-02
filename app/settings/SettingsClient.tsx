@@ -13,6 +13,7 @@ import {
 } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, CostingState, RoundingStep } from "@/lib/costing/types";
+import { translate } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { parseNum } from "../products/format";
 import TargetSetting from "../products/TargetSetting";
@@ -137,8 +138,8 @@ function WarnSetting({ value, onSave }: { value: number; onSave: (n: number) => 
   );
 }
 
-function Loaded({ state }: { state: CostingState }) {
-  const { t } = useI18n();
+function Loaded({ state, onReset, resetMsg }: { state: CostingState; onReset: (msg: string) => void; resetMsg: string | null }) {
+  const { t, setLang } = useI18n();
   const { update } = useCostingState();
   const { ask, dialog } = useConfirm();
   const { resetAll, loadSample } = useDataActions(ask);
@@ -239,6 +240,42 @@ function Loaded({ state }: { state: CostingState }) {
           )}
         </div>
       </Section>
+      <div className="flex flex-col items-start gap-2 border-t border-line pt-5">
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            const ok = await ask({
+              title: t("set.resetSettingsTitle"),
+              body: t("set.resetSettingsBody", { target: marginTarget(state) }),
+              confirmLabel: t("set.resetSettingsYes"),
+              cancelLabel: t("common.cancel"),
+              tone: "danger",
+            });
+            if (!ok) return;
+            // Back to a fresh install's settings. Products and ingredients stay.
+            update((s) => ({
+              ...s,
+              shopName: undefined,
+              address: undefined,
+              openingHours: undefined,
+              businessType: undefined,
+              targetMarginPct: undefined,
+              warnPoints: undefined,
+              roundingStep: undefined,
+            }));
+            setLang("en");
+            // The language goes back to English too, so the message is in English.
+            onReset(translate("en", "set.resetDone"));
+          }}
+        >
+          {t("set.resetSettings")}
+        </button>
+        <p className="text-xs text-muted">{t("set.resetSettingsHelp")}</p>
+        <p role="status" className="text-sm text-gain-strong empty:hidden">
+          {resetMsg}
+        </p>
+      </div>
       {dialog}
     </div>
   );
@@ -247,13 +284,26 @@ function Loaded({ state }: { state: CostingState }) {
 export default function SettingsClient() {
   const { t } = useI18n();
   const { state } = useCostingState();
+  // Bumped after a settings reset so every field shows the default again.
+  const [resetKey, setResetKey] = useState(0);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
   return (
     <div className="max-w-3xl">
       <div className="mb-8">
         <h1 className="page-title">{t("set.title")}</h1>
         <p className="mt-2 text-muted">{t("set.sub")}</p>
       </div>
-      {state ? <Loaded state={state} /> : <p className="text-sm text-muted">{t("common.loading")}</p>}
+      {state ? (
+        <Loaded
+          key={resetKey}
+          state={state}
+          resetMsg={resetMsg}
+          onReset={(msg) => {
+            setResetMsg(msg);
+            setResetKey((k) => k + 1);
+          }}
+        />
+      ) : <p className="text-sm text-muted">{t("common.loading")}</p>}
     </div>
   );
 }

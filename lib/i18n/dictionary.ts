@@ -582,6 +582,13 @@ const en = {
   "wk.monthlyLine": "Estimated monthly gross profit: {amount} (about {n} sold a week, based on your estimate)",
   "wk.whatif": "Monthly gross profit {from} → {to} ({delta} a month), based on your estimate of about {n} sold a week.",
   "wk.effect": "{delta} a month at about {n} sold a week (based on your estimate)",
+
+  "set.resetSettings": "Reset settings to default",
+  "set.resetSettingsTitle": "Reset settings to default?",
+  "set.resetSettingsBody": "Shop name, address, opening hours, business type, margin target ({target}% now), warning threshold, pricing rounding and language go back to their defaults. Your products and ingredients are not changed.",
+  "set.resetSettingsYes": "Reset settings",
+  "set.resetDone": "Settings are back to their defaults.",
+  "set.resetSettingsHelp": "Puts only the settings above back to their defaults. Products and ingredients stay.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1158,6 +1165,13 @@ const ms: Record<MessageKey, string> = {
   "wk.monthlyLine": "Anggaran untung kasar bulanan: {amount} (kira-kira {n} dijual seminggu, berdasarkan anggaran anda)",
   "wk.whatif": "Untung kasar bulanan {from} → {to} ({delta} sebulan), berdasarkan anggaran anda iaitu kira-kira {n} dijual seminggu.",
   "wk.effect": "{delta} sebulan pada kira-kira {n} dijual seminggu (berdasarkan anggaran anda)",
+
+  "set.resetSettings": "Set semula tetapan kepada lalai",
+  "set.resetSettingsTitle": "Set semula tetapan kepada lalai?",
+  "set.resetSettingsBody": "Nama kedai, alamat, waktu operasi, jenis perniagaan, sasaran margin (kini {target}%), ambang amaran, pembundaran harga dan bahasa kembali kepada lalai. Produk dan bahan anda tidak berubah.",
+  "set.resetSettingsYes": "Set semula tetapan",
+  "set.resetDone": "Tetapan telah dikembalikan kepada lalai.",
+  "set.resetSettingsHelp": "Hanya tetapan di atas dikembalikan kepada lalai. Produk dan bahan kekal.",
 };
 
 export const dictionary = { en, ms } as const;
