@@ -28,6 +28,10 @@ export type RecipeLine = {
   unit: Unit;
 };
 
+/** Menu section a product belongs to (Menu Costing filters by it). */
+export const CATEGORIES = ["rice", "noodles", "sides", "drinks", "bakery", "other"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
 export type Product = {
   id: string;
   name: string;
@@ -43,6 +47,8 @@ export type Product = {
   /** Optional: about how many the shop sells per week (the owner's own
    *  estimate, never invented). Only used for monthly profit estimates. */
   weeklySales?: number;
+  /** Missing = "other". */
+  category?: Category;
   demo?: boolean;
 };
 

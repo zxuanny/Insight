@@ -43,7 +43,7 @@ const ingredients: Ingredient[] = [
 
 const products: Product[] = [
   {
-    id: "prd-croissant", name: "Butter Croissant", sellingPrice: 6.5, batchYield: 12,
+    id: "prd-croissant", category: "bakery", name: "Butter Croissant", sellingPrice: 6.5, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 500, unit: "g" },
       { ingredientId: "ing-butter", quantity: 300, unit: "g" },
@@ -56,7 +56,7 @@ const products: Product[] = [
   },
   {
     // Shortcrust with margarine, as many kopitiam-style egg tarts are made.
-    id: "prd-eggtart", name: "Egg Tart", sellingPrice: 3.0, batchYield: 12,
+    id: "prd-eggtart", category: "bakery", name: "Egg Tart", sellingPrice: 3.0, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 200, unit: "g" },
       { ingredientId: "ing-margarine", quantity: 120, unit: "g" },
@@ -68,7 +68,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-muffin", name: "Chocolate Muffin", sellingPrice: 4.5, batchYield: 12,
+    id: "prd-muffin", category: "bakery", name: "Chocolate Muffin", sellingPrice: 4.5, batchYield: 12,
     recipe: [
       { ingredientId: "ing-flour", quantity: 250, unit: "g" },
       { ingredientId: "ing-sugar", quantity: 150, unit: "g" },
@@ -84,7 +84,7 @@ const products: Product[] = [
   },
   {
     // Two slices, a thin spread of kaya and a slab of butter.
-    id: "prd-kayatoast", name: "Kaya Toast", sellingPrice: 3.0, batchYield: 1,
+    id: "prd-kayatoast", category: "sides", name: "Kaya Toast", sellingPrice: 3.0, batchYield: 1,
     recipe: [
       { ingredientId: "ing-bread", quantity: 50, unit: "g" },
       { ingredientId: "ing-kaya", quantity: 18, unit: "g" },
@@ -93,7 +93,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-chickenpuff", name: "Chicken Puff", sellingPrice: 3.5, batchYield: 10,
+    id: "prd-chickenpuff", category: "sides", name: "Chicken Puff", sellingPrice: 3.5, batchYield: 10,
     recipe: [
       { ingredientId: "ing-flour", quantity: 250, unit: "g" },
       { ingredientId: "ing-margarine", quantity: 180, unit: "g" },
@@ -107,7 +107,7 @@ const products: Product[] = [
   },
   {
     // Half a cheese slice (12.5 g) per bun.
-    id: "prd-cheesebun", name: "Cheese Bun", sellingPrice: 3.2, batchYield: 10,
+    id: "prd-cheesebun", category: "bakery", name: "Cheese Bun", sellingPrice: 3.2, batchYield: 10,
     recipe: [
       { ingredientId: "ing-flour", quantity: 400, unit: "g" },
       { ingredientId: "ing-sugar", quantity: 50, unit: "g" },
@@ -120,7 +120,7 @@ const products: Product[] = [
     ],
   },
   {
-    id: "prd-tehtarik", name: "Teh Tarik", sellingPrice: 3.2, batchYield: 1,
+    id: "prd-tehtarik", category: "drinks", name: "Teh Tarik", sellingPrice: 3.2, batchYield: 1,
     recipe: [
       { ingredientId: "ing-tea", quantity: 8, unit: "g" },
       { ingredientId: "ing-krimer", quantity: 45, unit: "g" },
@@ -167,7 +167,7 @@ const franchiseIngredients: Ingredient[] = [
 
 const franchiseProducts: Product[] = [
   {
-    id: "fr-p-chicken", name: "Chicken Sandwich", sellingPrice: 9.9, hqRecommendedPrice: 9.9, batchYield: 1,
+    id: "fr-p-chicken", category: "sides", name: "Chicken Sandwich", sellingPrice: 9.9, hqRecommendedPrice: 9.9, batchYield: 1,
     recipe: [
       { ingredientId: "fr-bread", quantity: 80, unit: "g" },
       { ingredientId: "fr-chicken", quantity: 90, unit: "g" },
@@ -178,7 +178,7 @@ const franchiseProducts: Product[] = [
     ],
   },
   {
-    id: "fr-p-eggmayo", name: "Egg Mayo Sandwich", sellingPrice: 7.5, hqRecommendedPrice: 6.9, batchYield: 1,
+    id: "fr-p-eggmayo", category: "sides", name: "Egg Mayo Sandwich", sellingPrice: 7.5, hqRecommendedPrice: 6.9, batchYield: 1,
     recipe: [
       { ingredientId: "fr-bread", quantity: 80, unit: "g" },
       { ingredientId: "fr-eggs", quantity: 2, unit: "biji" },
@@ -189,7 +189,7 @@ const franchiseProducts: Product[] = [
     ],
   },
   {
-    id: "fr-p-cheesetoast", name: "Cheese Toast", sellingPrice: 5.9, hqRecommendedPrice: 5.9, batchYield: 1,
+    id: "fr-p-cheesetoast", category: "sides", name: "Cheese Toast", sellingPrice: 5.9, hqRecommendedPrice: 5.9, batchYield: 1,
     recipe: [
       { ingredientId: "fr-bread", quantity: 80, unit: "g" },
       { ingredientId: "fr-cheese", quantity: 20, unit: "g" },
@@ -198,7 +198,7 @@ const franchiseProducts: Product[] = [
     ],
   },
   {
-    id: "fr-p-kayatoast", name: "Kaya Butter Toast", sellingPrice: 4.5, hqRecommendedPrice: 5.2, batchYield: 1,
+    id: "fr-p-kayatoast", category: "sides", name: "Kaya Butter Toast", sellingPrice: 4.5, hqRecommendedPrice: 5.2, batchYield: 1,
     recipe: [
       { ingredientId: "fr-bread", quantity: 60, unit: "g" },
       { ingredientId: "fr-kaya", quantity: 20, unit: "g" },
@@ -206,7 +206,7 @@ const franchiseProducts: Product[] = [
     ],
   },
   {
-    id: "fr-p-latte", name: "Latte", sellingPrice: 9.5, hqRecommendedPrice: 9.5, batchYield: 1,
+    id: "fr-p-latte", category: "drinks", name: "Latte", sellingPrice: 9.5, hqRecommendedPrice: 9.5, batchYield: 1,
     recipe: [
       { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
       { ingredientId: "fr-milk", quantity: 200, unit: "ml" },
@@ -215,7 +215,7 @@ const franchiseProducts: Product[] = [
     ],
   },
   {
-    id: "fr-p-icedwhite", name: "Iced White Coffee", sellingPrice: 7.5, hqRecommendedPrice: 8.9, batchYield: 1,
+    id: "fr-p-icedwhite", category: "drinks", name: "Iced White Coffee", sellingPrice: 7.5, hqRecommendedPrice: 8.9, batchYield: 1,
     recipe: [
       { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
       { ingredientId: "fr-milk", quantity: 120, unit: "ml" },

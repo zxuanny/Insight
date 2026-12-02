@@ -7,7 +7,7 @@ import {
   indexIngredients,
   recipeUnitFor,
 } from "@/lib/costing/calc";
-import { UNITS, type Ingredient, type Product, type Unit } from "@/lib/costing/types";
+import { CATEGORIES, UNITS, type Category, type Ingredient, type Product, type Unit } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { lineErrorText, parseNum, pct, positiveProblem, rm, signedPctText } from "./format";
@@ -30,6 +30,7 @@ function draftFromProduct(product: Product | null): ProductDraft {
     nextKey: product?.recipe.length ?? 0,
     rrp: product?.hqRecommendedPrice !== undefined ? String(product.hqRecommendedPrice) : "",
     weekly: product?.weeklySales !== undefined ? String(product.weeklySales) : "",
+    category: product?.category ?? "other",
   };
 }
 
@@ -38,6 +39,7 @@ const sameDraft = (a: ProductDraft, b: ProductDraft) =>
   a.price === b.price &&
   (a.rrp ?? "") === (b.rrp ?? "") &&
   (a.weekly ?? "") === (b.weekly ?? "") &&
+  (a.category ?? "other") === (b.category ?? "other") &&
   a.yieldStr === b.yieldStr &&
   JSON.stringify(a.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit])) ===
     JSON.stringify(b.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit]));
@@ -79,15 +81,18 @@ export default function ProductEditor({
   const [lines, setLines] = useState<DraftLine[]>(initial.draft.lines);
   const [rrp, setRrp] = useState(initial.draft.rrp ?? "");
   const [weekly, setWeekly] = useState(initial.draft.weekly ?? "");
+  const [category, setCategory] = useState<Category>(
+    (CATEGORIES as readonly string[]).includes(initial.draft.category ?? "") ? (initial.draft.category as Category) : "other",
+  );
   // Line whose "+ New ingredient" form is open.
   const [newFor, setNewFor] = useState<number | null>(null);
 
   // Keep unsaved changes; drop the draft once it matches the saved product again.
   useEffect(() => {
-    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp, weekly };
+    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp, weekly, category };
     if (sameDraft(current, initial.fromProduct)) clearDraft();
     else saveDraft(current);
-  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey, rrp, weekly]);
+  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey, rrp, weekly, category]);
 
   const byId = indexIngredients(ingredients);
   const priceN = parseNum(price);
@@ -210,6 +215,7 @@ export default function ProductEditor({
       sellingPrice: priceN as number,
       batchYield: yieldN as number,
       // Kept as-is in SME mode (field hidden), so switching back loses nothing.
+      category,
       weeklySales: weekly.trim() === "" ? undefined : (parseNum(weekly) as number),
       hqRecommendedPrice: franchise ? (rrp.trim() === "" ? undefined : (parseNum(rrp) as number)) : product?.hqRecommendedPrice,
       recipe: lines.map((l) => ({
@@ -224,8 +230,11 @@ export default function ProductEditor({
   const packaging = ingredients.filter((i) => i.isPackaging);
 
   return (
-    <div className="card p-5 sm:p-6">
-      <h3 className="section-title mb-4">{product ? t("pe.edit", { name: product.name }) : t("pe.new")}</h3>
+    <div>
+      <h2 id="product-dialog-title" className="font-display text-[21px] font-bold leading-tight">
+        {product ? t("pe.edit", { name: product.name }) : t("pe.new")}
+      </h2>
+      <p className="mb-4 mt-1 text-[13.5px] text-muted">{t("mc.newSub")}</p>
       {initial.restored && (
         <p className="-mt-2 mb-4 text-xs text-muted" role="status">
           {t("pe.restored")}
@@ -242,6 +251,16 @@ export default function ProductEditor({
             onChange={(e) => setName(e.target.value)}
             placeholder={t("pe.namePh")}
           />
+        </label>
+        <label className="field-label">
+          {t("pe.category")}
+          <select className="field" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {t(`cat.${c}` as "cat.rice")}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="field-label">
           {t("pe.price")}

@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { isUnit } from "./calc";
 import { demoState } from "./demo";
 import { isRoundingStep, isValidWarn } from "./settings";
-import type { CostingState } from "./types";
+import { CATEGORIES, type CostingState } from "./types";
 
 const STORAGE_KEY = "lakulaba.costing.v1";
 /** Key used before the rename to LakuLaba; read once so saved data survives. */
@@ -39,6 +39,7 @@ function isValidState(x: unknown): x is CostingState {
         num(p.sellingPrice) && num(p.batchYield) &&
         (p.hqRecommendedPrice === undefined || num(p.hqRecommendedPrice)) &&
         (p.weeklySales === undefined || (num(p.weeklySales) && p.weeklySales > 0)) &&
+        (p.category === undefined || (CATEGORIES as readonly string[]).includes(p.category)) &&
         Array.isArray(p.recipe) &&
         p.recipe.every((l) => typeof l.ingredientId === "string" && num(l.quantity) && isUnit(l.unit)),
     )
