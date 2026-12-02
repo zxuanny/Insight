@@ -55,7 +55,18 @@ export type CostingState = {
   targetMarginPct?: number;
   /** Missing = not chosen yet (treated as "sme"). */
   businessType?: BusinessType;
+  /** Settings page: shop details (all optional, all kept when data is reset). */
+  shopName?: string;
+  address?: string;
+  openingHours?: string;
+  /** A product more than this many percentage points below the margin
+   *  target is "High" priority, otherwise "Medium". Missing = 5. */
+  warnPoints?: number;
+  /** Suggested prices round up to the next RM 0.10 or RM 0.50. Missing = 0.1. */
+  roundingStep?: RoundingStep;
 };
+
+export type RoundingStep = 0.1 | 0.5;
 
 /** A market price from data/market_prices.json, reduced to what costing needs. */
 export type MarketRef = {

@@ -13,6 +13,7 @@ import {
   type ProductCosting,
 } from "@/lib/costing/calc";
 import { franchiseDemoState } from "@/lib/costing/demo";
+import { settingsOf } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -105,7 +106,7 @@ export default function HomeDashboard({
       // the sample outlet instead (nothing of the user's is replaced).
       const untouchedBakery =
         s.products.length > 0 && s.products.every((p) => p.demo) && s.ingredients.every((i) => i.demo) && !s.products.some((p) => p.id.startsWith("fr-"));
-      if (t === "franchise" && untouchedBakery) return { ...franchiseDemoState(), targetMarginPct: s.targetMarginPct };
+      if (t === "franchise" && untouchedBakery) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
       return { ...s, businessType: t };
     });
   }

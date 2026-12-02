@@ -18,7 +18,8 @@ import {
 import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
 import MarginPill from "../ui/MarginPill";
-import TargetSetting from "./TargetSetting";
+import Link from "next/link";
+import { roundingStep } from "@/lib/costing/settings";
 import {
   buildAnalyzeRequest,
   type AnalyzeErrorCode,
@@ -172,15 +173,13 @@ export default function AiAdvisor({
   costings,
   markets,
   target,
-  onTargetChange,
   onApplyPrice,
 }: {
   state: CostingState;
   costings: ProductCosting[];
   markets: MarketRef[];
-  /** The healthy margin target (one setting for the whole app). */
+  /** The healthy margin target (one setting for the whole app, set on the Settings page). */
   target: number;
-  onTargetChange: (pct: number) => void;
   /** Save a new selling price for a product (localStorage). */
   onApplyPrice: (productId: string, price: number) => void;
 }) {
@@ -196,6 +195,7 @@ export default function AiAdvisor({
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
+  const step = roundingStep(state);
   const validTarget = isValidTarget(target);
   // Only fully costed products are analysed, like the average/highest/lowest.
   const { counted: priced, notCounted } = marginSummary(costings);
@@ -210,7 +210,7 @@ export default function AiAdvisor({
     setResult(null);
     setStale(false);
     try {
-      const body = buildAnalyzeRequest(state, priced, markets, language, target);
+      const body = buildAnalyzeRequest(state, priced, markets, language, target, step);
       setResult(await requestAnalysis(body, t));
     } catch {
       setResult({ ok: false, error: "bad_request", message: t("ai.msgPrepare"), local: true });
@@ -254,7 +254,7 @@ export default function AiAdvisor({
       ? priced
           .map((c) => {
             const p = state.products.find((x) => x.id === c.productId);
-            return p ? raiseCheck(p, c, rawById, marketByGroup, target) : null;
+            return p ? raiseCheck(p, c, rawById, marketByGroup, target, step) : null;
           })
           .filter((x): x is RaiseCheck => x !== null)
           .sort((a, b) => a.marginPct - b.marginPct)
@@ -269,7 +269,12 @@ export default function AiAdvisor({
         <p className="max-w-2xl text-sm text-muted">{t("ai.intro")}</p>
 
         <div className="mt-4 flex flex-wrap items-end gap-4">
-          <TargetSetting value={target} onChange={onTargetChange} />
+          <p className="pb-2 text-sm text-muted">
+            {t("ai.targetNow", { target })}{" "}
+            <Link href="/settings" className="text-action">
+              {t("pc.changeInSettings")}
+            </Link>
+          </p>
           <button
             type="button"
             onClick={analyze}
@@ -360,8 +365,8 @@ export default function AiAdvisor({
             <tbody>
               {weakest.map((c, i) => {
                 const atTarget = validTarget && (c.marginPct as number) >= target;
-                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target) : null;
-                const options = validTarget ? pricingOptionsFor(c, target) : null;
+                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target, step) : null;
+                const options = validTarget ? pricingOptionsFor(c, target, step) : null;
                 return (
                   <tr key={c.productId}>
                     <td>
@@ -580,7 +585,7 @@ export default function AiAdvisor({
               {t("ai.writtenBy")} <span title={result.model}>{result.modelName || result.provider}</span>. {t("ai.figures")}.
             </p>
             <p>
-              {t("ai.target")} {result.targetMarginPct}% · {t("ai.rounded", { step: "0.10" })}.
+              {t("ai.target")} {result.targetMarginPct}% · {t("ai.rounded", { step: step.toFixed(2) })}.
             </p>
           </footer>
         </article>

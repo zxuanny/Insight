@@ -13,13 +13,13 @@ import {
   marginSummary,
   marginTarget,
 } from "@/lib/costing/calc";
-import { demoState, franchiseDemoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
-import type { BusinessType, CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import type { Ingredient, MarketRef, Product } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionary";
-import { BusinessTypePicker, HqNote } from "../ui/BusinessType";
+import { HqNote } from "../ui/BusinessType";
 import { useConfirm } from "../ui/ConfirmDialog";
+import { useDataActions } from "../ui/useDataActions";
 import CostBar, { CostBarLegend } from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
 import MarginPill from "../ui/MarginPill";
@@ -29,8 +29,7 @@ import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel, { Badge } from "./IngredientsPanel";
 import PriceChangeAlert, { priceChangeFor, type PriceChange } from "./PriceChangeAlert";
 import ProductEditor from "./ProductEditor";
-import { clearDraft, loadDraft } from "./productDraft";
-import TargetSetting from "./TargetSetting";
+import { loadDraft } from "./productDraft";
 import WhatIfPanel from "./WhatIfPanel";
 import { pct, profitText, rm, rmOrLoss, signedPctText } from "./format";
 
@@ -104,6 +103,8 @@ export default function ProductsClient({
   // Bumped by "Reset all data" so the advice tab drops its on-screen result.
   const [adviceKey, setAdviceKey] = useState(0);
 
+  const { resetAll: doReset, loadSample } = useDataActions(ask);
+
   if (!state) {
     return (
       <Shell>
@@ -118,6 +119,14 @@ export default function ProductsClient({
   const editing: Product | null | undefined =
     editingId === undefined ? undefined : editingId === null ? null : state.products.find((p) => p.id === editingId);
   const setEditing = (p: Product | null | undefined) => setEditingId(p === undefined ? undefined : p === null ? null : p.id);
+  const afterData = () => {
+    setEditing(undefined);
+    setExpanded(null);
+    setAdviceKey((k) => k + 1);
+  };
+  const resetAll = () => doReset(afterData);
+  const resetDemo = (kind: "bakery" | "franchise") => loadSample(kind, afterData);
+
   // Lowest margin first; products without a margin (no recipe or price) on top,
   // since they need attention. "Order added" keeps the saved order.
   const shownProducts =
@@ -137,9 +146,7 @@ export default function ProductsClient({
   }
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
   const target = marginTarget(state);
-  const setTarget = (pct: number) => update((s) => ({ ...s, targetMarginPct: pct }));
   const franchise = isFranchise(state);
-  const setBusinessType = (t: BusinessType) => update((s) => ({ ...s, businessType: t }));
   // Prices used for costing (HQ's supply price where it applies).
   const costIngredients = effectiveIngredients(state);
   // Outliers (probable typing mistakes) are listed under "Check these products" instead.
@@ -169,62 +176,6 @@ export default function ProductsClient({
     return id;
   }
 
-  /** Wipe everything: all products and ingredients (saved as empty, so the
-   *  starting menu does not come back on reload) and any advice on screen
-   *  (advice is never saved; remounting the tab forgets it). */
-  async function resetAll() {
-    const ok = await ask({
-      title: t("pc.resetTitle"),
-      body: t("pc.resetBody"),
-      confirmLabel: t("pc.resetYes"),
-      cancelLabel: t("common.cancel"),
-      tone: "danger",
-    });
-    if (!ok) return;
-    // The healthy margin target and business type are settings, not data: keep them.
-    update((s): CostingState => ({
-      version: 1,
-      products: [],
-      ingredients: [],
-      targetMarginPct: s.targetMarginPct,
-      businessType: s.businessType,
-    }));
-    clearDraft();
-    setEditing(undefined);
-    setExpanded(null);
-    setAdviceKey((k) => k + 1);
-  }
-
-  /** "Load sample data" (header: the sample for the chosen business type)
-   *  and the footer links. Asks first only when the user has their own
-   *  products or ingredients (anything not from a sample menu), since those
-   *  would be replaced. The franchise sample also switches to franchise mode. */
-  async function resetDemo(kind: "bakery" | "franchise") {
-    if (!state) return;
-    const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
-    const sampleName = t(kind === "franchise" ? "pc.sampleFranchise" : "pc.sampleBakery");
-    if (
-      ownData &&
-      !(await ask({
-        title: t("pc.sampleTitle"),
-        body: t("pc.sampleBody", { name: sampleName }),
-        confirmLabel: t("pc.sampleYes"),
-        cancelLabel: t("common.cancel"),
-        tone: "danger",
-      }))
-    )
-      return;
-    update((s) =>
-      kind === "franchise"
-        ? { ...franchiseDemoState(), targetMarginPct: s.targetMarginPct }
-        : { ...demoState(), targetMarginPct: s.targetMarginPct, businessType: s.businessType },
-    );
-    clearDraft();
-    setEditing(undefined);
-    setExpanded(null);
-    setAdviceKey((k) => k + 1);
-  }
-
   return (
     <Shell
       action={
@@ -233,18 +184,11 @@ export default function ProductsClient({
         </button>
       }
     >
-      {/* Settings: business type (also asked on first visit, on Home). */}
-      <section className="mb-6 flex flex-col gap-2" aria-labelledby="business-type-label">
-        <p id="business-type-label" className="field-label">
-          {t("pc.bizType")}
-        </p>
-        <BusinessTypePicker value={state.businessType ?? "sme"} onChange={setBusinessType} labelledBy="business-type-label" />
-        {franchise ? (
+      {franchise && (
+        <div className="mb-6">
           <HqNote />
-        ) : (
-          <p className="text-xs text-muted">{t("pc.smeNote")}</p>
-        )}
-      </section>
+        </div>
+      )}
 
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi accent="brown" label={t("pc.kpiProducts")} value={String(state.products.length)} />
@@ -316,7 +260,12 @@ export default function ProductsClient({
                 <CostBarLegend target={target} />
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <TargetSetting value={target} onChange={setTarget} />
+                <p className="pb-2 text-sm text-muted">
+                  {t("pc.targetLine", { target })} ·{" "}
+                  <Link href="/settings" className="text-action">
+                    {t("pc.changeInSettings")}
+                  </Link>
+                </p>
                 <button type="button" onClick={() => setEditing(null)} className="btn btn-primary">
                   {t("pc.addProduct")}
                 </button>
@@ -529,7 +478,6 @@ export default function ProductsClient({
             costings={costings}
             markets={markets}
             target={target}
-            onTargetChange={setTarget}
             onApplyPrice={(id, price) => update((s) => applySellingPrice(s, id, price))}
           />
         )}

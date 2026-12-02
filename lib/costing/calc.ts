@@ -390,12 +390,13 @@ function cutToReach(price: number, cost: number, biggest: BiggestIngredient | nu
 export function pricingOptions(
   input: { sellingPrice: number; costPerItem: number; biggest: BiggestIngredient | null },
   targetPct: number,
+  step: number = 0.1,
 ): PricingOptions | null {
   const { sellingPrice: sp, costPerItem: cost, biggest } = input;
   const m = marginPct(sp, cost);
   if (m === null || m >= targetPct) return null;
 
-  const p = priceForTargetMargin(cost, targetPct);
+  const p = priceForTargetMargin(cost, targetPct, step);
   const price: PriceOption | null =
     p === null
       ? null
@@ -422,8 +423,12 @@ export function pricingOptions(
   let combined: CombinedOption | null = null;
   const priceOk = price !== null && !price.large;
   if (!priceOk && !costOpt?.reasonable && biggest) {
-    // At most +10%, rounded DOWN to the RM 0.10 (float noise removed).
-    const np = Math.max(sp, Math.floor(Math.round(sp * (1 + COMBINED_MAX_INCREASE_PCT / 100) * 1000) / 100) / 10);
+    // At most +10%, rounded DOWN to the rounding step (float noise removed).
+    const stepSen = Math.round(step * 100);
+    const np = Math.max(
+      sp,
+      (Math.floor(Math.round(sp * (1 + COMBINED_MAX_INCREASE_PCT / 100) * 10000) / (stepSen * 100)) * stepSen) / 100,
+    );
     const c2 = cutToReach(np, cost, biggest, targetPct);
     if (c2) {
       combined = {
@@ -449,20 +454,22 @@ export function pricingOptions(
 }
 
 /** pricingOptions for a costed product. */
-export function pricingOptionsFor(c: ProductCosting, targetPct: number): PricingOptions | null {
+export function pricingOptionsFor(c: ProductCosting, targetPct: number, step: number = 0.1): PricingOptions | null {
   return pricingOptions(
     { sellingPrice: c.sellingPrice, costPerItem: c.costPerItem, biggest: biggestIngredient(c) },
     targetPct,
+    step,
   );
 }
 
-/** Lowest selling price (rounded up to the next RM 0.10) that reaches the
- *  target gross margin. Null if the target is not below 100%. */
-export function priceForTargetMargin(costPerItem: number, targetPct: number): number | null {
+/** Lowest selling price (rounded up to the next `step`, RM 0.10 or RM 0.50)
+ *  that reaches the target gross margin. Null if the target is not below 100%. */
+export function priceForTargetMargin(costPerItem: number, targetPct: number, step: number = 0.1): number | null {
   if (!(targetPct < 100) || !(costPerItem >= 0)) return null;
   const exact = costPerItem / (1 - targetPct / 100);
-  // Round up in sen to avoid floating-point noise such as 2.3000000004 -> 2.40.
-  return Math.ceil(Math.round(exact * 10000) / 1000) / 10;
+  // Work in sen and round up, to avoid floating-point noise such as 2.3000000004 -> 2.40.
+  const stepSen = Math.round(step * 100);
+  return (Math.ceil(Math.round(exact * 10000) / (stepSen * 100)) * stepSen) / 100;
 }
 
 // ---------------------------------------------------------------------------
@@ -634,11 +641,12 @@ export function raiseCheck(
   rawById: Map<string, Ingredient>,
   marketByGroup: Map<string, MarketRef>,
   targetPct: number,
+  step: number = 0.1,
 ): RaiseCheck | null {
   if (!isFullyCosted(c)) return null;
   const margin = c.marginPct as number;
   const rrp = typeof product.hqRecommendedPrice === "number" && product.hqRecommendedPrice > 0 ? product.hqRecommendedPrice : null;
-  const priceNeeded = margin >= targetPct ? null : priceForTargetMargin(c.costPerItem, targetPct);
+  const priceNeeded = margin >= targetPct ? null : priceForTargetMargin(c.costPerItem, targetPct, step);
 
   let weight = 0;
   let weighted = 0;
