@@ -13,7 +13,7 @@ import {
   monthlyGross,
   priceForTargetMargin,
 } from "@/lib/costing/calc";
-import { roundingStep } from "@/lib/costing/settings";
+import { notifyOn, pricingTarget, roundingStep, pricingStrategy } from "@/lib/costing/settings";
 import { newId, useCostingState } from "@/lib/costing/store";
 import { CATEGORIES, type Category, type Ingredient, type MarketRef, type Product } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -73,6 +73,8 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   const target = marginTarget(state);
   const warn = warnPoints(state);
   const step = roundingStep(state);
+  const pTarget = pricingTarget(state, target);
+  const cushion = pricingStrategy(state) === "cushion";
   const franchise = isFranchise(state);
   const costings = costAll(state);
   const costingById = new Map(costings.map((c) => [c.productId, c]));
@@ -366,12 +368,12 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
               {sc.hasRecipe && sc.complete && sc.marginPct !== null && (
                 (() => {
                   const below = sc.marginPct < target;
-                  const sug = priceForTargetMargin(sc.costPerItem, target, step);
+                  const sug = priceForTargetMargin(sc.costPerItem, pTarget, step);
                   const sp = sug === null ? sc.sellingPrice : Math.max(sc.sellingPrice, sug);
                   return (
                     <p className={`mt-3.5 rounded-r-lg border-l-4 bg-cream px-3.5 py-2.5 text-[14.5px] ${below ? "border-l-loss" : "border-l-gain"}`}>
                       {below
-                        ? t("mc.sugBelow", { target, price: rm(sp), diff: rm(sp - sc.sellingPrice) })
+                        ? t("mc.sugBelow", { target: pTarget, price: rm(sp), diff: rm(sp - sc.sellingPrice) }) + (cushion ? ` ${t("mc.cushionNote")}` : "")
                         : t("mc.sugOk", { target, price: rm(sc.sellingPrice) })}
                     </p>
                   );
@@ -406,7 +408,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
             // Edit form and "Use market price": say what the new price does to margins.
             const change = priceChangeFor(state, i);
             saveIngredient(i);
-            if (change) setPriceChange(change);
+            if (change && notifyOn(state, "ingCost")) setPriceChange(change);
           }}
           onDelete={async (id) => {
             const ing = state.ingredients.find((i) => i.id === id);

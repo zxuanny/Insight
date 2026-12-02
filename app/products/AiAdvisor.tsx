@@ -20,7 +20,7 @@ import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
 import MarginPill from "../ui/MarginPill";
 import PriorityPill from "../ui/PriorityPill";
 import ProductIcon from "../ui/ProductIcon";
-import { roundingStep, warnPoints } from "@/lib/costing/settings";
+import { pricingTarget, roundingStep, warnPoints } from "@/lib/costing/settings";
 import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import {
   buildAnalyzeRequest,
@@ -46,7 +46,7 @@ type Money = { price: number; cost: number; profit: number; margin: number | nul
 
 /** Everything a product card shows as numbers. All of it is plain arithmetic
  *  on the saved costing (calc.ts); the AI only adds words around it. */
-function numbersFor(c: ProductCosting, target: number, step: number) {
+function numbersFor(c: ProductCosting, target: number, step: number, priceTarget: number) {
   const cur: Money = { price: c.sellingPrice, cost: c.costPerItem, profit: c.grossProfit, margin: c.marginPct };
   const below = c.marginPct !== null && c.marginPct < target;
   // Ingredients (packaging left out) by cost per item, biggest first.
@@ -57,7 +57,7 @@ function numbersFor(c: ProductCosting, target: number, step: number) {
   const top = parts[0] ?? null;
   const saving = top ? (top.perItem * SAVING_PCT) / 100 : 0;
   const reach = (cost: number) => {
-    const p = priceForTargetMargin(cost, target, step);
+    const p = priceForTargetMargin(cost, priceTarget, step);
     return below && p !== null ? Math.max(c.sellingPrice, p) : c.sellingPrice;
   };
   const money = (price: number, cost: number): Money => ({
@@ -183,6 +183,7 @@ export default function AiAdvisor({
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const step = roundingStep(state);
+  const pTarget = pricingTarget(state, target);
   const validTarget = isValidTarget(target);
   // Only fully costed products are analysed, like the average/highest/lowest.
   const { counted: priced, notCounted } = marginSummary(costings);
@@ -197,7 +198,7 @@ export default function AiAdvisor({
     setResult(null);
     setStale(false);
     try {
-      const body = buildAnalyzeRequest(state, priced, markets, language, target, step);
+      const body = buildAnalyzeRequest(state, priced, markets, language, target, step, pTarget);
       setResult(await requestAnalysis(body, t));
     } catch {
       setResult({ ok: false, error: "bad_request", message: t("ai.msgPrepare"), local: true });
@@ -431,7 +432,7 @@ export default function AiAdvisor({
           <div className="flex flex-col gap-[18px]">
             {shown.map((c) => {
               const pr = prioOf(c);
-              const n = numbersFor(c, target, step);
+              const n = numbersFor(c, target, step, pTarget);
               const ai = aiById.get(c.productId);
               const weekly = weeklyOf(c.productId);
               const margin = c.marginPct as number;

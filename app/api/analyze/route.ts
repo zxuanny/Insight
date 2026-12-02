@@ -121,6 +121,7 @@ function parseRequest(body: unknown): AnalyzeRequest | null {
     language: b.language,
     targetMarginPct: b.targetMarginPct,
     roundingStep: b.roundingStep === 0.5 ? 0.5 : 0.1,
+    priceTargetPct: isNum(b.priceTargetPct) && b.priceTargetPct > 0 && b.priceTargetPct < 95 ? b.priceTargetPct : b.targetMarginPct,
     products,
     ...(b.businessType === "franchise" ? { businessType: "franchise" as const } : {}),
   };
@@ -156,7 +157,7 @@ function weakestThree(req: AnalyzeRequest) {
     .sort((a, b) => (a.marginPct as number) - (b.marginPct as number))
     .slice(0, 3)
     .map((p) => {
-      const suggested = priceForTargetMargin(p.costPerItem, req.targetMarginPct, req.roundingStep ?? 0.1);
+      const suggested = priceForTargetMargin(p.costPerItem, req.priceTargetPct ?? req.targetMarginPct, req.roundingStep ?? 0.1);
       const alreadyAtTarget = (p.marginPct as number) >= req.targetMarginPct;
       return {
         input: p,
