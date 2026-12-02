@@ -99,8 +99,15 @@ export type LineCosting = {
   isPackaging: boolean;
   /** Cost of this line for the whole batch, or null if it can't be costed. */
   cost: number | null;
-  error?: string;
+  /** Why this line can't be costed; the page turns the code into text. */
+  error?: LineError;
 };
+
+export type LineError =
+  | { code: "deleted" }
+  | { code: "negative" }
+  | { code: "pack" }
+  | { code: "convert"; from: string; to: string };
 
 export type ProductCosting = {
   productId: string;
@@ -130,13 +137,13 @@ export function lineCost(line: RecipeLine, ing: Ingredient | undefined): LineCos
     unit: line.unit,
     isPackaging: !!ing?.isPackaging,
   };
-  if (!ing) return { ...base, cost: null, error: "Ingredient no longer exists" };
-  if (!(line.quantity >= 0)) return { ...base, cost: null, error: "Quantity must be 0 or more" };
+  if (!ing) return { ...base, cost: null, error: { code: "deleted" } };
+  if (!(line.quantity >= 0)) return { ...base, cost: null, error: { code: "negative" } };
   const perBase = pricePerBaseUnit(ing);
-  if (perBase === null) return { ...base, cost: null, error: "Ingredient pack size must be above 0" };
+  if (perBase === null) return { ...base, cost: null, error: { code: "pack" } };
   const qtyInPackUnit = convert(line.quantity, line.unit, ing.packUnit);
   if (qtyInPackUnit === null) {
-    return { ...base, cost: null, error: `Can't convert ${line.unit} to ${ing.packUnit}` };
+    return { ...base, cost: null, error: { code: "convert", from: line.unit, to: ing.packUnit } };
   }
   const qtyBase = line.quantity * UNIT_INFO[line.unit].toBase;
   return { ...base, cost: qtyBase * perBase };

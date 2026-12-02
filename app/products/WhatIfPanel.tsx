@@ -4,6 +4,7 @@ import { useState } from "react";
 import { changedPrice, effectiveIngredients, marginTarget, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
 import { parseNum, pct, rm, rmOrLoss, round2 } from "./format";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const PRESETS = [-10, 5, 10, 20, 30];
@@ -17,11 +18,12 @@ const shownDelta = (before: number, after: number) => round2(round2(after) - rou
 
 /** "+RM 0.12 per item" / "−RM 0.12 per item". `delta` is already rounded. */
 function ProfitDelta({ delta }: { delta: number }) {
+  const { t } = useI18n();
   const r = delta;
-  if (r === 0) return <span className="text-xs text-muted">no change per item</span>;
+  if (r === 0) return <span className="text-xs text-muted">{t("whatif.noChangePerItem")}</span>;
   return (
     <span className={`text-xs font-semibold ${r < 0 ? "text-loss" : "text-gain"}`}>
-      {r < 0 ? "−" : "+"}RM {Math.abs(r).toFixed(2)} per item
+      {t("whatif.deltaPerItem", { sign: r < 0 ? "−" : "+", amount: Math.abs(r).toFixed(2) })}
     </span>
   );
 }
@@ -31,10 +33,11 @@ const clamp = (m: number | null) => (m === null ? 0 : Math.min(Math.max(m, 0), 1
 /** "Now" and "After" margins as two bars on the same 0–100% scale, with the
  *  target margin marked. */
 function MarginPair({ before, after, target }: { before: number | null; after: number | null; target: number }) {
+  const { t } = useI18n();
   const rows = [
-    { key: "Now", value: before, bar: "bg-line-strong", text: "text-muted" },
+    { key: t("whatif.now"), value: before, bar: "bg-line-strong", text: "text-muted" },
     {
-      key: "After",
+      key: t("whatif.after"),
       value: after,
       bar: after !== null && after < target ? "bg-rise" : "bg-gain",
       text: after !== null && after < target ? "font-semibold text-loss" : "font-semibold text-gain",
@@ -44,11 +47,11 @@ function MarginPair({ before, after, target }: { before: number | null; after: n
     <div
       className="relative flex flex-col gap-1.5"
       role="img"
-      aria-label={`Margin now ${pct(before)}, after the change ${pct(after)}. Target ${target}%.`}
+      aria-label={t("whatif.marginAria", { before: pct(before), after: pct(after), target })}
     >
       {rows.map((r) => (
         <div key={r.key} className="flex items-center gap-2 text-xs" aria-hidden="true">
-          <span className="w-9 shrink-0 text-muted">{r.key}</span>
+          <span className="w-12 shrink-0 text-muted">{r.key}</span>
           <div className="relative h-2.5 flex-1 rounded-full bg-cream">
             <div className={`smooth-width h-full rounded-full ${r.bar}`} style={{ width: `${clamp(r.value)}%` }} />
             <div className="absolute -top-1 -bottom-1 w-px bg-ink/60" style={{ left: `${target}%` }} />
@@ -61,15 +64,16 @@ function MarginPair({ before, after, target }: { before: number | null; after: n
 }
 
 function PtsChip({ pts }: { pts: number | null }) {
+  const { t } = useI18n();
   if (pts === null) return <span className="text-muted">—</span>;
   const r = Math.round(pts * 10) / 10;
-  if (r === 0) return <span className="chip bg-cream text-muted">no change</span>;
+  if (r === 0) return <span className="chip bg-cream text-muted">{t("common.noChange")}</span>;
   const down = r < 0;
   return (
     <span className={`chip text-xs ${down ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain"}`}>
       <span aria-hidden="true">{down ? "▼ " : "▲ "}</span>
-      <span className="sr-only">{down ? "down " : "up "}</span>
-      {Math.abs(r).toFixed(1)} percentage points
+      <span className="sr-only">{down ? t("common.down") : t("common.up")} </span>
+      {t("whatif.pts", { n: Math.abs(r).toFixed(1) })}
     </span>
   );
 }
@@ -82,6 +86,7 @@ export default function WhatIfPanel({
   /** Save the changed price as the ingredient's new purchase price. */
   onApply?: (ingredientId: string, pct: number) => void;
 }) {
+  const { t } = useI18n();
   // Confirm, save, then a success message (same flow as Pricing advice "Apply").
   const { message: applied, run: confirmApply, dialog } = useConfirmApply();
   // At the price used for costing: HQ's supply price where it applies (franchise).
@@ -102,20 +107,20 @@ export default function WhatIfPanel({
   const sliderValue = Math.min(Math.max(Math.round(change ?? 0), SLIDER_MIN), SLIDER_MAX);
 
   if (used.length === 0) {
-    return <p className="text-sm text-muted">Add products with recipes to try a what-if.</p>;
+    return <p className="text-sm text-muted">{t("whatif.empty")}</p>;
   }
 
   return (
     <div className="flex flex-col gap-5">
       <div className="card flex flex-wrap items-end gap-4 p-5">
         <label className="field-label">
-          If the price of
+          {t("whatif.ifPrice")}
           <select className="field" value={selected?.id} onChange={(e) => setIngredientId(e.target.value)}>
             {used.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
         </label>
         <label className="field-label">
-          changes by (%)
+          {t("whatif.changesBy")}
           <input
             className="field w-24 text-right"
             inputMode="decimal"
@@ -126,7 +131,7 @@ export default function WhatIfPanel({
           />
         </label>
         <div className="field-label min-w-[12rem] flex-1 sm:max-w-xs">
-          <span id="whatif-slider-label">Drag to try a change</span>
+          <span id="whatif-slider-label">{t("whatif.drag")}</span>
           <input
             type="range"
             min={SLIDER_MIN}
@@ -144,7 +149,7 @@ export default function WhatIfPanel({
             <span>+{SLIDER_MAX}%</span>
           </span>
         </div>
-        <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label="Quick picks">
+        <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label={t("whatif.quick")}>
           {PRESETS.map((p) => (
             <button
               key={p}
@@ -161,8 +166,8 @@ export default function WhatIfPanel({
 
       {!validChange ? (
         <p id="whatif-pct-error" className="text-sm text-loss" role="alert">
-          {pctStr.trim() === "" ? "The change is empty. " : change === null ? "The change must be a number. " : ""}
-          Enter a change between −99% and +1000%. Nothing is saved.
+          {pctStr.trim() === "" ? `${t("whatif.errEmpty")} ` : change === null ? `${t("whatif.errNan")} ` : ""}
+          {t("whatif.errRange")}
         </p>
       ) : (
         <>
@@ -170,9 +175,12 @@ export default function WhatIfPanel({
             <p>
               {selected.name}: {rm(selected.purchasePrice)} →{" "}
               <strong className="font-semibold">{rm(changedPrice(selected.purchasePrice, change as number))}</strong>{" "}
-              per {selected.packSize} {selected.packUnit}. Affects {rows.length} of {state.products.length} product
-              {state.products.length === 1 ? "" : "s"}.{" "}
-              <span className="text-sm text-muted">Your saved prices are not changed.</span>
+              {t("whatif.per", { size: selected.packSize, unit: selected.packUnit })}.{" "}
+              {t(state.products.length === 1 ? "whatif.affects.one" : "whatif.affects.other", {
+                n: rows.length,
+                total: state.products.length,
+              })}{" "}
+              <span className="text-sm text-muted">{t("whatif.notChanged")}</span>
               {onApply && change !== 0 && (
                 <button
                   type="button"
@@ -180,21 +188,21 @@ export default function WhatIfPanel({
                     const newPrice = rm(Math.round(changedPrice(selected.purchasePrice, change as number) * 100) / 100);
                     void confirmApply(
                       {
-                        title: `Save ${newPrice} as the new price of ${selected.name}?`,
-                        body: "This changes the cost of every product that uses it.",
-                        confirmLabel: "Save new price",
-                        cancelLabel: "Cancel",
+                        title: t("whatif.confirmTitle", { price: newPrice, name: selected.name }),
+                        body: t("whatif.confirmBody"),
+                        confirmLabel: t("whatif.confirmYes"),
+                        cancelLabel: t("common.cancel"),
                       },
                       () => {
                         onApply(selected.id, change as number);
                         setPctStr("0");
                       },
-                      `${selected.name} is now ${newPrice} per ${selected.packSize} ${selected.packUnit}. All products are re-costed.`,
+                      t("whatif.success", { name: selected.name, price: newPrice, size: selected.packSize, unit: selected.packUnit }),
                     );
                   }}
                   className="btn btn-sm ml-2 align-baseline"
                 >
-                  Use this price
+                  {t("whatif.use")}
                 </button>
               )}
             </p>
@@ -206,20 +214,20 @@ export default function WhatIfPanel({
                 <div>
                   <p className="font-semibold">{r.name}</p>
                   <p className="mt-0.5 text-sm text-muted">
-                    Cost per item {rm(r.before.costPerItem)} → <span className="text-ink">{rm(r.after.costPerItem)}</span>{" "}
+                    {t("whatif.costPerItem")} {rm(r.before.costPerItem)} → <span className="text-ink">{rm(r.after.costPerItem)}</span>{" "}
                     <span className="text-xs">
                       {(() => {
                         const d = shownDelta(r.before.costPerItem, r.after.costPerItem);
-                        return d === 0 ? "(no change)" : `(${d > 0 ? "+" : "−"}${rm(Math.abs(d))})`;
+                        return d === 0 ? `(${t("common.noChange")})` : `(${d > 0 ? "+" : "−"}${rm(Math.abs(d))})`;
                       })()}
                     </span>
                   </p>
                 </div>
                 <div className="text-sm">
-                  <p className="text-xs text-muted">Profit per item</p>
+                  <p className="text-xs text-muted">{t("whatif.profitPerItem")}</p>
                   <p>
-                    {rmOrLoss(r.before.grossProfit)} →{" "}
-                    <span className={`font-semibold ${r.after.grossProfit < 0 ? "text-loss" : ""}`}>{rmOrLoss(r.after.grossProfit)}</span>
+                    {rmOrLoss(r.before.grossProfit, t)} →{" "}
+                    <span className={`font-semibold ${r.after.grossProfit < 0 ? "text-loss" : ""}`}>{rmOrLoss(r.after.grossProfit, t)}</span>
                   </p>
                   <ProfitDelta delta={shownDelta(r.before.grossProfit, r.after.grossProfit)} />
                 </div>
@@ -232,7 +240,7 @@ export default function WhatIfPanel({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted">Bars show margin from 0 to 100%. The thin line marks {target}%.</p>
+          <p className="text-xs text-muted">{t("whatif.legend", { target })}</p>
         </>
       )}
       {dialog}

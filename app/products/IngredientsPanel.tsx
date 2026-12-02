@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { compareWithMarket, convert, effectiveIngredient, hqVsMarket, usesHqPrice } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type MarketRef, type Unit } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { packLabel, parseNum, positiveProblem, rm, shortDate, unitPriceLabel } from "./format";
 
 type Draft = {
@@ -32,16 +33,17 @@ function IngredientForm({
   onSave: (d: Omit<Ingredient, "id"> & { id?: string }) => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const [d, setD] = useState<Draft>(initial);
   const price = parseNum(d.price);
   const size = parseNum(d.packSize);
-  const priceProblem = positiveProblem(d.price, "Pack price");
-  const sizeProblem = positiveProblem(d.packSize, "Pack size");
-  const hqProblem = franchise && d.hq.trim() !== "" ? positiveProblem(d.hq, "HQ supply price") : null;
+  const priceProblem = positiveProblem(d.price, t("ing.packPrice"), t);
+  const sizeProblem = positiveProblem(d.packSize, t("ing.packSize"), t);
+  const hqProblem = franchise && d.hq.trim() !== "" ? positiveProblem(d.hq, t("ing.hqLabel"), t) : null;
   // Why Save is disabled, once the form has been edited. Save stays disabled
   // while any of these remain, so an empty, 0 or negative value is never saved.
   const problems: string[] = [];
-  if (d.name.trim() === "") problems.push("Enter a name.");
+  if (d.name.trim() === "") problems.push(t("ing.enterName"));
   if (priceProblem) problems.push(priceProblem);
   if (sizeProblem) problems.push(sizeProblem);
   if (hqProblem) problems.push(hqProblem);
@@ -50,14 +52,14 @@ function IngredientForm({
 
   return (
     <div className="card p-5 sm:p-6">
-      <h3 className="section-title mb-4">{d.id ? `Edit ${initial.name}` : "New ingredient or packaging"}</h3>
+      <h3 className="section-title mb-4">{d.id ? t("ing.editTitle", { name: initial.name }) : t("ing.newTitle")}</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <label className="field-label col-span-2">
-          Name
-          <input className="field" value={d.name} maxLength={60} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Butter" />
+          {t("ing.name")}
+          <input className="field" value={d.name} maxLength={60} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder={t("ing.namePh")} />
         </label>
         <label className="field-label">
-          You pay (RM)
+          {t("ing.youPay")}
           <input
             className="field"
             inputMode="decimal"
@@ -67,7 +69,7 @@ function IngredientForm({
           />
         </label>
         <label className="field-label">
-          Pack size
+          {t("ing.packSize")}
           <input
             className="field"
             inputMode="decimal"
@@ -78,7 +80,7 @@ function IngredientForm({
         </label>
         {franchise && (
           <label className="field-label col-span-2 sm:col-span-1">
-            HQ supply price (RM per pack, optional)
+            {t("ing.hqPrice")}
             <input
               className="field"
               inputMode="decimal"
@@ -86,23 +88,23 @@ function IngredientForm({
               aria-invalid={!!hqProblem}
               aria-describedby="hq-price-help"
               onChange={(e) => setD({ ...d, hq: e.target.value })}
-              placeholder="if HQ supplies it"
+              placeholder={t("ing.hqPh")}
             />
             <span id="hq-price-help" className="font-normal">
-              When set, this is your cost for this item.
+              {t("ing.hqHelp")}
             </span>
           </label>
         )}
         <label className="field-label">
-          Unit
+          {t("ing.unit")}
           <select className="field" value={d.packUnit} onChange={(e) => setD({ ...d, packUnit: e.target.value as Unit })}>
             {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </label>
         <label className="field-label col-span-2 sm:col-span-3">
-          Compare with market price (PriceCatcher)
+          {t("ing.compare")}
           <select className="field" value={d.marketGroup} onChange={(e) => setD({ ...d, marketGroup: e.target.value })}>
-            <option value="">No market match</option>
+            <option value="">{t("ing.noMatch")}</option>
             {markets.map((m) => (
               <option key={m.group} value={m.group}>{m.name} ({m.unitLabel})</option>
             ))}
@@ -110,7 +112,7 @@ function IngredientForm({
         </label>
         <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-crust" checked={d.isPackaging} onChange={(e) => setD({ ...d, isPackaging: e.target.checked })} />
-          Packaging (box, bag, cup…)
+          {t("ing.packaging")}
         </label>
       </div>
       {touched && problems.length > 0 && (
@@ -120,7 +122,7 @@ function IngredientForm({
       )}
       <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <button type="button" onClick={onCancel} className="btn">
-          Cancel
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -139,7 +141,7 @@ function IngredientForm({
           }
           className="btn btn-primary"
         >
-          Save
+          {t("common.save")}
         </button>
       </div>
     </div>
@@ -158,8 +160,9 @@ function MarketCell({
   /** Franchise, HQ-supplied: compare HQ's price; no "Use market price". */
   fromHq: boolean;
 }) {
+  const { t, lang } = useI18n();
   if (!ing.marketGroup) return <span className="text-muted">—</span>;
-  if (!market) return <span className="text-xs text-muted">No current market price</span>;
+  if (!market) return <span className="text-xs text-muted">{t("ing.noMarket")}</span>;
   if (fromHq) {
     const hq = hqVsMarket(ing, market);
     const r = hq === null ? null : Math.round(hq);
@@ -167,13 +170,13 @@ function MarketCell({
       <div className="flex flex-col items-start gap-1">
         <span>
           {rm(market.price)} / {market.unitLabel}
-          {market.asOf && <span className="text-xs text-muted"> · {shortDate(market.asOf)}</span>}
+          {market.asOf && <span className="text-xs text-muted"> · {shortDate(market.asOf, lang)}</span>}
         </span>
         {r !== null && (
           <span className={`text-xs ${r > 0 ? "text-loss" : r < 0 ? "text-gain" : "text-muted"}`}>
             {r === 0
-              ? `HQ charges about the market price for ${ing.name.toLowerCase()}`
-              : `HQ charges ${Math.abs(r)}% ${r > 0 ? "more" : "less"} than the market for ${ing.name.toLowerCase()}`}
+              ? t("ing.hqSame", { name: ing.name.toLowerCase() })
+              : t(r > 0 ? "ing.hqMore" : "ing.hqLess", { n: Math.abs(r), name: ing.name.toLowerCase() })}
           </span>
         )}
       </div>
@@ -189,19 +192,19 @@ function MarketCell({
     <div className="flex flex-col items-start gap-1">
       <span>
         {rm(market.price)} / {market.unitLabel}
-        {market.asOf && <span className="text-xs text-muted"> · {shortDate(market.asOf)}</span>}
+        {market.asOf && <span className="text-xs text-muted"> · {shortDate(market.asOf, lang)}</span>}
       </span>
       {diff !== null && Math.abs(diff) >= 0.05 && (
         <span className={`text-xs ${diff > 0 ? "text-loss" : "text-gain"}`}>
-          You pay {Math.abs(diff).toFixed(1)}% {diff > 0 ? "more" : "less"} than market
+          {t(diff > 0 ? "ing.youMore" : "ing.youLess", { n: Math.abs(diff).toFixed(1) })}
         </span>
       )}
       {convertible ? (
         <button type="button" onClick={() => onUse(market)} disabled={same} className="btn btn-sm">
-          {same ? "Using market price" : "Use market price"}
+          {same ? t("ing.usingMarket") : t("ing.useMarket")}
         </button>
       ) : (
-        <span className="text-xs text-muted">Unit {market.unitLabel} doesn’t match {ing.packUnit}</span>
+        <span className="text-xs text-muted">{t("ing.unitMismatch", { market: market.unitLabel, unit: ing.packUnit })}</span>
       )}
     </div>
   );
@@ -224,6 +227,7 @@ export default function IngredientsPanel({
   /** Franchise outlet: HQ supply prices are shown, edited and used as cost. */
   franchise?: boolean;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState<Draft | null>(null);
   // Ingredient whose Delete was tapped while it is still used in recipes.
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -254,16 +258,15 @@ export default function IngredientsPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl text-sm text-muted">
-          What you pay per pack. Market prices are only for comparison. They never change your prices unless you
-          click “Use market price”.
-          {franchise && " Items with an HQ supply price are costed at HQ’s price and compared with the market."}
+          {t("ing.intro")}
+          {franchise && ` ${t("ing.introHq")}`}
         </p>
         <button
           type="button"
           onClick={() => setEditing({ name: "", price: "", packSize: "", packUnit: "g", isPackaging: false, marketGroup: "", hq: "" })}
           className="btn btn-primary"
         >
-          Add ingredient
+          {t("ing.add")}
         </button>
       </div>
 
@@ -282,13 +285,13 @@ export default function IngredientsPanel({
         <table className="ledger md:min-w-[760px]">
           <thead>
             <tr>
-              <th scope="col">Ingredient</th>
-              <th scope="col" className="num hidden md:table-cell">You pay</th>
-              <th scope="col" className="num hidden md:table-cell">Unit cost</th>
-              <th scope="col" className="hidden md:table-cell">Market price</th>
-              <th scope="col" className="hidden md:table-cell">Used in</th>
+              <th scope="col">{t("ing.colIngredient")}</th>
+              <th scope="col" className="num hidden md:table-cell">{t("ing.colPay")}</th>
+              <th scope="col" className="num hidden md:table-cell">{t("ing.colUnit")}</th>
+              <th scope="col" className="hidden md:table-cell">{t("ing.colMarket")}</th>
+              <th scope="col" className="hidden md:table-cell">{t("ing.colUsed")}</th>
               <th scope="col">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("ing.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -303,20 +306,20 @@ export default function IngredientsPanel({
                   <td>
                     <span className="font-medium">{i.name}</span>
                     <span className="ml-2 inline-flex gap-1">
-                      {i.isPackaging && <Badge>Packaging</Badge>}
-                      {fromHq && <Badge>HQ supply</Badge>}
+                      {i.isPackaging && <Badge>{t("ing.badgePack")}</Badge>}
+                      {fromHq && <Badge>{t("ing.badgeHq")}</Badge>}
                     </span>
                     {/* Small screens: the other columns fold in here. */}
                     <span className="mt-1 block text-xs text-muted md:hidden">
-                      {fromHq && "HQ "}
+                      {fromHq && `${t("ing.hq")} `}
                       {rm(eff.purchasePrice)} / {packLabel(i.packSize, i.packUnit)} · {unitPriceLabel(eff)}
                     </span>
                     <span id={`used-${i.id}`} className="mt-0.5 block text-xs text-muted md:hidden">
-                      {usedBy.length === 0 ? "Not used in any product" : `Used in: ${usedBy.join(", ")}`}
+                      {usedBy.length === 0 ? t("ing.notUsed") : t("ing.usedIn", { names: usedBy.join(", ") })}
                     </span>
                     {blocked === i.id && usedBy.length > 0 && (
                       <span role="alert" className="mt-1 block text-xs text-loss">
-                        Can’t delete {i.name}: it is used in {usedBy.join(", ")}. Remove it from those recipes first.
+                        {t("ing.cantDelete", { name: i.name, names: usedBy.join(", ") })}
                       </span>
                     )}
                     {i.marketGroup && (
@@ -326,7 +329,7 @@ export default function IngredientsPanel({
                     )}
                   </td>
                   <td className="num hidden md:table-cell">
-                    {fromHq && <span className="text-xs text-muted">HQ </span>}
+                    {fromHq && <span className="text-xs text-muted">{t("ing.hq")} </span>}
                     {rm(eff.purchasePrice)} / {packLabel(i.packSize, i.packUnit)}
                   </td>
                   <td className="num hidden text-muted md:table-cell">{unitPriceLabel(eff)}</td>
@@ -343,7 +346,7 @@ export default function IngredientsPanel({
                   </td>
                   <td className="num px-2 md:px-4">
                     <button type="button" onClick={() => setEditing(toDraft(i))} className="text-action px-1.5">
-                      Edit
+                      {t("common.edit")}
                     </button>
                     {/* Still tappable when in use (aria-disabled, not disabled), so a
                         tap explains why instead of doing nothing. */}
@@ -357,11 +360,11 @@ export default function IngredientsPanel({
                       }}
                       className={`text-action px-1.5 ${usedBy.length > 0 ? "cursor-not-allowed !text-muted opacity-55" : ""}`}
                     >
-                      Delete
+                      {t("common.delete")}
                     </button>
                     {blocked === i.id && usedBy.length > 0 && (
                       <span role="alert" className="mt-1 hidden max-w-[12rem] text-left text-xs text-loss md:block">
-                        Used in {usedBy.join(", ")}. Remove it from those recipes first.
+                        {t("ing.cantDeleteShort", { names: usedBy.join(", ") })}
                       </span>
                     )}
                   </td>
@@ -370,7 +373,7 @@ export default function IngredientsPanel({
             })}
             {sorted.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-muted">No ingredients yet.</td>
+                <td colSpan={6} className="py-6 text-center text-muted">{t("ing.none")}</td>
               </tr>
             )}
           </tbody>

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DEFAULT_LANG, isLang, translate, type Lang, type MessageKey, type Vars } from "./dictionary";
 
 const STORAGE_KEY = "lakulaba.lang";
@@ -50,12 +50,26 @@ function writeLang(next: Lang) {
 
 export type Translate = (key: MessageKey, vars?: Vars) => string;
 
-type I18n = { lang: Lang; setLang: (l: Lang) => void; t: Translate };
+/** Like t(), but `{name}` placeholders listed in `nodes` become React nodes
+ *  (e.g. a highlighted number inside a sentence). */
+export type Rich = (key: MessageKey, nodes: Record<string, ReactNode>, vars?: Vars) => ReactNode;
+
+type I18n = { lang: Lang; setLang: (l: Lang) => void; t: Translate; rich: Rich };
+
+function makeRich(lang: Lang): Rich {
+  return (key, nodes, vars) => {
+    const parts = translate(lang, key, vars).split(/\{(\w+)\}/);
+    return parts.map((part, i) =>
+      i % 2 === 1 && part in nodes ? <Fragment key={i}>{nodes[part]}</Fragment> : part,
+    );
+  };
+}
 
 const Ctx = createContext<I18n>({
   lang: DEFAULT_LANG,
   setLang: () => {},
   t: (key, vars) => translate(DEFAULT_LANG, key, vars),
+  rich: makeRich(DEFAULT_LANG),
 });
 
 /** One language for the whole app, saved in localStorage. */
@@ -65,7 +79,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang === "ms" ? "ms" : "en";
   }, [lang]);
-  const value = useMemo(() => ({ lang, setLang: writeLang, t }), [lang, t]);
+  const value = useMemo(() => ({ lang, setLang: writeLang, t, rich: makeRich(lang) }), [lang, t]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

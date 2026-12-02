@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { BusinessType } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { BusinessTypePicker } from "./BusinessType";
 
 const KEY = "lakulaba.firstVisitNote.dismissed";
@@ -15,19 +16,8 @@ function wasDismissed(): boolean {
   }
 }
 
-const EXAMPLE = {
-  bakery: {
-    en: "This is an example bakery so you can explore.",
-    ms: "Ini contoh kedai roti supaya anda boleh mencuba.",
-  },
-  franchise: {
-    en: "This is an example franchise outlet so you can explore.",
-    ms: "Ini contoh outlet francais supaya anda boleh mencuba.",
-  },
-} as const;
-
 /**
- * First visit on Home, English with a Bahasa Melayu line:
+ * First visit on Home, in the app language:
  *  - until a business type is chosen: "What kind of shop do you run?" with
  *    SME / franchise outlet buttons (also changeable later on Products);
  *  - while every product is still the untouched example and the note has not
@@ -47,6 +37,7 @@ export default function FirstVisitNote({
   businessType: BusinessType | undefined;
   onChooseType: (t: BusinessType) => void;
 }) {
+  const { t } = useI18n();
   const [dismissed, setDismissed] = useState(wasDismissed);
   const askType = businessType === undefined;
   const example = showExample && !dismissed;
@@ -63,41 +54,29 @@ export default function FirstVisitNote({
 
   return (
     <aside
-      aria-label="Welcome"
+      aria-label={t("first.welcome")}
       className="flex flex-col gap-3 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm"
     >
       {askType && (
         <div className="flex flex-col gap-2">
           <p id="first-type-label" className="font-semibold">
-            What kind of shop do you run? · <span lang="ms">Apakah jenis perniagaan anda?</span>
+            {t("first.askType")}
           </p>
           <BusinessTypePicker value={undefined} onChange={onChooseType} labelledBy="first-type-label" />
-          <p className="text-xs text-muted">
-            You can change this later on the Products page. ·{" "}
-            <span lang="ms">Anda boleh menukarnya kemudian di halaman Products.</span>
-          </p>
+          <p className="text-xs text-muted">{t("first.changeLater")}</p>
         </div>
       )}
       {example && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <p>
-              {EXAMPLE[exampleKind].en} Clear it on the{" "}
-              <Link href="/products" className="text-action text-sm">
-                Products page
-              </Link>{" "}
-              to add your own.
-            </p>
-            <p lang="ms" className="text-muted">
-              {EXAMPLE[exampleKind].ms} Kosongkan di{" "}
-              <Link href="/products" className="text-action text-sm">
-                halaman Products
-              </Link>{" "}
-              untuk tambah produk anda sendiri.
-            </p>
-          </div>
+          <p>
+            {t(exampleKind === "franchise" ? "first.exampleFranchise" : "first.exampleBakery")} {t("first.clearPre")}{" "}
+            <Link href="/products" className="text-action text-sm">
+              {t("first.clearLink")}
+            </Link>{" "}
+            {t("first.clearPost")}
+          </p>
           <button type="button" onClick={dismiss} className="btn btn-sm">
-            Got it · Faham
+            {t("first.gotIt")}
           </button>
         </div>
       )}

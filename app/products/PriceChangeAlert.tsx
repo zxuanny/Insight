@@ -11,6 +11,7 @@ import {
   pricePerBaseUnit,
 } from "@/lib/costing/calc";
 import type { CostingState, Ingredient } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { packLabel, pct, rm } from "./format";
 
 export type PriceChange = {
@@ -88,6 +89,7 @@ export default function PriceChangeAlert({
   onDismiss: () => void;
   onAdvice: () => void;
 }) {
+  const { t } = useI18n();
   const { ingredient, from, to, direction, target, rows } = change;
   const fell = rows.filter((r) => r.crossedBelow);
   const rose = rows.filter((r) => r.crossedAbove);
@@ -110,20 +112,20 @@ export default function PriceChangeAlert({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 id="price-change-title" className="font-semibold">
-            {ingredient} price updated.
+            {t("alert.updated", { name: ingredient })}
           </h2>
           <p className={`mt-0.5 ${direction === "down" ? "text-gain-strong" : "text-muted"}`}>
             {from} → {to}
-            {direction === "down" ? " — cheaper, margins go up." : " — dearer, margins go down."}
+            {direction === "down" ? t("alert.cheaper") : t("alert.dearer")}
           </p>
         </div>
-        <button type="button" onClick={onDismiss} className="btn btn-sm" aria-label="Dismiss price update message">
-          Dismiss
+        <button type="button" onClick={onDismiss} className="btn btn-sm" aria-label={t("alert.dismissAria")}>
+          {t("common.dismiss")}
         </button>
       </div>
 
       {rows.length === 0 ? (
-        <p className="mt-2 text-muted">It is not used in any product yet.</p>
+        <p className="mt-2 text-muted">{t("alert.unused")}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-1">
           {rows.map((r) => (
@@ -132,8 +134,8 @@ export default function PriceChangeAlert({
               className={r.crossedBelow ? "font-semibold text-loss" : r.crossedAbove ? "font-semibold text-gain-strong" : ""}
             >
               {r.name} {pct(r.before)} → {pct(r.after)}
-              {r.crossedBelow && <> (now below {target}%)</>}
-              {r.crossedAbove && <> (now above {target}%)</>}
+              {r.crossedBelow && <> {t("alert.nowBelow", { target })}</>}
+              {r.crossedAbove && <> {t("alert.nowAbove", { target })}</>}
             </li>
           ))}
         </ul>
@@ -142,13 +144,13 @@ export default function PriceChangeAlert({
       {fell.length > 0 && (
         <p className="mt-2">
           <button type="button" onClick={onAdvice} className="text-action text-sm">
-            Get pricing advice →
+            {t("alert.getAdvice")}
           </button>
         </p>
       )}
       {fell.length === 0 && rose.length > 0 && (
         <p className="mt-2 text-gain-strong">
-          {rose.map((r) => r.name).join(", ")} now above {target}%.
+          {t("alert.roseNow", { names: rose.map((r) => r.name).join(", "), target })}
         </p>
       )}
     </section>

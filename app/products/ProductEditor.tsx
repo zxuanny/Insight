@@ -8,8 +8,9 @@ import {
   recipeUnitFor,
 } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type Product, type Unit } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { parseNum, pct, positiveProblem, rm, signedPctText } from "./format";
+import { lineErrorText, parseNum, pct, positiveProblem, rm, signedPctText } from "./format";
 import { clearDraft, loadDraft, saveDraft, type DraftLine, type ProductDraft } from "./productDraft";
 
 /** One recipe line costing more than this (for the whole batch) is probably
@@ -61,6 +62,7 @@ export default function ProductEditor({
   /** Save a new ingredient (from the recipe picker) and return its id. */
   onCreateIngredient: (i: Omit<Ingredient, "id">) => string;
 }) {
+  const { t } = useI18n();
   // Start from unsaved changes for this same product (or new product), if any.
   const [initial] = useState(() => {
     const saved = loadDraft();
@@ -90,24 +92,24 @@ export default function ProductEditor({
 
   // Every number must be above 0 (empty, 0, negative or not a number is
   // refused). Save stays disabled until all are fine, so nothing bad is saved.
-  const priceProblem = positiveProblem(price, "Selling price");
-  const yieldProblem = positiveProblem(yieldStr, "Items per batch");
+  const priceProblem = positiveProblem(price, t("pe.lblPrice"), t);
+  const yieldProblem = positiveProblem(yieldStr, t("pe.yield"), t);
   const lineProblems = lines.map((l) =>
-    positiveProblem(l.quantity, `Quantity of ${byId.get(l.ingredientId)?.name ?? "the deleted ingredient"}`),
+    positiveProblem(l.quantity, t("pe.lblQtyOf", { name: byId.get(l.ingredientId)?.name ?? t("pe.deletedName") }), t),
   );
 
   // Why Save is disabled. Shown once the form has been edited, or straight
   // away when editing an existing product.
   const problems: string[] = [];
-  if (name.trim() === "") problems.push("Enter a product name.");
+  if (name.trim() === "") problems.push(t("pe.enterName"));
   if (priceProblem) problems.push(priceProblem);
   if (yieldProblem) problems.push(yieldProblem);
   // Optional; when typed it must be a price above 0.
-  const rrpProblem = franchise && rrp.trim() !== "" ? positiveProblem(rrp, "HQ recommended price") : null;
+  const rrpProblem = franchise && rrp.trim() !== "" ? positiveProblem(rrp, t("pe.lblRrp"), t) : null;
   if (rrpProblem) problems.push(rrpProblem);
-  if (lines.some((l) => l.ingredientId === "")) problems.push("Choose an ingredient for every recipe line.");
+  if (lines.some((l) => l.ingredientId === "")) problems.push(t("pe.chooseEvery"));
   if (lines.some((l) => l.ingredientId !== "" && !byId.has(l.ingredientId))) {
-    problems.push("Replace or remove the deleted ingredient.");
+    problems.push(t("pe.replaceDeleted"));
   }
   for (const p of lineProblems) if (p && !problems.includes(p)) problems.push(p);
   const valid = problems.length === 0;
@@ -173,25 +175,25 @@ export default function ProductEditor({
     const costOverPrice = preview.hasRecipe && priceN !== null && preview.costPerItem > priceN;
     if (bigLines.length > 0 || costOverPrice) {
       const bigUnits = new Set(bigLines.map((l) => l.unit));
-      const hint = bigUnits.has("kg") ? " Did you mean grams?" : bigUnits.has("l") ? " Did you mean millilitres?" : "";
+      const hint = bigUnits.has("kg") ? t("pe.hintKg") : bigUnits.has("l") ? t("pe.hintL") : "";
       const ok = await ask({
-        title: `This looks too high.${hint}`,
+        title: t("pe.warnTitle", { hint }),
         body: (
           <ul className="flex flex-col gap-1">
             {costOverPrice && (
               <li>
-                Cost per item {rm(preview.costPerItem)} is more than the selling price {rm(priceN as number)}.
+                {t("pe.warnCost", { cost: rm(preview.costPerItem), price: rm(priceN as number) })}
               </li>
             )}
             {bigLines.map((l, i) => (
               <li key={i}>
-                {l.ingredientName}: {l.quantity} {l.unit} costs {rm(l.cost as number)} for the batch.
+                {t("pe.warnLine", { name: l.ingredientName, qty: l.quantity, unit: l.unit, cost: rm(l.cost as number) })}
               </li>
             ))}
           </ul>
         ),
-        confirmLabel: "Save anyway",
-        cancelLabel: "Go back",
+        confirmLabel: t("pe.saveAnyway"),
+        cancelLabel: t("pe.goBack"),
       });
       if (!ok) return;
     }
@@ -216,26 +218,26 @@ export default function ProductEditor({
 
   return (
     <div className="card p-5 sm:p-6">
-      <h3 className="section-title mb-4">{product ? `Edit ${product.name}` : "New product"}</h3>
+      <h3 className="section-title mb-4">{product ? t("pe.edit", { name: product.name }) : t("pe.new")}</h3>
       {initial.restored && (
         <p className="-mt-2 mb-4 text-xs text-muted" role="status">
-          Your unsaved changes were kept. Cancel to discard them.
+          {t("pe.restored")}
         </p>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="field-label">
-          Product name
+          {t("pe.name")}
           <input
             className="field"
             value={name}
             maxLength={60}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Pandan Chiffon"
+            placeholder={t("pe.namePh")}
           />
         </label>
         <label className="field-label">
-          Selling price per item (RM)
+          {t("pe.price")}
           <input
             className="field"
             inputMode="decimal"
@@ -246,7 +248,7 @@ export default function ProductEditor({
           />
         </label>
         <label className="field-label">
-          Items per batch
+          {t("pe.yield")}
           <input
             className="field"
             inputMode="decimal"
@@ -257,30 +259,33 @@ export default function ProductEditor({
         </label>
         {franchise && (
           <label className="field-label">
-            HQ recommended price (RM, optional)
+            {t("pe.rrp")}
             <input
               className="field"
               inputMode="decimal"
               value={rrp}
               aria-invalid={!!rrpProblem}
               onChange={(e) => setRrp(e.target.value)}
-              placeholder="e.g. 6.90"
+              placeholder={t("pe.rrpPh")}
             />
           </label>
         )}
       </div>
       {franchise && priceN !== null && priceN > 0 && parseNum(rrp) !== null && (parseNum(rrp) as number) > 0 && (
         <p className="mt-2 text-xs text-muted">
-          You sell at {rm(priceN)}, HQ recommends {rm(parseNum(rrp) as number)} (
-          {signedPctText(priceN, parseNum(rrp) as number)}). HQ prices are recommendations; the price is your decision.
+          {t("pe.rrpLine", {
+            sell: rm(priceN),
+            rrp: rm(parseNum(rrp) as number),
+            diff: signedPctText(priceN, parseNum(rrp) as number, t),
+          })}
         </p>
       )}
 
       <fieldset className="mt-5">
         <legend className="mb-2 text-xs text-muted">
-          Recipe for one batch. Include packaging: per item × items per batch.
+          {t("pe.recipe")}
         </legend>
-        {lines.length === 0 && <p className="mb-2 text-sm text-muted">No recipe lines yet.</p>}
+        {lines.length === 0 && <p className="mb-2 text-sm text-muted">{t("pe.noLines")}</p>}
         <div className="flex flex-col gap-2">
           {lines.map((l, idx) => {
             const ing = byId.get(l.ingredientId);
@@ -290,7 +295,7 @@ export default function ProductEditor({
               <div key={l.key} className="border-b border-line pb-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <select
-                    aria-label="Ingredient"
+                    aria-label={t("pe.ingredient")}
                     className="field min-w-0 flex-1 basis-48"
                     value={newFor === l.key ? NEW_INGREDIENT : l.ingredientId}
                     onChange={(e) => {
@@ -301,29 +306,29 @@ export default function ProductEditor({
                       }
                     }}
                   >
-                    {l.ingredientId === "" && <option value="">Choose an ingredient</option>}
-                    {l.ingredientId !== "" && !ing && <option value={l.ingredientId}>(deleted ingredient)</option>}
-                    <option value={NEW_INGREDIENT}>+ New ingredient…</option>
-                    <optgroup label="Ingredients">
+                    {l.ingredientId === "" && <option value="">{t("pe.choose")}</option>}
+                    {l.ingredientId !== "" && !ing && <option value={l.ingredientId}>{t("line.deleted")}</option>}
+                    <option value={NEW_INGREDIENT}>{t("pe.newIng")}</option>
+                    <optgroup label={t("pe.groupIng")}>
                       {foods.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                     </optgroup>
                     {packaging.length > 0 && (
-                      <optgroup label="Packaging">
+                      <optgroup label={t("pe.groupPack")}>
                         {packaging.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                       </optgroup>
                     )}
                   </select>
                   <input
-                    aria-label="Quantity"
+                    aria-label={t("pe.qty")}
                     className="field w-24 text-right"
                     inputMode="decimal"
                     value={l.quantity}
                     aria-invalid={l.quantity !== "" && !!lineProblems[idx]}
                     onChange={(e) => setLine(l.key, { quantity: e.target.value })}
-                    placeholder="Qty"
+                    placeholder={t("pe.qtyPh")}
                   />
                   <select
-                    aria-label="Unit"
+                    aria-label={t("ing.unit")}
                     className="field w-20"
                     value={l.unit}
                     onChange={(e) => setLine(l.key, { unit: e.target.value as Unit })}
@@ -331,7 +336,7 @@ export default function ProductEditor({
                     {units.map((u) => <option key={u} value={u}>{u}</option>)}
                   </select>
                   <span className="w-24 text-right text-sm text-muted">
-                    {lc && parseNum(l.quantity) !== null ? (lc.cost === null ? <span className="text-loss">{lc.error}</span> : rm(lc.cost)) : ""}
+                    {lc && parseNum(l.quantity) !== null ? (lc.cost === null ? <span className="text-loss">{lc.error && lineErrorText(lc.error, t)}</span> : rm(lc.cost)) : ""}
                   </span>
                   <button
                     type="button"
@@ -340,9 +345,9 @@ export default function ProductEditor({
                       if (newFor === l.key) setNewFor(null);
                     }}
                     className="text-action px-1"
-                    aria-label={`Remove ${ing?.name ?? "line"}`}
+                    aria-label={t("pe.removeAria", { name: ing?.name ?? t("pe.line") })}
                   >
-                    Remove
+                    {t("common.remove")}
                   </button>
                 </div>
                 {newFor === l.key && (
@@ -357,10 +362,10 @@ export default function ProductEditor({
           })}
         </div>
         <button type="button" onClick={addLine} className="text-action mt-2">
-          Add ingredient or packaging
+          {t("pe.addLine")}
         </button>
         {lines.length === 0 && touched && (
-          <p className="mt-1 text-xs text-muted">Add at least one ingredient to see the cost.</p>
+          <p className="mt-1 text-xs text-muted">{t("pe.addOne")}</p>
         )}
       </fieldset>
 
@@ -372,21 +377,21 @@ export default function ProductEditor({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-sm">
-          Cost per item{" "}
+          {t("pe.costPerItem")}{" "}
           <strong className="text-base font-semibold">{preview.hasRecipe ? rm(preview.costPerItem) : "—"}</strong>
           <span className="mx-2 text-muted">·</span>
-          Margin{" "}
+          {t("pe.margin")}{" "}
           <strong className={`text-base font-semibold ${preview.lowMargin ? "text-loss" : ""}`}>
             {pct(preview.marginPct)}
           </strong>
-          {preview.lowMargin && <span className="text-loss"> (below {target}%)</span>}
+          {preview.lowMargin && <span className="text-loss"> {t("pe.below", { target })}</span>}
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={cancel} className="btn">
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="button" onClick={save} disabled={!valid} className="btn btn-primary">
-            Save product
+            {t("pe.save")}
           </button>
         </div>
       </div>
@@ -406,6 +411,7 @@ function NewIngredientInline({
   onAdd: (i: Omit<Ingredient, "id">) => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [size, setSize] = useState("");
@@ -415,10 +421,10 @@ function NewIngredientInline({
 
   const duplicate = existing.find((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase());
   const problems: string[] = [];
-  if (name.trim() === "") problems.push("Enter a name.");
-  else if (duplicate) problems.push(`${duplicate.name} is already in the list. Choose it instead.`);
-  const pp = positiveProblem(price, "Pack price");
-  const sp = positiveProblem(size, "Pack size");
+  if (name.trim() === "") problems.push(t("ing.enterName"));
+  else if (duplicate) problems.push(t("pe.dup", { name: duplicate.name }));
+  const pp = positiveProblem(price, t("ing.packPrice"), t);
+  const sp = positiveProblem(size, t("ing.packSize"), t);
   if (pp) problems.push(pp);
   if (sp) problems.push(sp);
 
@@ -435,22 +441,22 @@ function NewIngredientInline({
   }
 
   return (
-    <div className="mt-2 rounded-md border border-line bg-cream/60 p-3" role="group" aria-label="New ingredient">
-      <p className="mb-2 text-xs font-semibold text-muted">New ingredient: what you pay per pack</p>
+    <div className="mt-2 rounded-md border border-line bg-cream/60 p-3" role="group" aria-label={t("pe.newIngAria")}>
+      <p className="mb-2 text-xs font-semibold text-muted">{t("pe.newIngTitle")}</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="field-label col-span-2 sm:col-span-1">
-          Name
+          {t("ing.name")}
           <input
             className="field"
             value={name}
             maxLength={60}
             autoFocus
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Santan"
+            placeholder={t("pe.namePhSantan")}
           />
         </label>
         <label className="field-label">
-          You pay (RM)
+          {t("ing.youPay")}
           <input
             className="field"
             inputMode="decimal"
@@ -460,7 +466,7 @@ function NewIngredientInline({
           />
         </label>
         <label className="field-label">
-          Pack size
+          {t("ing.packSize")}
           <input
             className="field"
             inputMode="decimal"
@@ -470,7 +476,7 @@ function NewIngredientInline({
           />
         </label>
         <label className="field-label">
-          Unit
+          {t("ing.unit")}
           <select className="field" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
@@ -482,7 +488,7 @@ function NewIngredientInline({
             checked={isPackaging}
             onChange={(e) => setIsPackaging(e.target.checked)}
           />
-          Packaging
+          {t("ing.badgePack")}
         </label>
       </div>
       {tried && problems.length > 0 && (
@@ -492,10 +498,10 @@ function NewIngredientInline({
       )}
       <div className="mt-2 flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="btn btn-sm">
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="button" onClick={add} className="btn btn-sm btn-primary">
-          Add ingredient
+          {t("pe.addIngredient")}
         </button>
       </div>
     </div>

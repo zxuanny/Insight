@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { CSSProperties } from "react";
 
 const rm = (n: number) => `RM ${n.toFixed(2)}`;
@@ -32,12 +35,13 @@ export default function CostBar({
   showMark?: boolean;
   delay?: number;
 }) {
+  const { t } = useI18n();
   if (!(price > 0) || cost === null) {
     return (
       <div
         className={`${height} w-full rounded-full bg-line`}
         role="img"
-        aria-label={`${name ? `${name}: ` : ""}${cost === null ? "no recipe yet" : "no selling price set"}`}
+        aria-label={`${name ? `${name}: ` : ""}${cost === null ? t("bar.noRecipe") : t("bar.noPrice")}`}
       />
     );
   }
@@ -48,9 +52,10 @@ export default function CostBar({
   const margin = (profit / price) * 100;
   const healthy = margin >= target;
   const label =
-    `${name ? `${name}: ` : ""}selling price ${rm(price)}, cost ${rm(cost)}, ` +
-    (loss ? `loss ${rm(-profit)} per item` : `profit ${rm(profit)}`) +
-    `, margin ${margin.toFixed(1)}%.`;
+    `${name ? `${name}: ` : ""}` +
+    (loss
+      ? t("bar.ariaLoss", { price: rm(price), cost: rm(cost), loss: rm(-profit), margin: margin.toFixed(1) })
+      : t("bar.aria", { price: rm(price), cost: rm(cost), profit: rm(profit), margin: margin.toFixed(1) }));
 
   return (
     <div
@@ -85,10 +90,10 @@ export default function CostBar({
         className="tip bottom-full left-1/2 mb-2.5 -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus:opacity-100"
       >
         <span className="block">
-          Sells <b className="font-semibold">{rm(price)}</b> · Cost <b className="font-semibold">{rm(cost)}</b>
+          {t("bar.sells")} <b className="font-semibold">{rm(price)}</b> · {t("bar.cost")} <b className="font-semibold">{rm(cost)}</b>
         </span>
         <span className="block">
-          {loss ? "Loss" : "Profit"} <b className="font-semibold">{rm(Math.abs(profit))}</b> · Margin{" "}
+          {loss ? t("bar.loss") : t("bar.profit")} <b className="font-semibold">{rm(Math.abs(profit))}</b> · {t("bar.margin")}{" "}
           <b className={`font-semibold ${healthy ? "text-[#8fd3a8]" : "text-[#f7a98a]"}`}>{margin.toFixed(1)}%</b>
         </span>
       </div>
@@ -97,19 +102,20 @@ export default function CostBar({
 }
 
 export function CostBarLegend({ target }: { target: number }) {
+  const { t } = useI18n();
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-label="Chart key">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-label={t("legend.label")}>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-tan ring-1 ring-inset ring-black/10" /> Cost
+        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-tan ring-1 ring-inset ring-black/10" /> {t("bar.cost")}
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gain" /> Profit
+        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gain" /> {t("bar.profit")}
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rise" /> Profit below {target}%
+        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rise" /> {t("legend.below", { target })}
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-3 w-0.5 rounded bg-ink/70" /> {target}% margin mark
+        <span className="inline-block h-3 w-0.5 rounded bg-ink/70" /> {t("legend.mark", { target })}
       </li>
     </ul>
   );

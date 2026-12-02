@@ -15,6 +15,8 @@ import {
 import { demoState, franchiseDemoState } from "@/lib/costing/demo";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { BusinessType, CostingState, Ingredient, MarketRef, Product } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { MessageKey } from "@/lib/i18n/dictionary";
 import { BusinessTypePicker, HqNote } from "../ui/BusinessType";
 import { useConfirm } from "../ui/ConfirmDialog";
 import CostBar, { CostBarLegend } from "../ui/CostBar";
@@ -32,11 +34,11 @@ import WhatIfPanel from "./WhatIfPanel";
 import { pct, profitText, rm, rmOrLoss, signedPctText } from "./format";
 
 type Tab = "products" | "ingredients" | "whatif" | "ai";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "products", label: "Products" },
-  { id: "ingredients", label: "Ingredients & packaging" },
-  { id: "whatif", label: "What if prices change" },
-  { id: "ai", label: "Pricing advice" },
+const TABS: { id: Tab; label: MessageKey }[] = [
+  { id: "products", label: "pc.tabProducts" },
+  { id: "ingredients", label: "pc.tabIngredients" },
+  { id: "whatif", label: "pc.tabWhatif" },
+  { id: "ai", label: "pc.tabAi" },
 ];
 
 /** `/products?tab=ai` opens that tab (used by the homepage shortcut). The
@@ -67,6 +69,7 @@ export default function ProductsClient({
   markets: MarketRef[];
   marketSource: string;
 }) {
+  const { t } = useI18n();
   const { state, update } = useCostingState();
   const [tab, setTab] = useState<Tab>(tabFromUrl);
   // Product id being edited: undefined = form closed, null = new product.
@@ -83,7 +86,7 @@ export default function ProductsClient({
   if (!state) {
     return (
       <Shell>
-        <p className="text-sm text-muted">Loading your products…</p>
+        <p className="text-sm text-muted">{t("common.loading")}</p>
       </Shell>
     );
   }
@@ -150,10 +153,10 @@ export default function ProductsClient({
    *  (advice is never saved; remounting the tab forgets it). */
   async function resetAll() {
     const ok = await ask({
-      title: "Reset all data?",
-      body: "This deletes ALL your products and ingredients, and clears any pricing advice on screen. It cannot be undone. You can load the starting bakery menu again afterwards.",
-      confirmLabel: "Delete everything",
-      cancelLabel: "Cancel",
+      title: t("pc.resetTitle"),
+      body: t("pc.resetBody"),
+      confirmLabel: t("pc.resetYes"),
+      cancelLabel: t("common.cancel"),
       tone: "danger",
     });
     if (!ok) return;
@@ -178,14 +181,14 @@ export default function ProductsClient({
   async function resetDemo(kind: "bakery" | "franchise") {
     if (!state) return;
     const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
-    const sampleName = kind === "franchise" ? "sample franchise outlet (sandwiches and coffee)" : "sample bakery menu";
+    const sampleName = t(kind === "franchise" ? "pc.sampleFranchise" : "pc.sampleBakery");
     if (
       ownData &&
       !(await ask({
-        title: "Load sample data?",
-        body: `This replaces ALL your products and ingredients with the ${sampleName}. It cannot be undone.`,
-        confirmLabel: "Replace with sample",
-        cancelLabel: "Cancel",
+        title: t("pc.sampleTitle"),
+        body: t("pc.sampleBody", { name: sampleName }),
+        confirmLabel: t("pc.sampleYes"),
+        cancelLabel: t("common.cancel"),
         tone: "danger",
       }))
     )
@@ -205,36 +208,36 @@ export default function ProductsClient({
     <Shell
       action={
         <button type="button" onClick={() => resetDemo(franchise ? "franchise" : "bakery")} className="btn">
-          Load sample data
+          {t("pc.loadSample")}
         </button>
       }
     >
       {/* Settings: business type (also asked on first visit, on Home). */}
       <section className="mb-6 flex flex-col gap-2" aria-labelledby="business-type-label">
         <p id="business-type-label" className="field-label">
-          Business type · <span lang="ms">Jenis perniagaan</span>
+          {t("pc.bizType")}
         </p>
         <BusinessTypePicker value={state.businessType ?? "sme"} onChange={setBusinessType} labelledBy="business-type-label" />
         {franchise ? (
           <HqNote />
         ) : (
-          <p className="text-xs text-muted">Ingredient costs are compared with KPDN PriceCatcher market prices.</p>
+          <p className="text-xs text-muted">{t("pc.smeNote")}</p>
         )}
       </section>
 
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Kpi accent="brown" label="Products" value={String(state.products.length)} />
+        <Kpi accent="brown" label={t("pc.kpiProducts")} value={String(state.products.length)} />
         <Kpi
           accent="green"
-          label="Average margin"
+          label={t("pc.kpiAvg")}
           value={pct(avgMargin)}
           note={
             notCounted > 0 || outliers.length > 0 ? (
               <>
-                {notCounted > 0 && `${notCounted} product${notCounted === 1 ? "" : "s"} not counted`}
+                {notCounted > 0 && t(notCounted === 1 ? "pc.notCounted.one" : "pc.notCounted.other", { n: notCounted })}
                 {notCounted > 0 && outliers.length > 0 && <br />}
                 {outliers.length > 0 && (
-                  <span className="text-loss">Check these products: {outliers.map((o) => o.name).join(", ")}</span>
+                  <span className="text-loss">{t("pc.checkThese", { names: outliers.map((o) => o.name).join(", ") })}</span>
                 )}
               </>
             ) : undefined
@@ -242,7 +245,7 @@ export default function ProductsClient({
         />
         <Kpi
           accent="rise"
-          label={`Below ${target}% margin`}
+          label={t("pc.kpiBelow", { target })}
           value={String(lowCount)}
           tone={lowCount > 0 ? "loss" : undefined}
         />
@@ -253,22 +256,22 @@ export default function ProductsClient({
       <div
         className="mb-6 grid grid-cols-2 gap-1 border-b border-line sm:flex sm:overflow-x-auto"
         role="tablist"
-        aria-label="Sections"
+        aria-label={t("pc.sections")}
       >
-        {TABS.map((t) => (
+        {TABS.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
             role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => setTab(t.id)}
+            id={`tab-${tb.id}`}
+            aria-selected={tab === tb.id}
+            aria-controls={`panel-${tb.id}`}
+            onClick={() => setTab(tb.id)}
             className={`-mb-px rounded-t-md border-b-2 px-2 py-2.5 text-center text-sm font-medium transition-colors sm:whitespace-nowrap sm:px-3.5 ${
-              tab === t.id ? "border-crust text-crust-dark" : "border-transparent text-muted hover:text-ink"
+              tab === tb.id ? "border-crust text-crust-dark" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </div>
@@ -287,15 +290,14 @@ export default function ProductsClient({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col gap-2">
                 <p className="text-sm text-muted">
-                  Cost per item includes packaging. Margin = profit per item ÷ selling price. Click a product to
-                  see where its cost goes.
+                  {t("pc.explain")}
                 </p>
                 <CostBarLegend target={target} />
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <TargetSetting value={target} onChange={setTarget} />
                 <button type="button" onClick={() => setEditing(null)} className="btn btn-primary">
-                  Add product
+                  {t("pc.addProduct")}
                 </button>
               </div>
             </div>
@@ -315,12 +317,12 @@ export default function ProductsClient({
 
             {state.products.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span id="sort-label" className="text-muted">Sort</span>
+                <span id="sort-label" className="text-muted">{t("pc.sort")}</span>
                 <div className="inline-flex overflow-hidden rounded-md border border-line-strong" role="group" aria-labelledby="sort-label">
                   {(
                     [
-                      ["margin", "Lowest margin first"],
-                      ["added", "Order added"],
+                      ["margin", t("pc.sortMargin")],
+                      ["added", t("pc.sortAdded")],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -343,13 +345,13 @@ export default function ProductsClient({
               <table className="ledger md:min-w-[720px]">
                 <thead>
                   <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="num hidden md:table-cell">Selling price</th>
-                    <th scope="col" className="num hidden md:table-cell">Cost per item</th>
-                    <th scope="col" className="num hidden md:table-cell">Profit per item</th>
-                    <th scope="col" className="num">Margin</th>
+                    <th scope="col">{t("pc.colProduct")}</th>
+                    <th scope="col" className="num hidden md:table-cell">{t("pc.colSell")}</th>
+                    <th scope="col" className="num hidden md:table-cell">{t("pc.colCost")}</th>
+                    <th scope="col" className="num hidden md:table-cell">{t("pc.colProfit")}</th>
+                    <th scope="col" className="num">{t("pc.colMargin")}</th>
                     <th scope="col">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t("pc.colActions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -372,12 +374,12 @@ export default function ProductsClient({
                                 <Chevron open={open} />
                                 <ProductIcon productId={p.id} size={28} />
                                 {p.name}
-                                <span className="sr-only">, {open ? "hide" : "show"} cost breakdown</span>
+                                <span className="sr-only">{open ? t("pc.srHide") : t("pc.srShow")}</span>
                               </button>
                               {!c.hasRecipe ? (
-                                <Badge tone="red">No recipe yet</Badge>
+                                <Badge tone="red">{t("pc.noRecipe")}</Badge>
                               ) : (
-                                !c.complete && <Badge tone="red">Check recipe</Badge>
+                                !c.complete && <Badge tone="red">{t("pc.checkRecipe")}</Badge>
                               )}
                             </div>
                             <div className="mt-2 max-w-xs pl-[58px]">
@@ -392,16 +394,17 @@ export default function ProductsClient({
                             </div>
                             {/* Small screens: the three money columns fold in here. */}
                             <p className="mt-1.5 pl-[58px] text-xs text-muted md:hidden">
-                              Sells {rm(p.sellingPrice)} · cost {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
-                              <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
-                                {c.hasRecipe ? profitText(c.grossProfit) : "profit —"}
-                              </span>
+                              {t("pc.mobileLine", {
+                                price: rm(p.sellingPrice),
+                                cost: c.hasRecipe ? rm(c.costPerItem) : "—",
+                                profit: c.hasRecipe ? profitText(c.grossProfit, t) : t("money.profitDash"),
+                              })}
                             </p>
                             {franchise && p.hqRecommendedPrice !== undefined && p.hqRecommendedPrice > 0 && (
                               <p className="mt-1 pl-[58px] text-xs text-muted">
-                                You sell at {rm(p.sellingPrice)}, HQ recommends {rm(p.hqRecommendedPrice)}
+                                {t("pc.hqLine", { sell: rm(p.sellingPrice), rrp: rm(p.hqRecommendedPrice) })}
                                 {p.sellingPrice !== p.hqRecommendedPrice && (
-                                  <> ({signedPctText(p.sellingPrice, p.hqRecommendedPrice)})</>
+                                  <> ({signedPctText(p.sellingPrice, p.hqRecommendedPrice, t)})</>
                                 )}
                               </p>
                             )}
@@ -409,7 +412,7 @@ export default function ProductsClient({
                           <td className="num hidden md:table-cell">{rm(p.sellingPrice)}</td>
                           <td className="num hidden md:table-cell">{c.hasRecipe ? rm(c.costPerItem) : "—"}</td>
                           <td className={`num hidden md:table-cell ${c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}`}>
-                            {c.hasRecipe ? rmOrLoss(c.grossProfit) : "—"}
+                            {c.hasRecipe ? rmOrLoss(c.grossProfit, t) : "—"}
                           </td>
                           <td className="num">
                             <MarginPill value={c.marginPct} target={target} />
@@ -418,23 +421,23 @@ export default function ProductsClient({
                             {/* Phones: Edit above Delete, so the 40px targets fit. */}
                             <div className="flex flex-col items-end md:block">
                             <button type="button" onClick={() => setEditing(p)} className="text-action px-1.5">
-                              Edit
+                              {t("common.edit")}
                             </button>
                             <button
                               type="button"
                               onClick={async () => {
                                 const ok = await ask({
-                                  title: `Delete ${p.name}?`,
-                                  body: "Its recipe is deleted too. Ingredients stay.",
-                                  confirmLabel: "Delete",
-                                  cancelLabel: "Cancel",
+                                  title: t("pc.delTitle", { name: p.name }),
+                                  body: t("pc.delBody"),
+                                  confirmLabel: t("common.delete"),
+                                  cancelLabel: t("common.cancel"),
                                   tone: "danger",
                                 });
                                 if (ok) update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id) }));
                               }}
                               className="text-action px-1.5"
                             >
-                              Delete
+                              {t("common.delete")}
                             </button>
                             </div>
                           </td>
@@ -446,7 +449,7 @@ export default function ProductsClient({
                                   The bar's no-wrap labels would otherwise set its min width
                                   and push the page sideways on phones. */}
                               <div className="w-0 min-w-full rounded-lg border border-line bg-surface p-4 sm:p-5">
-                                <h3 className="label mb-2">Where the cost of one {p.name} goes</h3>
+                                <h3 className="label mb-2">{t("pc.whereCost", { name: p.name })}</h3>
                                 <CostBreakdown c={c} />
                               </div>
                             </td>
@@ -458,7 +461,7 @@ export default function ProductsClient({
                   {state.products.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-muted">
-                        No products yet. Add your first product.
+                        {t("pc.noProducts")}
                       </td>
                     </tr>
                   )}
@@ -483,10 +486,10 @@ export default function ProductsClient({
             onDelete={async (id) => {
               const ing = state.ingredients.find((i) => i.id === id);
               const ok = await ask({
-                title: `Delete ${ing?.name ?? "this ingredient"}?`,
-                body: "It is not used in any product.",
-                confirmLabel: "Delete",
-                cancelLabel: "Cancel",
+                title: t("ing.delTitle", { name: ing?.name ?? t("ing.delThis") }),
+                body: t("ing.delBody"),
+                confirmLabel: t("common.delete"),
+                cancelLabel: t("common.cancel"),
                 tone: "danger",
               });
               if (ok) update((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }));
@@ -513,27 +516,27 @@ export default function ProductsClient({
 
       <footer className="mt-12 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-4 text-xs text-muted">
         <div className="flex flex-col gap-1">
-          <p>Saved in this browser only. Clearing your browser data removes it.</p>
+          <p>{t("pc.savedHere")}</p>
           <p>
-            Market prices: {markets.length > 0 ? marketSource : "not available"} ·{" "}
+            {t("pc.marketPrices", { source: markets.length > 0 ? marketSource : t("pc.notAvailable") })} ·{" "}
             <Link href="/market-prices" className="text-action text-xs">
-              see all market prices
+              {t("pc.seeAll")}
             </Link>
           </p>
           <p>
             <button type="button" onClick={() => resetDemo("bakery")} className="text-action text-xs">
-              Load the starting bakery menu
+              {t("pc.loadBakery")}
             </button>
           </p>
           <p>
             <button type="button" onClick={() => resetDemo("franchise")} className="text-action text-xs">
-              Load the sample franchise outlet
+              {t("pc.loadFranchise")}
             </button>
           </p>
         </div>
         {hasData && (
           <button type="button" onClick={resetAll} className="btn btn-sm">
-            Reset all data
+            {t("pc.reset")}
           </button>
         )}
       </footer>
@@ -543,12 +546,13 @@ export default function ProductsClient({
 }
 
 function Shell({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  const { t } = useI18n();
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Products &amp; costing</h1>
-          <p className="mt-2 text-muted">Cost per item, profit per item and margin for everything you sell.</p>
+          <h1 className="page-title">{t("pc.title")}</h1>
+          <p className="mt-2 text-muted">{t("pc.sub")}</p>
         </div>
         {action}
       </div>
