@@ -27,7 +27,7 @@ const LABEL_MIN_SHARE = 0.12;
 /** Stacked bar of where one item's cost goes, with a key below. The bar grows
  *  in and its segments fade in one after another; hover, tap or focus a
  *  segment to see that ingredient's cost per item and share. */
-export default function CostBreakdown({ c }: { c: ProductCosting }) {
+export default function CostBreakdown({ c, table = true }: { c: ProductCosting; table?: boolean }) {
   const { t } = useI18n();
   const [active, setActive] = useState<number | null>(null);
   const nameOf = (l: { error?: { code: string }; ingredientName: string }) =>
@@ -53,7 +53,7 @@ export default function CostBreakdown({ c }: { c: ProductCosting }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
+      <p className={`text-sm text-muted ${table ? "" : "hidden"}`}>
         {t("cb.summary", { yield: c.batchYield, batch: rm(c.batchCost) })}{" "}
         <span className="font-semibold text-ink">{rm(c.costPerItem)}</span>
       </p>
@@ -118,6 +118,7 @@ export default function CostBreakdown({ c }: { c: ProductCosting }) {
         </div>
       )}
 
+      {table ? (
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-muted">
@@ -156,6 +157,17 @@ export default function CostBreakdown({ c }: { c: ProductCosting }) {
           ))}
         </tbody>
       </table>
+      ) : (
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-muted">
+        {segments.map((l) => (
+          <li key={l.key} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: l.color!.bg }} />
+            {nameOf(l)}
+            {l.isPackaging ? t("cb.packagingParen") : ""} {Math.round(l.share * 100)}%
+          </li>
+        ))}
+      </ul>
+      )}
     </div>
   );
 }
