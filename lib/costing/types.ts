@@ -73,9 +73,31 @@ export type CostingState = {
   warnPoints?: number;
   /** Suggested prices round up to the next RM 0.10 or RM 0.50. Missing = 0.1. */
   roundingStep?: RoundingStep;
+  pricingStrategy?: PricingStrategy;
+  /** Business phone, opening hours (structured) and the owner's profile. */
+  phone?: string;
+  bizHours?: BizHours;
+  profile?: Profile;
+  notify?: NotifyPrefs;
 };
 
 export type RoundingStep = 0.1 | 0.5;
+
+/** How suggested prices are worked out (Settings > Profit preferences):
+ *  "target"  the lowest price, rounded up to 10 sen, that reaches the target;
+ *  "round"   the same, rounded up to the next RM 0.50;
+ *  "cushion" aim 5 points above the target, so small cost rises do not push
+ *            the product below it. */
+export type PricingStrategy = "target" | "round" | "cushion";
+
+/** The owner's own details (demo sign-in has no real account). */
+export type Profile = { name: string; email: string; title: string; phone: string };
+
+/** Opening hours: HH:MM times and the days of the week (Monday first). */
+export type BizHours = { open: string; close: string; days: boolean[] };
+
+/** In-app alerts the owner can switch on or off. */
+export type NotifyPrefs = { lowMargin?: boolean; ingCost?: boolean; belowTarget?: boolean; reminder?: boolean };
 
 /** A market price from data/market_prices.json, reduced to what costing needs. */
 export type MarketRef = {

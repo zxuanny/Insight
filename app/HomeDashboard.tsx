@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   WEEKS_PER_MONTH,
   costAll,
@@ -16,7 +16,7 @@ import {
   type ProductCosting,
 } from "@/lib/costing/calc";
 import { franchiseDemoState } from "@/lib/costing/demo";
-import { roundingStep, settingsOf, warnPoints } from "@/lib/costing/settings";
+import { notifyOn, pricingTarget, roundingStep, settingsOf, warnPoints } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -60,6 +60,47 @@ function Td({ label, children, className = "" }: { label: string; children: Reac
   );
 }
 
+const REMINDER_KEY = "lakulaba.reminderAt";
+
+/** Weekly check-in (Settings > Notifications): shown when it was last
+ *  dismissed 7 or more days ago. Mounted only once the saved data has
+ *  loaded in the browser, so reading localStorage here is safe. */
+function WeeklyReminder({ moves, belowCount }: { moves: MarketMove[]; belowCount: number }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(() => {
+    try {
+      const last = window.localStorage.getItem(REMINDER_KEY);
+      return !last || Date.now() - Date.parse(`${last}T00:00:00Z`) >= 7 * 86_400_000;
+    } catch {
+      return true;
+    }
+  });
+  if (!open) return null;
+  const top = [...moves].sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct))[0];
+  const moved = top && Math.round(top.changePct * 10) !== 0;
+  function dismiss() {
+    setOpen(false);
+    try {
+      window.localStorage.setItem(REMINDER_KEY, new Date().toISOString().slice(0, 10));
+    } catch {
+      // Can't remember it: it hides for this visit only.
+    }
+  }
+  return (
+    <div className="notice notice-info flex flex-wrap items-center justify-between gap-x-3 gap-y-1" role="status">
+      <span>
+        <b>{t("dash.reminderTitle")}.</b>{" "}
+        {moved
+          ? t("dash.bnReminder", { name: top.name, pct: `${top.changePct > 0 ? "+" : ""}${top.changePct.toFixed(1)}`, n: belowCount })
+          : t("dash.bnReminderQuiet", { n: belowCount })}
+      </span>
+      <button type="button" onClick={dismiss} className="text-action">
+        {t("dash.bnDismiss")}
+      </button>
+    </div>
+  );
+}
+
 export default function HomeDashboard({
   moves,
   latestDate,
@@ -91,6 +132,7 @@ export default function HomeDashboard({
   const target = marginTarget(state);
   const warn = warnPoints(state);
   const step = roundingStep(state);
+  const pTarget = pricingTarget(state, target);
   const costings = costAll(state);
   const n = costings.length;
   // Average, highest, lowest and the headline count fully costed products
@@ -184,7 +226,7 @@ export default function HomeDashboard({
       />
 
       {/* Banners */}
-      {low.length > 0 && (
+      {low.length > 0 && notifyOn(state, "belowTarget") && (
         <div className="notice notice-info flex flex-wrap items-center gap-x-3 gap-y-1" role="status">
           <span>
             {t(low.length === 1 ? "dash.bnBelow.one" : "dash.bnBelow.other", { n: low.length, target, list: lowList })}
@@ -194,6 +236,7 @@ export default function HomeDashboard({
           </Link>
         </div>
       )}
+      {notifyOn(state, "reminder") && <WeeklyReminder moves={moves} belowCount={low.length} />}
       {risers.length > 0 && (
         <div className="notice notice-info flex flex-wrap items-center gap-x-3 gap-y-1" role="status">
           <span>{t("dash.bnPrice", { names: risers.map((m) => m.name).join(", "), pct: PRICE_RISE_PCT })}</span>
@@ -455,7 +498,7 @@ export default function HomeDashboard({
             {attention.length > 0 ? (
               <ul className="mt-1.5 flex flex-col">
                 {attention.map((c) => {
-                  const suggested = priceForTargetMargin(c.costPerItem, target, step);
+                  const suggested = priceForTargetMargin(c.costPerItem, pTarget, step);
                   return (
                     <li
                       key={c.productId}

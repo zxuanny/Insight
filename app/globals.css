@@ -544,6 +544,13 @@ body,
   .report .ledger {
     font-size: 10pt;
   }
+  .report .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .report section {
+    break-inside: avoid;
+  }
   .report .ledger tr,
   .report li {
     break-inside: avoid;

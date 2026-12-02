@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type React
 import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/demo";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import AlertWatcher from "./AlertWatcher";
 import ShopName from "./ShopName";
 import Preferences from "./ui/Preferences";
 import Logo, { Wordmark } from "./ui/Logo";
@@ -245,6 +246,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-w-0 flex-1">
+      <AlertWatcher />
       {open && (
         <div
           aria-hidden="true"

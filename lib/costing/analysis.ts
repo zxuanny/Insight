@@ -82,6 +82,9 @@ export type AnalyzeRequest = {
   targetMarginPct: number;
   /** Suggested prices round up to this step (RM). Missing = 0.1. */
   roundingStep?: number;
+  /** Margin a suggested price should reach (the target, plus the cushion
+   *  strategy's points). Missing = targetMarginPct. */
+  priceTargetPct?: number;
   products: AnalyzeProductInput[];
   /** Missing = "sme". */
   businessType?: BusinessType;
@@ -145,6 +148,7 @@ export function buildAnalyzeRequest(
   language: Language,
   targetMarginPct: number,
   step: number = 0.1,
+  priceTarget: number = targetMarginPct,
 ): AnalyzeRequest {
   const franchise = isFranchise(state);
   const rawById = indexIngredients(state.ingredients);
@@ -217,5 +221,5 @@ export function buildAnalyzeRequest(
     };
   });
 
-  return { language, targetMarginPct, roundingStep: step, products, ...(franchise ? { businessType: "franchise" as const } : {}) };
+  return { language, targetMarginPct, roundingStep: step, priceTargetPct: priceTarget, products, ...(franchise ? { businessType: "franchise" as const } : {}) };
 }

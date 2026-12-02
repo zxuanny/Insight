@@ -29,6 +29,11 @@ function isValidState(x: unknown): x is CostingState {
     (s.openingHours === undefined || typeof s.openingHours === "string") &&
     (s.warnPoints === undefined || isValidWarn(s.warnPoints)) &&
     (s.roundingStep === undefined || isRoundingStep(s.roundingStep)) &&
+    (s.pricingStrategy === undefined || s.pricingStrategy === "target" || s.pricingStrategy === "round" || s.pricingStrategy === "cushion") &&
+    (s.phone === undefined || typeof s.phone === "string") &&
+    (s.bizHours === undefined || (typeof s.bizHours === "object" && s.bizHours !== null && Array.isArray(s.bizHours.days))) &&
+    (s.profile === undefined || (typeof s.profile === "object" && s.profile !== null)) &&
+    (s.notify === undefined || (typeof s.notify === "object" && s.notify !== null)) &&
     s.ingredients.every(
       (i) => typeof i.id === "string" && typeof i.name === "string" &&
         num(i.purchasePrice) && num(i.packSize) && isUnit(i.packUnit) &&

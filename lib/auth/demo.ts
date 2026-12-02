@@ -6,6 +6,7 @@
 export const SESSION_COOKIE = "lakulaba_session";
 export const SESSION_VALUE = "demo";
 const EMAIL_KEY = "lakulaba.demoEmail";
+const SESSION_AT_KEY = "lakulaba.sessionAt";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
 /** A plausible address: something@something.tld, no spaces. */
@@ -24,6 +25,7 @@ export function startDemoSession(email: string) {
   document.cookie = `${SESSION_COOKIE}=${SESSION_VALUE}; path=/; max-age=${THIRTY_DAYS}; SameSite=Lax`;
   try {
     window.localStorage.setItem(EMAIL_KEY, email.trim());
+    window.localStorage.setItem(SESSION_AT_KEY, new Date().toISOString());
   } catch {
     // Storage blocked: the session works, the email just isn't shown.
   }
@@ -34,6 +36,7 @@ export function endDemoSession() {
   document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
   try {
     window.localStorage.removeItem(EMAIL_KEY);
+    window.localStorage.removeItem(SESSION_AT_KEY);
   } catch {
     // Nothing to clear.
   }
@@ -61,3 +64,12 @@ export function getEmailSnapshot(): string | null {
 }
 
 export const getEmailServerSnapshot = (): string | null => null;
+
+/** When this demo session started (ISO), or null. */
+export function getSessionAt(): string | null {
+  try {
+    return window.localStorage.getItem(SESSION_AT_KEY);
+  } catch {
+    return null;
+  }
+}

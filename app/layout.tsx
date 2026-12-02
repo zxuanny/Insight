@@ -3,6 +3,7 @@ import { Fraunces, IBM_Plex_Sans } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import AppShell from "./AppShell";
+import { ToastProvider } from "./ui/Toast";
 import SkipLink from "./SkipLink";
 import "./globals.css";
 
@@ -38,7 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <I18nProvider>
           <SkipLink />
-          <AppShell>{children}</AppShell>
+          <ToastProvider>
+            <AppShell>{children}</AppShell>
+          </ToastProvider>
         </I18nProvider>
       </body>
     </html>
