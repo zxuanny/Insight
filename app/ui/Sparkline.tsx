@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { dayLabel } from "./dates";
 
 /**
  * Small price line on a real date axis.
@@ -19,8 +21,6 @@ type Point = { date: string; price: number };
 const DAY = 86_400_000;
 const ZOOM = 1.3;
 const toMs = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);
-const fmtDay = (isoDay: string) =>
-  new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export default function Sparkline({
   history,
@@ -44,6 +44,8 @@ export default function Sparkline({
   width?: number;
   height?: number;
 }) {
+  const { lang, t: tr } = useI18n();
+  const fmtDay = (isoDay: string) => dayLabel(isoDay, lang);
   const [active, setActive] = useState<number | null>(null);
   const points = [...history].sort((a, b) => a.date.localeCompare(b.date));
   if (points.length === 0) return null;
@@ -104,8 +106,8 @@ export default function Sparkline({
       style={{ width, height }}
       tabIndex={0}
       role="group"
-      aria-roledescription="price chart"
-      aria-label={`${label}. Use left and right arrow keys to read each survey day.`}
+      aria-roledescription={tr("chart.roledesc")}
+      aria-label={`${label}. ${tr("chart.hint")}`}
       onPointerDown={(e) => {
         e.stopPropagation();
         setActive(nearest(e));

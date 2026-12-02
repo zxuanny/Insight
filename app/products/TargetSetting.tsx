@@ -2,37 +2,18 @@
 
 import { useId, useState } from "react";
 import { TARGET_MAX_PCT, TARGET_MIN_PCT, isValidTarget } from "@/lib/costing/calc";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { Translate } from "@/lib/i18n/I18nProvider";
 import { parseNum } from "./format";
 
-const MSG = {
-  en: {
-    empty: "Enter a margin target.",
-    nan: "The margin target must be a number.",
-    low: "The margin target must be more than 0%.",
-    high: `The margin target must be ${TARGET_MAX_PCT}% or less.`,
-    range: `Enter ${TARGET_MIN_PCT}–${TARGET_MAX_PCT}%.`,
-    still: (v: number) => `Still using ${v}%.`,
-    notSaved: (s: string) => `“${s}” was not saved.`,
-  },
-  ms: {
-    empty: "Masukkan sasaran margin.",
-    nan: "Sasaran margin mesti nombor.",
-    low: "Sasaran margin mesti lebih daripada 0%.",
-    high: `Sasaran margin mesti ${TARGET_MAX_PCT}% atau kurang.`,
-    range: `Masukkan ${TARGET_MIN_PCT}–${TARGET_MAX_PCT}%.`,
-    still: (v: number) => `Masih guna ${v}%.`,
-    notSaved: (s: string) => `“${s}” tidak disimpan.`,
-  },
-} as const;
-
 /** Why a typed target is refused, or null if it is fine. */
-function targetProblem(draft: string, m: (typeof MSG)[keyof typeof MSG]): string | null {
-  if (draft.trim() === "") return m.empty;
+function targetProblem(draft: string, t: Translate): string | null {
+  if (draft.trim() === "") return t("target.empty");
   const n = parseNum(draft);
-  if (n === null) return m.nan;
-  if (n <= 0) return m.low;
-  if (n > TARGET_MAX_PCT) return m.high;
-  if (!isValidTarget(n)) return m.range;
+  if (n === null) return t("target.nan");
+  if (n <= 0) return t("target.low");
+  if (n > TARGET_MAX_PCT) return t("target.high", { max: TARGET_MAX_PCT });
+  if (!isValidTarget(n)) return t("target.range", { min: TARGET_MIN_PCT, max: TARGET_MAX_PCT });
   return null;
 }
 
@@ -46,21 +27,18 @@ function targetProblem(draft: string, m: (typeof MSG)[keyof typeof MSG]): string
 export default function TargetSetting({
   value,
   onChange,
-  label = "Healthy margin target (%)",
-  lang = "en",
+  label,
 }: {
   value: number;
   onChange: (pct: number) => void;
   label?: string;
-  /** Language of the warning (the Pricing advice tab can be in BM). */
-  lang?: "en" | "ms";
 }) {
   const [draft, setDraft] = useState(String(value));
   // Set when an invalid value was typed and the field was left.
   const [rejected, setRejected] = useState<string | null>(null);
   const errId = useId();
-  const m = MSG[lang];
-  const problem = targetProblem(draft, m);
+  const { t } = useI18n();
+  const problem = targetProblem(draft, t);
   const n = parseNum(draft);
 
   /** Save the draft if it is a valid target and differs from the saved value. */
@@ -69,14 +47,14 @@ export default function TargetSetting({
   }
 
   const message = problem
-    ? `${problem} ${m.still(value)}`
+    ? `${problem} ${t("target.still", { value })}`
     : rejected
-      ? `${m.notSaved(rejected)} ${m.still(value)}`
+      ? `${t("target.notSaved", { text: rejected })} ${t("target.still", { value })}`
       : null;
 
   return (
     <label className="field-label">
-      {label}
+      {label ?? t("target.label")}
       <input
         className="field w-24 text-right"
         inputMode="decimal"

@@ -1,16 +1,15 @@
 "use client";
 
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { dayLabel } from "../ui/dates";
 import { useReducedMotion } from "../ui/useReducedMotion";
 
 export type ChartPoint = { date: string; price: number };
 type Row = { t: number; date: string; price: number };
 
 const toMs = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);
-export const fmtDay = (isoDay: string) =>
-  new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short", timeZone: "UTC" });
-
-function ChartTip({ active, payload, where }: { active?: boolean; payload?: readonly { payload?: Row }[]; where: string }) {
+function ChartTip({ active, payload, where, fmtDay }: { active?: boolean; payload?: readonly { payload?: Row }[]; where: string; fmtDay: (d: string) => string }) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   return (
@@ -42,22 +41,24 @@ export default function CardChart({
   label: string;
 }) {
   const reduced = useReducedMotion();
+  const { lang, t } = useI18n();
+  const fmtDay = (d: string) => dayLabel(d, lang);
   const data: Row[] = points.map((p) => ({ t: toMs(p.date), date: p.date, price: p.price }));
-  if (data.length === 0) return <div className="flex h-[120px] items-center text-sm text-muted">No survey data</div>;
+  if (data.length === 0) return <div className="flex h-[120px] items-center text-sm text-muted">{t("chart.noData")}</div>;
 
   const lo = Math.min(...data.map((d) => d.price));
   const hi = Math.max(...data.map((d) => d.price));
   const lastIndex = data.length - 1;
 
   return (
-    <div className="h-[120px] w-full" role="group" aria-roledescription="price chart" aria-label={label}>
+    <div className="h-[120px] w-full" role="group" aria-roledescription={t("chart.roledesc")} aria-label={label}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: 8 }}>
           <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} hide />
           <YAxis domain={[lo * 0.95, hi * 1.05]} hide />
           <Tooltip
             content={({ active, payload }) => (
-              <ChartTip active={active} payload={payload as unknown as readonly { payload?: Row }[]} where={where} />
+              <ChartTip active={active} payload={payload as unknown as readonly { payload?: Row }[]} where={where} fmtDay={fmtDay} />
             )}
             cursor={{ stroke: "#2B1D14", strokeOpacity: 0.2, strokeDasharray: "3 3" }}
             isAnimationActive={false}

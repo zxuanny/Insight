@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   costAll,
   hqVsMarket,
@@ -15,6 +15,7 @@ import {
 import { franchiseDemoState } from "@/lib/costing/demo";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { pct, profitText, rm, signedPctText } from "./products/format";
 import { HqNote } from "./ui/BusinessType";
 import ChangeText from "./ui/ChangeText";
@@ -24,6 +25,7 @@ import Kpi from "./ui/Kpi";
 import MarginPill from "./ui/MarginPill";
 import ProductIcon from "./ui/ProductIcon";
 import Sparkline from "./ui/Sparkline";
+import { dayLabel } from "./ui/dates";
 
 export type MarketMove = {
   name: string;
@@ -36,23 +38,10 @@ export type MarketMove = {
 const SHOW_PRODUCTS = 5;
 const SHOW_PRICES = 6;
 
-function shortDate(isoDay: string) {
-  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-}
-
 /** Extra profit if every low-margin product were priced to reach exactly
  *  the target margin, for 100 of each sold. */
 function upliftPer100(low: ProductCosting[], target: number): number {
   return low.reduce((sum, c) => sum + (c.costPerItem / (1 - target / 100) - c.sellingPrice) * 100, 0);
-}
-
-/** "1 product not counted" / "2 products not counted". */
-function notCountedText(k: number) {
-  return `${k} product${k === 1 ? "" : "s"} not counted`;
 }
 
 export default function HomeDashboard({
@@ -69,6 +58,9 @@ export default function HomeDashboard({
   /** KPDN market prices, for "Paying above market" (franchise). */
   markets: MarketRef[];
 }) {
+  const { t, lang, rich } = useI18n();
+  const notCountedText = (k: number) => t(k === 1 ? "pc.notCounted.one" : "pc.notCounted.other", { n: k });
+  const hl = (x: ReactNode) => <span className="text-butter-bright">{x}</span>;
   const { state, update } = useCostingState();
   const [showAll, setShowAll] = useState(false);
 
@@ -78,7 +70,7 @@ export default function HomeDashboard({
   const shownPrices = byMove.slice(0, SHOW_PRICES);
 
   if (!state) {
-    return <p className="text-sm text-muted">Loading your products…</p>;
+    return <p className="text-sm text-muted">{t("common.loading")}</p>;
   }
 
   const target = marginTarget(state);
@@ -124,20 +116,19 @@ export default function HomeDashboard({
 
   const avgNote = (
     <>
-      across {fullyCosted} fully costed product{fullyCosted === 1 ? "" : "s"}
+      {t(fullyCosted === 1 ? "hd.across.one" : "hd.across.other", { n: fullyCosted })}
       {notCounted > 0 && <> · {notCountedText(notCounted)}</>}
       {highest && (
         <>
           <br />
-          Highest: {highest.name} {pct(highest.marginPct)},{" "}
-          <span className="whitespace-nowrap">{profitText(highest.grossProfit)}</span>
+          {t("hd.highest", { name: highest.name, margin: pct(highest.marginPct), profit: profitText(highest.grossProfit, t) })}
         </>
       )}
       {outliers.length > 0 && (
         <>
           <br />
           <span className="text-loss">
-            Check these products: {outliers.map((c) => c.name).join(", ")} (cost looks wrong, not counted)
+            {t("hd.checkWrong", { names: outliers.map((c) => c.name).join(", ") })}
           </span>
         </>
       )}
@@ -145,12 +136,11 @@ export default function HomeDashboard({
   );
   const lowNote = (
     <>
-      {low.length > 0 ? low.map((c) => c.name).join(", ") : "none"}
+      {low.length > 0 ? low.map((c) => c.name).join(", ") : t("common.none")}
       {lowest && (
         <>
           <br />
-          Lowest: {lowest.name} {pct(lowest.marginPct)},{" "}
-          <span className="whitespace-nowrap">{profitText(lowest.grossProfit)}</span>
+          {t("hd.lowest", { name: lowest.name, margin: pct(lowest.marginPct), profit: profitText(lowest.grossProfit, t) })}
         </>
       )}
     </>
@@ -171,85 +161,76 @@ export default function HomeDashboard({
       <section aria-labelledby="headline" className="rounded-lg bg-espresso px-6 py-8 text-cream sm:px-10 sm:py-10">
         {latestDate && (
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-espresso-muted">
-            Ingredient prices as of {shortDate(latestDate)}
+            {t("hd.asOf", { date: dayLabel(latestDate, lang) })}
           </p>
         )}
         {n === 0 ? (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              Add your first product to see what each one earns
+              {t("hd.addFirst")}
             </h1>
             <p className="mt-4 text-lg">
               <Link href="/products" className="inline-flex min-h-10 items-center font-medium text-butter-bright underline underline-offset-4">
-                Go to Products
+                {t("hd.goProducts")}
               </Link>
             </p>
           </>
         ) : fullyCosted === 0 ? (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              None of your {n} products can be costed yet
+              {t("hd.noneCosted", { n })}
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
-              Each one needs a selling price and a recipe with ingredient prices.{" "}
+              {t("hd.needEach")}{" "}
               <Link href="/products" className="inline-flex min-h-10 items-center font-medium text-butter-bright underline underline-offset-4">
-                Go to Products
+                {t("hd.goProducts")}
               </Link>
             </p>
           </>
         ) : losing.length > 0 ? (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              {losing.length === 1 ? (
-                <>
-                  {losing[0].name} is losing{" "}
-                  <span className="text-butter-bright">{rm(-losing[0].grossProfit)}</span> on every sale
-                </>
-              ) : (
-                <>
-                  <span className="text-butter-bright">{losing.length}</span> products are losing money on every sale
-                </>
-              )}
+              {losing.length === 1
+                ? rich("hd.losingOne", { amount: hl(rm(-losing[0].grossProfit)) }, { name: losing[0].name })
+                : rich("hd.losingMany", { n: hl(losing.length) })}
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
               {losing.length === 1 ? (
-                <>
-                  It costs {rm(losing[0].costPerItem)} to make and sells for {rm(losing[0].sellingPrice)}.
-                </>
+                t("hd.costsToMake", { cost: rm(losing[0].costPerItem), price: rm(losing[0].sellingPrice) })
               ) : (
                 losing.map((c, i) => (
                   <span key={c.productId}>
                     {i > 0 && " · "}
-                    {c.name} loses <strong className="font-semibold text-cream">{rm(-c.grossProfit)}</strong>
+                    {rich("hd.loses", { amount: <strong className="font-semibold text-cream">{rm(-c.grossProfit)}</strong> }, { name: c.name })}
                   </span>
                 ))
               )}
               {low.length > losing.length && (
-                <> {low.length} of your {n} products earn less than {target}% margin.</>
+                <> {t("hd.lowSentence", { low: low.length, n, target })}</>
               )}
             </p>
           </>
         ) : low.length > 0 ? (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              <span className="text-butter-bright">{low.length}</span> of your {n} products earn less than{" "}
-              {target}% margin
+              {rich("hd.lowHeadline", { low: hl(low.length) }, { n, target })}
             </h1>
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
-              Raising {low.length === 1 ? "its price" : "their prices"} to reach {target}% adds about{" "}
-              <strong className="font-semibold text-cream">RM {Math.round(uplift).toLocaleString("en-MY")}</strong>{" "}
-              profit per 100 {low.length === 1 ? "sold" : "of each sold"}.
+              {rich(
+                low.length === 1 ? "hd.raising.one" : "hd.raising.other",
+                { amount: <strong className="font-semibold text-cream">RM {Math.round(uplift).toLocaleString("en-MY")}</strong> },
+                { target },
+              )}
             </p>
           </>
         ) : (
           <>
             <h1 id="headline" className="page-title max-w-3xl">
-              All <span className="text-butter-bright">{fullyCosted}</span> of your costed products earn at least{" "}
-              {target}% margin
+              {rich("hd.allGood", { n: hl(fullyCosted) }, { target })}
             </h1>
             <p className="mt-4 text-lg text-espresso-muted">
-              {lowest && <>Lowest is {lowest.name} at {pct(lowest.marginPct)}.</>}
-              {notCounted > 0 && <> {notCountedText(notCounted)} (recipe or price missing).</>}
+              {lowest && t("hd.lowestIs", { name: lowest.name, margin: pct(lowest.marginPct) })}
+              {notCounted > 0 && <> {notCountedText(notCounted)} {t("hd.missing")}</>}
             </p>
           </>
         )}
@@ -259,17 +240,17 @@ export default function HomeDashboard({
       <dl className={`grid grid-cols-1 gap-4 ${franchise ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
         <Kpi
           accent="brown"
-          label="Average margin"
+          label={t("pc.kpiAvg")}
           value={pct(avgMargin)}
           note={avgNote}
         />
         <Kpi
           accent="rise"
-          label={`Products below ${target}%`}
+          label={t("hd.kpiBelow", { target })}
           value={
             <>
               {low.length}
-              <span className="ml-1.5 text-base font-normal text-muted">of {n}</span>
+              <span className="ml-1.5 text-base font-normal text-muted">{t("hd.ofN", { n })}</span>
             </>
           }
           tone={low.length > 0 ? "loss" : undefined}
@@ -277,30 +258,32 @@ export default function HomeDashboard({
         />
         <Kpi
           accent="green"
-          label="Biggest price move this week"
+          label={t("hd.kpiMove")}
           value={biggest ? <ChangeText pct={biggest.changePct} className="font-semibold" /> : "—"}
-          note={biggest ? `${biggest.name}, now ${rm(biggest.price)} / ${biggest.unit}` : "No ingredient changed"}
+          note={biggest ? t("hd.moveNote", { name: biggest.name, price: rm(biggest.price), unit: biggest.unit }) : t("hd.noMove")}
         />
         {franchise && (
           <Kpi
             accent="rise"
-            label="Paying above market"
+            label={t("hd.kpiAbove")}
             value={
               <>
                 {payingAbove.length}
-                <span className="ml-1.5 text-base font-normal text-muted">of {hqCompared.length}</span>
+                <span className="ml-1.5 text-base font-normal text-muted">{t("hd.ofN", { n: hqCompared.length })}</span>
               </>
             }
             tone={payingAbove.length > 0 ? "loss" : undefined}
             note={
               hqCompared.length === 0
-                ? "No HQ-supplied ingredient has a KPDN market price to compare."
+                ? t("hd.noHqCompare")
                 : payingAbove.length === 0
-                  ? "HQ-supplied ingredients compared with KPDN prices: none above market."
-                  : `HQ-supplied, vs KPDN price: ${payingAbove
-                      .slice(0, 3)
-                      .map((x) => `${x.ing.name} +${Math.round(x.diff)}%`)
-                      .join(", ")}${payingAbove.length > 3 ? ", …" : ""}`
+                  ? t("hd.noneAbove")
+                  : t("hd.someAbove", {
+                      list: `${payingAbove
+                        .slice(0, 3)
+                        .map((x) => `${x.ing.name} +${Math.round(x.diff)}%`)
+                        .join(", ")}${payingAbove.length > 3 ? ", …" : ""}`,
+                    })
             }
           />
         )}
@@ -309,19 +292,19 @@ export default function HomeDashboard({
       {franchise && (
         <section className="card p-5 sm:p-6" aria-labelledby="rrp-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="rrp-heading" className="section-title">Priced above HQ recommendation</h2>
-            <Link href="/products?tab=ai" className="text-action">Can I raise my price? →</Link>
+            <h2 id="rrp-heading" className="section-title">{t("hd.rrpHeading")}</h2>
+            <Link href="/products?tab=ai" className="text-action">{t("hd.canRaise")}</Link>
           </div>
           {aboveRrp.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">None of your products is priced above HQ’s recommended price.</p>
+            <p className="mt-2 text-sm text-muted">{t("hd.noneAboveRrp")}</p>
           ) : (
             <ul className="mt-3 flex flex-col">
               {aboveRrp.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-2.5 last:border-0">
                   <span className="font-medium">{p.name}</span>
                   <span className="text-sm text-muted">
-                    You sell at {rm(p.sellingPrice)}, HQ recommends {rm(p.hqRecommendedPrice as number)} (
-                    {signedPctText(p.sellingPrice, p.hqRecommendedPrice as number)})
+                    {t("pc.hqLine", { sell: rm(p.sellingPrice), rrp: rm(p.hqRecommendedPrice as number) })} (
+                    {signedPctText(p.sellingPrice, p.hqRecommendedPrice as number, t)})
                   </span>
                 </li>
               ))}
@@ -337,19 +320,19 @@ export default function HomeDashboard({
         {/* 3. Lowest margins as bars */}
         <section className="card p-5 sm:p-6 lg:col-span-3" aria-labelledby="lowest-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="lowest-heading" className="section-title">Lowest margins</h2>
+            <h2 id="lowest-heading" className="section-title">{t("hd.lowestHeading")}</h2>
             <span className="flex flex-wrap gap-x-4 gap-y-1">
-              <Link href="/products?tab=ai" className="text-action">Pricing advice →</Link>
-              <Link href="/products" className="text-action">All products →</Link>
+              <Link href="/products?tab=ai" className="text-action">{t("hd.pricingAdvice")}</Link>
+              <Link href="/products" className="text-action">{t("hd.allProducts")}</Link>
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted">Each bar is the selling price: cost on the left, profit on the right.</p>
+          <p className="mt-1 text-sm text-muted">{t("hd.barExplain")}</p>
           <div className="mt-3">
             <CostBarLegend target={target} />
           </div>
 
           {n === 0 ? (
-            <p className="mt-6 text-sm text-muted">No products yet.</p>
+            <p className="mt-6 text-sm text-muted">{t("hd.noProducts")}</p>
           ) : (
             <ul id="lowest-list" className="mt-5 flex flex-col gap-5">
               {shownProducts.map((c, idx) => (
@@ -360,11 +343,11 @@ export default function HomeDashboard({
                       <span>
                         {c.name}
                         {!c.hasRecipe ? (
-                          <span className="tag tag-loss ml-2">No recipe yet</span>
+                          <span className="tag tag-loss ml-2">{t("pc.noRecipe")}</span>
                         ) : !c.complete ? (
-                          <span className="tag tag-loss ml-2">Check recipe</span>
+                          <span className="tag tag-loss ml-2">{t("pc.checkRecipe")}</span>
                         ) : (
-                          isOutlier(c) && <span className="tag tag-loss ml-2">Check amounts</span>
+                          isOutlier(c) && <span className="tag tag-loss ml-2">{t("hd.checkAmounts")}</span>
                         )}
                       </span>
                     </span>
@@ -380,10 +363,11 @@ export default function HomeDashboard({
                     />
                   </div>
                   <p className="mt-1.5 pl-10 text-xs text-muted">
-                    Sells at {rm(c.sellingPrice)} · costs {c.hasRecipe ? rm(c.costPerItem) : "—"} ·{" "}
-                    <span className={c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}>
-                      {c.hasRecipe ? profitText(c.grossProfit) : "profit —"}
-                    </span>
+                    {t("hd.sellsLine", {
+                      price: rm(c.sellingPrice),
+                      cost: c.hasRecipe ? rm(c.costPerItem) : "—",
+                      profit: c.hasRecipe ? profitText(c.grossProfit, t) : t("money.profitDash"),
+                    })}
                   </p>
                 </li>
               ))}
@@ -397,7 +381,7 @@ export default function HomeDashboard({
               aria-controls="lowest-list"
               className="text-action mt-5"
             >
-              {showAll ? `Show lowest ${SHOW_PRODUCTS} only` : `Show all ${n} products`}
+              {showAll ? t("hd.showOnly", { n: SHOW_PRODUCTS }) : t("hd.showAll", { n })}
             </button>
           )}
         </section>
@@ -405,11 +389,11 @@ export default function HomeDashboard({
         {/* 4. Ingredient prices */}
         <section className="card p-5 sm:p-6 lg:col-span-2" aria-labelledby="prices-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="prices-heading" className="section-title">Ingredient prices this week</h2>
-            <Link href="/market-prices" className="text-action">Market Prices →</Link>
+            <h2 id="prices-heading" className="section-title">{t("hd.pricesHeading")}</h2>
+            <Link href="/market-prices" className="text-action">{t("hd.marketLink")}</Link>
           </div>
           <p className="mt-1 text-sm text-muted">
-            National shop prices, biggest moves first.{isSample && " Sample data only."}
+            {t("hd.national")}{isSample && ` ${t("hd.sampleOnly")}`}
           </p>
           <ul className="mt-4 flex flex-col">
             {shownPrices.map((m) => (
@@ -427,7 +411,7 @@ export default function HomeDashboard({
                   width={72}
                   height={26}
                   trendPct={m.changePct}
-                  label={`${m.name}, last 30 days: from RM ${m.history[0]?.price.toFixed(2)} to RM ${m.history.at(-1)?.price.toFixed(2)}`}
+                  label={t("hd.sparkLabel", { name: m.name, from: `RM ${m.history[0]?.price.toFixed(2)}`, to: `RM ${m.history.at(-1)?.price.toFixed(2)}` })}
                 />
                 <ChangeText pct={m.changePct} className="w-20 text-right text-sm" />
               </li>

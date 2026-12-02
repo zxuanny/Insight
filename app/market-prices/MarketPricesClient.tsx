@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import type { HistoryPoint, Ingredient, MarketPricesData } from "./page";
-import CardChart, { fmtDay } from "./CardChart";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { dayLabel } from "../ui/dates";
+import CardChart from "./CardChart";
 
 const ALERT_THRESHOLD = 5; // percent
 const DAILY_MIN_SURVEY_DAYS = 20; // of the last 30 days
@@ -24,23 +26,6 @@ function isDaily(ing: Ingredient) {
 /** Surveyed nationwide about once a month (e.g. fresh milk): 90-day window,
  *  and changes compare with the previous survey day instead of a week back. */
 const isMonthly = (ing: Ingredient) => ing.cadence === "monthly";
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-/** "23 Nov 2026" for a YYYY-MM-DD survey day, read as a calendar date. */
-const fmtDayYear = (isoDay: string) =>
-  new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 
 /** The series a card draws: national history, or the selected state's own
  *  medians on the days that state was surveyed (gaps are skipped, never filled). */
@@ -77,6 +62,7 @@ const trendColor = (pct: number | null) => {
 
 /** Small coloured chip: ▲ 2.4% this week. */
 function ChangeChip({ pct, label, title }: { pct: number | null; label: string; title?: string }) {
+  const { t } = useI18n();
   const r = pct === null ? null : Math.round(pct * 10) / 10;
   const tone =
     r === null || r === 0 ? "bg-line text-muted" : r > 0 ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain-strong";
@@ -85,13 +71,13 @@ function ChangeChip({ pct, label, title }: { pct: number | null; label: string; 
       {r === null ? (
         "—"
       ) : r === 0 ? (
-        "no change"
+        t("common.noChange")
       ) : (
         <>
           <span aria-hidden="true" className="text-[0.65rem]">
             {r > 0 ? "▲" : "▼"}
           </span>
-          <span className="sr-only">{r > 0 ? "up" : "down"}</span>
+          <span className="sr-only">{r > 0 ? t("common.up") : t("common.down")}</span>
           <span className="font-semibold">{Math.abs(r).toFixed(1)}%</span>
         </>
       )}
@@ -101,10 +87,11 @@ function ChangeChip({ pct, label, title }: { pct: number | null; label: string; 
 }
 
 function FrequencyChip({ ing }: { ing: Ingredient }) {
+  const { t } = useI18n();
   if (isMonthly(ing)) {
     return (
-      <span className="chip chip-weekly" title="Surveyed nationwide about once a month">
-        updated monthly
+      <span className="chip chip-weekly" title={t("mp.monthlyTitle")}>
+        {t("mp.monthlyChip")}
       </span>
     );
   }
@@ -112,19 +99,21 @@ function FrequencyChip({ ing }: { ing: Ingredient }) {
   return (
     <span
       className={`chip ${daily ? "chip-daily" : "chip-weekly"}`}
-      title={daily ? "Surveyed nationwide most days" : "Surveyed nationwide about once a week"}
+      title={daily ? t("mp.dailyTitle") : t("mp.weeklyTitle")}
     >
-      {daily ? "daily" : "weekly"}
+      {daily ? t("mp.daily") : t("mp.weekly")}
     </span>
   );
 }
 
 function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
+  const { t, lang } = useI18n();
+  const fmtDay = (d: string) => dayLabel(d, lang);
   const stateSeries = seriesFor(ing, state);
   // A state with no rows for this item falls back to the national series.
   const usingState = state !== "Malaysia" && stateSeries.length > 0;
   const series = usingState ? stateSeries : ing.history;
-  const where = usingState ? state : "national median";
+  const where = usingState ? state : t("mp.whereNational");
 
   const first = series[0];
   const last = series.at(-1);
@@ -137,9 +126,9 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
   const week = prevSurvey ? prevSurvey.pct : usingState ? weekChange(series) : ing.change_pct;
   const weekLabel = prevSurvey
     ? prevSurvey.ref
-      ? `since ${fmtDay(prevSurvey.ref.date)}`
-      : "no earlier survey"
-    : "this week";
+      ? t("mp.sinceDay", { day: fmtDay(prevSurvey.ref.date) })
+      : t("mp.noEarlier")
+    : t("mp.thisWeek");
   // "Since" covers exactly the drawn period: first plotted point -> latest.
   const since = first && last && series.length > 1 ? pctChange(first.price, last.price) : null;
   // Monthly with only two points: both chips would say the same thing.
@@ -148,12 +137,12 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
 
   const weekTitle = prevSurvey
     ? prevSurvey.ref
-      ? `vs RM ${prevSurvey.ref.price.toFixed(2)} on ${fmtDay(prevSurvey.ref.date)}, the previous survey day (${where})`
+      ? t("mp.titlePrev", { price: prevSurvey.ref.price.toFixed(2), day: fmtDay(prevSurvey.ref.date), where })
       : undefined
     : !usingState && ing.previous_date
-      ? `vs RM ${ing.previous_price.toFixed(2)} on ${fmtDay(ing.previous_date)} (national median)`
+      ? t("mp.titleNat", { price: ing.previous_price.toFixed(2), day: fmtDay(ing.previous_date) })
       : undefined;
-  const sinceTitle = first ? `vs RM ${first.price.toFixed(2)} on ${fmtDay(first.date)}` : undefined;
+  const sinceTitle = first ? t("mp.titleSince", { price: first.price.toFixed(2), day: fmtDay(first.date) }) : undefined;
 
   return (
     <article
@@ -174,13 +163,13 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
       <p className="mt-3 text-3xl font-semibold tracking-tight">
         RM {price.toFixed(2)}
         <span className="ml-1.5 align-middle text-xs font-normal text-muted">
-          {usingState ? state : state === "Malaysia" ? "national" : `national (no ${state} data)`}
+          {usingState ? state : state === "Malaysia" ? t("mp.national") : t("mp.nationalNo", { state })}
         </span>
       </p>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
         <ChangeChip pct={week} label={weekLabel} title={weekTitle} />
-        {first && showSince && <ChangeChip pct={since} label={`since ${fmtDay(first.date)}`} title={sinceTitle} />}
+        {first && showSince && <ChangeChip pct={since} label={t("mp.sinceDay", { day: fmtDay(first.date) })} title={sinceTitle} />}
       </div>
 
       <div className="mt-4">
@@ -190,8 +179,16 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
           where={where}
           label={
             first && last
-              ? `${ing.name}, ${where}: ${series.length} survey days, RM ${first.price.toFixed(2)} on ${fmtDay(first.date)} to RM ${last.price.toFixed(2)} on ${fmtDay(last.date)}.`
-              : `${ing.name}: no survey data.`
+              ? t("mp.aria", {
+                  name: ing.name,
+                  where,
+                  n: series.length,
+                  from: first.price.toFixed(2),
+                  fromDay: fmtDay(first.date),
+                  to: last.price.toFixed(2),
+                  toDay: fmtDay(last.date),
+                })
+              : t("mp.ariaNone", { name: ing.name })
           }
         />
         {first && last && (
@@ -204,12 +201,9 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
 
       <p className="mt-3 border-t border-line pt-2.5 text-xs text-muted">
         {monthly ? (
-          <>
-            As of <span className="font-medium text-ink">{last ? fmtDayYear(last.date) : "—"}</span> · Updated
-            monthly
-          </>
+          t("mp.asOf", { date: last ? dayLabel(last.date, lang, true) : "—" })
         ) : (
-          <>Surveyed {last ? fmtDay(last.date) : "—"}</>
+          t("mp.surveyed", { day: last ? fmtDay(last.date) : "—" })
         )}
       </p>
     </article>
@@ -217,6 +211,8 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
 }
 
 export default function MarketPricesClient({ data }: { data: MarketPricesData }) {
+  const { t, lang, rich } = useI18n();
+  const fmtDay = (d: string) => dayLabel(d, lang);
   const states = Array.from(new Set(data.ingredients.flatMap((ing) => Object.keys(ing.by_state)))).sort();
 
   const [selectedState, setSelectedState] = useState<string>("Malaysia");
@@ -226,7 +222,7 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
   const monthlyNames = data.ingredients.filter(isMonthly).map((ing) => ing.name);
   // "A", "A and B", "A, B and C"
   const monthlyList =
-    monthlyNames.length > 1 ? `${monthlyNames.slice(0, -1).join(", ")} and ${monthlyNames.at(-1)}` : monthlyNames[0];
+    monthlyNames.length > 1 ? `${monthlyNames.slice(0, -1).join(", ")}${t("mp.and")}${monthlyNames.at(-1)}` : monthlyNames[0];
   const isSampleData = data.source.includes("SAMPLE");
   const sellingPrices = data.selling_prices ?? [];
   // Survey dates come from the cards themselves (each item's as_of), never
@@ -242,24 +238,18 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Market Prices</h1>
+          <h1 className="page-title">{t("mp.title")}</h1>
           <p className="mt-2 text-muted">
-            Shop prices for common bakery and café ingredients in Malaysia.
+            {t("mp.intro")}
             {newest &&
-              (commonest && commonest !== newest ? (
-                <>
-                  {" "}
-                  Latest survey {fmtDay(newest)} ({newestCount} item{newestCount === 1 ? "" : "s"}); most prices are
-                  from {fmtDay(commonest)}. Each card shows its own date.
-                </>
-              ) : (
-                <> Latest survey {fmtDay(newest)}.</>
-              ))}
+              (commonest && commonest !== newest
+                ? ` ${t(newestCount === 1 ? "mp.latestMany.one" : "mp.latestMany.other", { date: fmtDay(newest), n: newestCount, common: fmtDay(commonest) })}`
+                : ` ${t("mp.latest", { date: fmtDay(newest) })}`)}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="state-filter" className="text-sm font-medium text-muted">
-            State
+            {t("mp.state")}
           </label>
           <select
             id="state-filter"
@@ -267,7 +257,7 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
             onChange={(e) => setSelectedState(e.target.value)}
             className="field"
           >
-            <option value="Malaysia">Malaysia (national)</option>
+            <option value="Malaysia">{t("mp.nationalOpt")}</option>
             {states.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -279,9 +269,10 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
 
       {isSampleData && (
         <p className="mb-6 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
-          <strong className="font-semibold">Sample data.</strong> Run{" "}
-          <code className="rounded bg-surface px-1 text-xs">python scripts/update_prices.py</code> to load real
-          PriceCatcher prices.
+          <strong className="font-semibold">{t("mp.sampleBold")}</strong>{" "}
+          {rich("mp.sampleRun", {
+            cmd: <code className="rounded bg-surface px-1 text-xs">python scripts/update_prices.py</code>,
+          })}
         </p>
       )}
 
@@ -291,7 +282,7 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
           className="mb-6 rounded-lg border border-loss/25 border-l-4 border-l-loss bg-loss-soft px-4 py-3"
         >
           <h2 id="alerts-heading" className="font-semibold text-loss">
-            Price went up more than {ALERT_THRESHOLD}% this week
+            {t("mp.alertTitle", { n: ALERT_THRESHOLD })}
           </h2>
           <ul className="mt-1.5 flex flex-col gap-0.5 text-sm">
             {alertIngredients.map((ing) => (
@@ -299,14 +290,14 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
                 <span className="font-medium">{ing.name}</span>{" "}
                 <span className="font-semibold text-loss">▲ {ing.change_pct.toFixed(1)}%</span>{" "}
                 <span className="text-muted">
-                  to RM {ing.latest_price.toFixed(2)} per {ing.unit}
+                  {t("mp.alertLine", { price: ing.latest_price.toFixed(2), unit: ing.unit })}
                 </span>
               </li>
             ))}
           </ul>
         </section>
       ) : (
-        <p className="mb-6 text-sm text-muted">No ingredient rose more than {ALERT_THRESHOLD}% this week.</p>
+        <p className="mb-6 text-sm text-muted">{t("mp.noRise", { n: ALERT_THRESHOLD })}</p>
       )}
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -315,26 +306,19 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
         ))}
       </div>
       <p className="mt-4 text-xs text-muted">
-        Median price at supermarkets, mini markets, sundry shops, wet markets and wholesalers. Charts join the days
-        that were actually surveyed; “since” compares the latest price with the first day drawn. Hover or tap a chart
-        to read a day.
+        {t("mp.footnote")}
         {monthlyNames.length > 0 && (
-          <>
-            {" "}
-            {monthlyList} {monthlyNames.length === 1 ? "is" : "are"} surveyed nationwide about once a month, so{" "}
-            {monthlyNames.length === 1 ? "its card covers 90 days and compares" : "their cards cover 90 days and compare"}{" "}
-            with the previous survey day.
-          </>
+          <> {t(monthlyNames.length === 1 ? "mp.monthlyOne" : "mp.monthlyMany", { names: monthlyList })}</>
         )}
       </p>
 
       {sellingPrices.length > 0 && (
         <section className="mt-10" aria-labelledby="selling-heading">
           <h2 id="selling-heading" className="section-title">
-            Selling prices at restaurants
+            {t("mp.sellingHeading")}
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Median price of ready drinks and food at restaurants, food courts and Medan Selera.
+            {t("mp.sellingNote")}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {sellingPrices.map((r) => (
@@ -346,10 +330,10 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
 
       <footer className="mt-10 flex flex-col gap-1 border-t border-line pt-4 text-xs text-muted">
         <p>
-          Last updated: <span className="text-ink">{formatDate(data.updated_at)}</span>
+          {t("mp.updated", { date: "" })}<span className="text-ink">{dayLabel(data.updated_at.slice(0, 10), lang, true)}</span>
         </p>
         <p>
-          Source: <span className="text-ink">{data.source}</span>
+          {t("mp.source", { source: "" })}<span className="text-ink">{data.source}</span>
         </p>
       </footer>
     </div>
