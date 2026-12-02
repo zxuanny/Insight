@@ -20,7 +20,7 @@ export default function LanguageSwitch() {
           aria-pressed={lang === l}
           aria-label={l === "en" ? "English" : "Bahasa Melayu"}
           onClick={() => setLang(l)}
-          className={`min-h-10 px-3 py-1.5 text-sm font-medium transition-colors sm:min-h-0 ${
+          className={`min-h-11 min-w-11 px-3 py-1.5 text-sm font-medium transition-colors ${
             lang === l ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
           }`}
         >
