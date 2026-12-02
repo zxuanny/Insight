@@ -20,6 +20,9 @@
 # production
 /build
 
+# PriceCatcher downloads (scripts/update_prices.py)
+/.pricecatcher_cache/
+
 # misc
 .DS_Store
 *.pem
@@ -39,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Design reference, never committed
+/reference/
