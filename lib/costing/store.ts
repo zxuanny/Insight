@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { isUnit } from "./calc";
 import { demoState } from "./demo";
+import { isRoundingStep, isValidWarn } from "./settings";
 import type { CostingState } from "./types";
 
 const STORAGE_KEY = "lakulaba.costing.v1";
@@ -23,6 +24,11 @@ function isValidState(x: unknown): x is CostingState {
     Array.isArray(s.products) &&
     (s.targetMarginPct === undefined || num(s.targetMarginPct)) &&
     (s.businessType === undefined || s.businessType === "sme" || s.businessType === "franchise") &&
+    (s.shopName === undefined || typeof s.shopName === "string") &&
+    (s.address === undefined || typeof s.address === "string") &&
+    (s.openingHours === undefined || typeof s.openingHours === "string") &&
+    (s.warnPoints === undefined || isValidWarn(s.warnPoints)) &&
+    (s.roundingStep === undefined || isRoundingStep(s.roundingStep)) &&
     s.ingredients.every(
       (i) => typeof i.id === "string" && typeof i.name === "string" &&
         num(i.purchasePrice) && num(i.packSize) && isUnit(i.packUnit) &&

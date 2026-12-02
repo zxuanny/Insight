@@ -80,6 +80,8 @@ export type AnalyzeProductInput = {
 export type AnalyzeRequest = {
   language: Language;
   targetMarginPct: number;
+  /** Suggested prices round up to this step (RM). Missing = 0.1. */
+  roundingStep?: number;
   products: AnalyzeProductInput[];
   /** Missing = "sme". */
   businessType?: BusinessType;
@@ -92,7 +94,7 @@ export type AnalyzedProduct = {
   sellingPrice: number;
   costPerItem: number;
   marginPct: number | null;
-  /** Computed in code: lowest price (next RM 0.10) reaching the target. */
+  /** Computed in code: lowest price (next rounding step, RM 0.10 or 0.50) reaching the target. */
   suggestedPrice: number | null;
   marginAtSuggestedPct: number | null;
   alreadyAtTarget: boolean;
@@ -142,6 +144,7 @@ export function buildAnalyzeRequest(
   markets: MarketRef[],
   language: Language,
   targetMarginPct: number,
+  step: number = 0.1,
 ): AnalyzeRequest {
   const franchise = isFranchise(state);
   const rawById = indexIngredients(state.ingredients);
@@ -182,7 +185,7 @@ export function buildAnalyzeRequest(
     }
 
     const product = productById.get(c.productId);
-    const check = franchise && product ? raiseCheck(product, c, rawById, marketByGroup, targetMarginPct) : null;
+    const check = franchise && product ? raiseCheck(product, c, rawById, marketByGroup, targetMarginPct, step) : null;
     const rd = (n: number | null) => (n === null ? null : r2(n));
 
     return {
@@ -214,5 +217,5 @@ export function buildAnalyzeRequest(
     };
   });
 
-  return { language, targetMarginPct, products, ...(franchise ? { businessType: "franchise" as const } : {}) };
+  return { language, targetMarginPct, roundingStep: step, products, ...(franchise ? { businessType: "franchise" as const } : {}) };
 }
