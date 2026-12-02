@@ -261,6 +261,13 @@ export function isFullyCosted(c: ProductCosting): boolean {
   return c.lines.length > 0 && c.complete && c.marginPct !== null;
 }
 
+/** A month is 52 ÷ 12 weeks. */
+export const WEEKS_PER_MONTH = 52 / 12;
+
+/** Gross profit per month from profit per item and the owner's weekly
+ *  estimate. Only ever built from numbers the owner typed. */
+export const monthlyGross = (perItem: number, weeklySales: number) => perItem * weeklySales * WEEKS_PER_MONTH;
+
 export type Priority = "high" | "medium" | "good";
 
 /** How urgent a product's margin is, from the Settings values:

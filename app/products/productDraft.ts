@@ -17,6 +17,8 @@ export type ProductDraft = {
   nextKey: number;
   /** Franchise: HQ recommended price as typed ("" = none). Missing in older drafts. */
   rrp?: string;
+  /** Weekly sales estimate as typed ("" = none). Missing in older drafts. */
+  weekly?: string;
 };
 
 const KEY = "lakulaba.productDraft.v1";
@@ -31,6 +33,7 @@ function isDraft(x: unknown): x is ProductDraft {
     typeof d.yieldStr === "string" &&
     typeof d.nextKey === "number" &&
     (d.rrp === undefined || typeof d.rrp === "string") &&
+    (d.weekly === undefined || typeof d.weekly === "string") &&
     Array.isArray(d.lines) &&
     d.lines.every(
       (l) => typeof l.key === "number" && typeof l.ingredientId === "string" && typeof l.quantity === "string" && isUnit(l.unit),

@@ -40,6 +40,9 @@ export type Product = {
   /** Franchise outlets: HQ's recommended selling price (RRP), in RM. A
    *  recommendation only; shown and compared, never enforced. */
   hqRecommendedPrice?: number;
+  /** Optional: about how many the shop sells per week (the owner's own
+   *  estimate, never invented). Only used for monthly profit estimates. */
+  weeklySales?: number;
   demo?: boolean;
 };
 

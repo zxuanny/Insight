@@ -29,6 +29,7 @@ function draftFromProduct(product: Product | null): ProductDraft {
     lines: product?.recipe.map((l, i) => ({ key: i, ingredientId: l.ingredientId, quantity: String(l.quantity), unit: l.unit })) ?? [],
     nextKey: product?.recipe.length ?? 0,
     rrp: product?.hqRecommendedPrice !== undefined ? String(product.hqRecommendedPrice) : "",
+    weekly: product?.weeklySales !== undefined ? String(product.weeklySales) : "",
   };
 }
 
@@ -36,6 +37,7 @@ const sameDraft = (a: ProductDraft, b: ProductDraft) =>
   a.name === b.name &&
   a.price === b.price &&
   (a.rrp ?? "") === (b.rrp ?? "") &&
+  (a.weekly ?? "") === (b.weekly ?? "") &&
   a.yieldStr === b.yieldStr &&
   JSON.stringify(a.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit])) ===
     JSON.stringify(b.lines.map(({ ingredientId, quantity, unit }) => [ingredientId, quantity, unit]));
@@ -76,15 +78,16 @@ export default function ProductEditor({
   const [nextKey, setNextKey] = useState(initial.draft.nextKey);
   const [lines, setLines] = useState<DraftLine[]>(initial.draft.lines);
   const [rrp, setRrp] = useState(initial.draft.rrp ?? "");
+  const [weekly, setWeekly] = useState(initial.draft.weekly ?? "");
   // Line whose "+ New ingredient" form is open.
   const [newFor, setNewFor] = useState<number | null>(null);
 
   // Keep unsaved changes; drop the draft once it matches the saved product again.
   useEffect(() => {
-    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp };
+    const current: ProductDraft = { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp, weekly };
     if (sameDraft(current, initial.fromProduct)) clearDraft();
     else saveDraft(current);
-  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey, rrp]);
+  }, [initial.fromProduct, name, price, yieldStr, lines, nextKey, rrp, weekly]);
 
   const byId = indexIngredients(ingredients);
   const priceN = parseNum(price);
@@ -107,6 +110,9 @@ export default function ProductEditor({
   // Optional; when typed it must be a price above 0.
   const rrpProblem = franchise && rrp.trim() !== "" ? positiveProblem(rrp, t("pe.lblRrp"), t) : null;
   if (rrpProblem) problems.push(rrpProblem);
+  // Optional; when typed it must be a number above 0.
+  const weeklyProblem = weekly.trim() !== "" ? positiveProblem(weekly, t("wk.lbl"), t) : null;
+  if (weeklyProblem) problems.push(weeklyProblem);
   if (lines.some((l) => l.ingredientId === "")) problems.push(t("pe.chooseEvery"));
   if (lines.some((l) => l.ingredientId !== "" && !byId.has(l.ingredientId))) {
     problems.push(t("pe.replaceDeleted"));
@@ -204,6 +210,7 @@ export default function ProductEditor({
       sellingPrice: priceN as number,
       batchYield: yieldN as number,
       // Kept as-is in SME mode (field hidden), so switching back loses nothing.
+      weeklySales: weekly.trim() === "" ? undefined : (parseNum(weekly) as number),
       hqRecommendedPrice: franchise ? (rrp.trim() === "" ? undefined : (parseNum(rrp) as number)) : product?.hqRecommendedPrice,
       recipe: lines.map((l) => ({
         ingredientId: l.ingredientId,
@@ -271,6 +278,21 @@ export default function ProductEditor({
           </label>
         )}
       </div>
+      <label className="field-label mt-3 max-w-md">
+        {t("wk.label")}
+        <input
+          className="field w-40"
+          inputMode="decimal"
+          value={weekly}
+          aria-invalid={!!weeklyProblem}
+          aria-describedby="weekly-help"
+          onChange={(e) => setWeekly(e.target.value)}
+          placeholder={t("wk.ph")}
+        />
+        <span id="weekly-help" className="font-normal">
+          {t("wk.help")}
+        </span>
+      </label>
       {franchise && priceN !== null && priceN > 0 && parseNum(rrp) !== null && (parseNum(rrp) as number) > 0 && (
         <p className="mt-2 text-xs text-muted">
           {t("pe.rrpLine", {

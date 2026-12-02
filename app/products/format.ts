@@ -21,6 +21,15 @@ export function profitText(n: number, t: Translate, cap = false): string {
 export const rmOrLoss = (n: number, t: Translate) =>
   Math.round(n * 100) < 0 ? `${capital(t("money.loss"))} ${rm(-n)}` : rm(n);
 
+/** Whole ringgit with thousands separators: "RM 1,234". */
+export const rm0 = (n: number) => `RM ${Math.round(n).toLocaleString("en-MY")}`;
+
+/** "+RM 120" / "−RM 40" / "RM 0" (whole ringgit). */
+export function signedRm0(n: number): string {
+  const r = Math.round(n);
+  return r === 0 ? "RM 0" : `${r > 0 ? "+" : "−"}RM ${Math.abs(r).toLocaleString("en-MY")}`;
+}
+
 export const pct = (n: number | null, digits = 1) =>
   n === null ? "—" : `${n.toFixed(digits)}%`;
 
