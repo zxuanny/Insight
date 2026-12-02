@@ -564,6 +564,16 @@ const en = {
   "csv.freqMonthly": "Monthly",
   "csv.freqWeekly": "Weekly or daily",
   "csv.source": "Source",
+
+  "prio.high": "High",
+  "prio.medium": "Medium",
+  "prio.good": "Good",
+  "prio.label": "Priority",
+  "prio.sr.high": "High priority: more than {warn} points below the {target}% target",
+  "prio.sr.medium": "Medium priority: below the {target}% target",
+  "prio.sr.good": "Good: at or above the {target}% target",
+  "prio.all": "All",
+  "prio.none": "No products with this priority.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1122,6 +1132,16 @@ const ms: Record<MessageKey, string> = {
   "csv.freqMonthly": "Bulanan",
   "csv.freqWeekly": "Mingguan atau harian",
   "csv.source": "Sumber",
+
+  "prio.high": "Tinggi",
+  "prio.medium": "Sederhana",
+  "prio.good": "Baik",
+  "prio.label": "Keutamaan",
+  "prio.sr.high": "Keutamaan tinggi: lebih {warn} mata di bawah sasaran {target}%",
+  "prio.sr.medium": "Keutamaan sederhana: di bawah sasaran {target}%",
+  "prio.sr.good": "Baik: mencapai atau melebihi sasaran {target}%",
+  "prio.all": "Semua",
+  "prio.none": "Tiada produk dengan keutamaan ini.",
 };
 
 export const dictionary = { en, ms } as const;

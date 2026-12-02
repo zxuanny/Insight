@@ -10,6 +10,8 @@ import {
   marginSummary,
   priceForTargetMargin,
   pricingOptionsFor,
+  priorityOf,
+  type Priority,
   raiseCheck,
   type PricingOptions,
   type ProductCosting,
@@ -18,8 +20,9 @@ import {
 import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
 import MarginPill from "../ui/MarginPill";
+import PriorityPill from "../ui/PriorityPill";
 import Link from "next/link";
-import { roundingStep } from "@/lib/costing/settings";
+import { roundingStep, warnPoints } from "@/lib/costing/settings";
 import {
   buildAnalyzeRequest,
   type AnalyzeErrorCode,
@@ -185,6 +188,8 @@ export default function AiAdvisor({
 }) {
   const { t, lang: language } = useI18n();
   const [loading, setLoading] = useState(false);
+  // Show every priority, or only High / Medium / Good.
+  const [prioFilter, setPrioFilter] = useState<"all" | Priority>("all");
   // Progress step while analysing: 0 checking, 1 writing, 2 still writing.
   const [phase, setPhase] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -259,8 +264,23 @@ export default function AiAdvisor({
           .filter((x): x is RaiseCheck => x !== null)
           .sort((a, b) => a.marginPct - b.marginPct)
       : [];
-  // Same 3 products the advice route picks (lowest margin first).
-  const weakest = lowestMargins(priced, 3);
+  const warn = warnPoints(state);
+  const prioOf = (c: ProductCosting) => (validTarget ? priorityOf(c, target, warn) : null);
+  const prioCounts: Record<Priority, number> = { high: 0, medium: 0, good: 0 };
+  for (const c of priced) {
+    const pr = prioOf(c);
+    if (pr) prioCounts[pr]++;
+  }
+  const costById = new Map(priced.map((c) => [c.productId, c]));
+  // Same 3 products the advice route picks (lowest margin first). A priority
+  // filter lists every product with that priority instead.
+  const weakest =
+    prioFilter === "all"
+      ? lowestMargins(priced, 3)
+      : lowestMargins(priced.filter((c) => prioOf(c) === prioFilter), priced.length);
+  const shownChecks = checks.filter(
+    (r) => prioFilter === "all" || prioOf(costById.get(r.productId) as ProductCosting) === prioFilter,
+  );
   const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
 
   return (
@@ -299,14 +319,14 @@ export default function AiAdvisor({
         )}
       </div>
 
-      {checks.length > 0 && (
+      {shownChecks.length > 0 && (
         <section className="card p-4 sm:p-5" aria-labelledby="raise-heading">
           <h3 id="raise-heading" className="label">
             {t("ai.raiseTitle")}
           </h3>
           <p className="mt-1 text-sm text-muted">{t("ai.raiseNote")}</p>
           <ul className="mt-3 flex flex-col divide-y divide-line">
-            {checks.map((r) => {
+            {shownChecks.map((r) => {
               const rrpDiff =
                 r.hqRecommendedPrice !== null
                   ? Math.round(r.sellingVsRrpPct as number) === 0
@@ -342,11 +362,28 @@ export default function AiAdvisor({
         </section>
       )}
 
-      {weakest.length > 0 && (
+      {priced.length > 0 && (
         <section className="card overflow-x-auto" aria-labelledby="figures-heading" lang={language}>
           <div className="px-4 pt-4 sm:px-5">
             <h3 id="figures-heading" className="label">{t("ai.figures")}</h3>
             <p className="mt-1 text-sm text-muted">{t("ai.figuresNote")}</p>
+            {validTarget && (
+              <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("prio.label")}>
+                {(["all", "high", "medium", "good"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={prioFilter === k}
+                    onClick={() => setPrioFilter(k)}
+                    className={`btn btn-sm rounded-full ${prioFilter === k ? "btn-pressed" : ""}`}
+                  >
+                    {t(k === "all" ? "prio.all" : (`prio.${k}` as "prio.high"))}
+                    {k !== "all" && ` (${prioCounts[k]})`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {weakest.length === 0 && <p className="mt-3 text-sm text-muted">{t("prio.none")}</p>}
           </div>
           <table className="ledger mt-2 md:min-w-[720px]">
             <thead>
@@ -372,6 +409,9 @@ export default function AiAdvisor({
                     <td>
                       <span className="font-medium">
                         {i + 1}. {c.name}
+                      </span>{" "}
+                      <span className="align-middle">
+                        <PriorityPill priority={prioOf(c)} target={target} warn={warn} />
                       </span>
                       {/* Small screens: the three money columns fold in here. */}
                       <span className="mt-0.5 block text-xs text-muted md:hidden">

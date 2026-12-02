@@ -12,7 +12,9 @@ import {
   isOutlier,
   marginSummary,
   marginTarget,
+  priorityOf,
 } from "@/lib/costing/calc";
+import { warnPoints } from "@/lib/costing/settings";
 import { newId, useCostingState } from "@/lib/costing/store";
 import type { Ingredient, MarketRef, Product } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -23,6 +25,7 @@ import { useDataActions } from "../ui/useDataActions";
 import CostBar, { CostBarLegend } from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
 import MarginPill from "../ui/MarginPill";
+import PriorityPill from "../ui/PriorityPill";
 import ProductIcon from "../ui/ProductIcon";
 import AiAdvisor from "./AiAdvisor";
 import CostBreakdown from "./CostBreakdown";
@@ -146,6 +149,7 @@ export default function ProductsClient({
   }
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
   const target = marginTarget(state);
+  const warn = warnPoints(state);
   const franchise = isFranchise(state);
   // Prices used for costing (HQ's supply price where it applies).
   const costIngredients = effectiveIngredients(state);
@@ -385,7 +389,10 @@ export default function ProductsClient({
                             {c.hasRecipe ? rmOrLoss(c.grossProfit, t) : "—"}
                           </td>
                           <td className="num">
-                            <MarginPill value={c.marginPct} target={target} />
+                            <div className="flex flex-col items-end gap-1">
+                              <MarginPill value={c.marginPct} target={target} />
+                              <PriorityPill priority={priorityOf(c, target, warn)} target={target} warn={warn} />
+                            </div>
                           </td>
                           <td className="num px-1 md:px-4">
                             {/* Phones: Edit above Delete, so the 40px targets fit. */}
