@@ -236,7 +236,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
     return (
       <main id="main" className="grid min-h-screen w-full flex-1 place-items-center p-6">
         {children}

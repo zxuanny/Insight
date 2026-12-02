@@ -17,7 +17,7 @@ export function looksLikeEmail(s: string): boolean {
 
 /** Only same-site paths are allowed as a redirect target after sign-in. */
 export function safeNext(raw: string | null): string {
-  if (!raw || !/^\/[A-Za-z0-9\-_/]*$/.test(raw) || raw.startsWith("//") || raw.startsWith("/login")) return "/";
+  if (!raw || !/^\/[A-Za-z0-9\-_/]*$/.test(raw) || raw.startsWith("//") || raw.startsWith("/login") || raw.startsWith("/signup")) return "/";
   return raw;
 }
 

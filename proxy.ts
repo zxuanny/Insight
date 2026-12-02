@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Demo sign-in gate (Next.js 16 "proxy", formerly middleware).
  * Pages need the demo session cookie, otherwise they redirect to /login.
- * /api routes, /login and static files are not matched, so they keep working.
+ * /api routes, /login, /signup and static files are not matched, so they keep working.
  * This is an optimistic check for a demo, not real authentication.
  */
 export function proxy(request: NextRequest) {
@@ -17,5 +17,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/products/:path*", "/market-prices/:path*", "/settings/:path*", "/reports/:path*"],
+  matcher: ["/", "/products/:path*", "/market-prices/:path*", "/settings/:path*", "/reports/:path*", "/onboarding"],
 };
