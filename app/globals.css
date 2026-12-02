@@ -556,3 +556,57 @@ body,
     text-decoration: none;
   }
 }
+
+/* ---- Stacked tables on phones (prototype .rt) -------------------------- */
+/* At <= 760px a table with class "rt" becomes one card per row: each cell
+   shows its data-label on the left and its value on the right. */
+@media (max-width: 760px) {
+  table.rt,
+  .rt thead,
+  .rt tbody,
+  .rt tr,
+  .rt td {
+    display: block;
+    width: 100%;
+  }
+  .rt thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .rt tr {
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    padding: 0.375rem 0.75rem;
+    margin-bottom: 0.625rem;
+    background: var(--color-surface);
+  }
+  .rt td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border: 0 !important;
+    padding: 0.4375rem 0 !important;
+    text-align: right;
+  }
+  .rt td::before {
+    content: attr(data-label);
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    text-align: left;
+    flex: none;
+  }
+  .rt td[data-label=""]::before {
+    display: none;
+  }
+  .rt td.first {
+    justify-content: flex-start;
+    font-weight: 600;
+    padding-bottom: 0.5625rem !important;
+    border-bottom: 1px solid var(--color-line) !important;
+    text-align: left;
+  }
+}
