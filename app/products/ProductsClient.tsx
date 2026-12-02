@@ -98,7 +98,9 @@ export default function ProductsClient({
   };
   // Product id being edited: undefined = form closed, null = new product.
   // Reopens by itself when unsaved changes were left (see productDraft.ts).
-  const [editingId, setEditingId] = useState<string | null | undefined>(() => loadDraft()?.productId);
+  const [editingId, setEditingId] = useState<string | null | undefined>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1" ? null : loadDraft()?.productId,
+  );
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"margin" | "added">("margin");
   // Last ingredient price change and its effect on margins (until dismissed).
