@@ -261,6 +261,21 @@ export function isFullyCosted(c: ProductCosting): boolean {
   return c.lines.length > 0 && c.complete && c.marginPct !== null;
 }
 
+export type Priority = "high" | "medium" | "good";
+
+/** How urgent a product's margin is, from the Settings values:
+ *  - high:   more than `warnPts` percentage points below the target
+ *  - medium: below the target, but within `warnPts` of it
+ *  - good:   at or above the target
+ *  Null when there is no believable margin to judge (no recipe, a line that
+ *  can't be costed, no price, or a probable typing mistake). */
+export function priorityOf(c: ProductCosting, targetPct: number, warnPts: number): Priority | null {
+  if (!isFullyCosted(c) || isOutlier(c)) return null;
+  const m = c.marginPct as number;
+  if (m >= targetPct) return "good";
+  return targetPct - m > warnPts ? "high" : "medium";
+}
+
 /** Products with a margin, lowest margin first, at most `n`. Same rule the
  *  advice route uses to pick its 3 weakest products. */
 export function lowestMargins(costings: ProductCosting[], n: number): ProductCosting[] {

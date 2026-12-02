@@ -9,11 +9,12 @@ import {
   isOutlier,
   marginSummary,
   marginTarget,
+  priorityOf,
   usesHqPrice,
   type ProductCosting,
 } from "@/lib/costing/calc";
 import { franchiseDemoState } from "@/lib/costing/demo";
-import { settingsOf } from "@/lib/costing/settings";
+import { settingsOf, warnPoints } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -24,6 +25,7 @@ import CostBar, { CostBarLegend } from "./ui/CostBar";
 import FirstVisitNote from "./ui/FirstVisitNote";
 import Kpi from "./ui/Kpi";
 import MarginPill from "./ui/MarginPill";
+import PriorityPill from "./ui/PriorityPill";
 import ProductIcon from "./ui/ProductIcon";
 import Sparkline from "./ui/Sparkline";
 import { dayLabel } from "./ui/dates";
@@ -75,6 +77,7 @@ export default function HomeDashboard({
   }
 
   const target = marginTarget(state);
+  const warn = warnPoints(state);
   const costings = costAll(state);
   const n = costings.length;
   // Average, highest, lowest and the headline count fully costed products
@@ -352,7 +355,10 @@ export default function HomeDashboard({
                         )}
                       </span>
                     </span>
-                    <MarginPill value={c.marginPct} target={target} />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <PriorityPill priority={priorityOf(c, target, warn)} target={target} warn={warn} />
+                      <MarginPill value={c.marginPct} target={target} />
+                    </span>
                   </div>
                   <div className="mt-2 pl-10">
                     <CostBar
