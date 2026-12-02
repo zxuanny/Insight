@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { looksLikeEmail, safeNext, startDemoSession } from "@/lib/auth/demo";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import LanguageSwitch from "../ui/LanguageSwitch";
-import Logo from "../ui/Logo";
+import Logo, { Wordmark } from "../ui/Logo";
 
 /**
  * Demo sign-in. Any email that looks like an email and any non-empty
@@ -45,81 +46,71 @@ export default function LoginClient() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 py-4 sm:py-10">
-      <div className="flex justify-end">
+    <div className="card w-full max-w-[420px] p-6 sm:p-8">
+      <div className="mb-3.5 flex justify-end">
         <LanguageSwitch />
       </div>
-      <div className="card p-6 sm:p-8">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Logo size={52} />
-          <div>
-            <p className="text-2xl font-semibold tracking-tight">{t("app.name")}</p>
-            <p className="mt-0.5 text-sm text-muted">{t("app.tagline")}</p>
-          </div>
-        </div>
+      <Link href="/login" aria-label={t("app.name")} className="flex items-center gap-[11px] rounded-md">
+        <Logo size={52} cup />
+        <Wordmark by={t("brand.by")} size={26} />
+      </Link>
+      <p className="mb-5 mt-1.5 text-sm text-muted">{t("app.tagline")}</p>
 
-        <h1 className="section-title mt-6 text-center">{t("login.title")}</h1>
-        <p className="mt-1 text-center text-sm text-muted">{t("login.subtitle")}</p>
+      <h1 className="font-display text-[1.625rem] font-bold leading-tight tracking-tight">{t("login.title")}</h1>
+      <p className="mt-1.5 text-muted">{t("login.subtitle")}</p>
 
-        <form onSubmit={onSubmit} noValidate autoComplete="off" className="mt-5 flex flex-col gap-4">
-          <label className="field-label" htmlFor={emailId}>
-            {t("login.email")}
-            <input
-              id={emailId}
-              className="field"
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              value={email}
-              placeholder={t("login.emailPlaceholder")}
-              aria-invalid={tried && emailBad}
-              aria-describedby={tried && emailBad ? emailErr : undefined}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            {tried && emailBad && (
-              <span id={emailErr} role="alert" className="text-loss">
-                {t("login.errEmail")}
-              </span>
-            )}
-          </label>
-          <label className="field-label" htmlFor={passId}>
-            {t("login.password")}
-            {/* Uncontrolled and without a name, so it is never part of a form submission. */}
-            <input
-              id={passId}
-              ref={passRef}
-              className="field"
-              type="password"
-              autoComplete="off"
-              aria-invalid={tried && passwordMissing}
-              aria-describedby={tried && passwordMissing ? passErr : undefined}
-              onChange={() => setPasswordMissing(false)}
-            />
-            {tried && passwordMissing && (
-              <span id={passErr} role="alert" className="text-loss">
-                {t("login.errPassword")}
-              </span>
-            )}
-          </label>
-          <button type="submit" className="btn btn-primary w-full">
-            {t("login.signIn")}
-          </button>
-        </form>
-
-        <div className="my-4 flex items-center gap-3 text-xs text-muted" aria-hidden="true">
-          <span className="h-px flex-1 bg-line" />
-          {t("login.or")}
-          <span className="h-px flex-1 bg-line" />
-        </div>
-        <button type="button" onClick={() => enter(t("login.demoEmail"))} className="btn w-full">
-          {t("login.demo")}
+      <form onSubmit={onSubmit} noValidate autoComplete="off" className="mt-[18px] flex flex-col gap-3.5">
+        <label className="field-label text-[13.5px]" htmlFor={emailId}>
+          {t("login.email")}
+          <input
+            id={emailId}
+            className="field"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            value={email}
+            placeholder={t("login.emailPlaceholder")}
+            aria-invalid={tried && emailBad}
+            aria-describedby={tried && emailBad ? emailErr : undefined}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {tried && emailBad && (
+            <span id={emailErr} role="alert" className="text-loss">
+              {t("login.errEmail")}
+            </span>
+          )}
+        </label>
+        <label className="field-label text-[13.5px]" htmlFor={passId}>
+          {t("login.password")}
+          {/* Uncontrolled and without a name, so it is never part of a form submission. */}
+          <input
+            id={passId}
+            ref={passRef}
+            className="field"
+            type="password"
+            autoComplete="off"
+            aria-invalid={tried && passwordMissing}
+            aria-describedby={tried && passwordMissing ? passErr : undefined}
+            onChange={() => setPasswordMissing(false)}
+          />
+          {tried && passwordMissing && (
+            <span id={passErr} role="alert" className="text-loss">
+              {t("login.errPassword")}
+            </span>
+          )}
+        </label>
+        <button type="submit" className="btn btn-primary w-full">
+          {t("login.signIn")}
         </button>
+      </form>
 
-        <div className="mt-5 rounded-md border border-butter bg-butter-soft px-3 py-2.5 text-xs">
-          <p className="font-medium">{t("login.note")}</p>
-          <p className="mt-1 text-muted">{t("login.noteDetail")}</p>
-        </div>
-      </div>
+      <button type="button" onClick={() => enter(t("login.demoEmail"))} className="btn mt-2.5 w-full">
+        {t("login.demo")}
+      </button>
+
+      <p className="mt-4 text-[12.5px] text-muted">
+        <span className="font-semibold text-ink">{t("login.note")}</span> {t("login.noteDetail")}
+      </p>
     </div>
   );
 }

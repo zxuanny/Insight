@@ -23,29 +23,28 @@ type IconName = "dashboard" | "costing" | "advisor" | "whatif" | "market" | "rep
 const PATHS: Record<IconName, ReactNode> = {
   dashboard: (
     <>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="3.5" width="7" height="8" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="5" rx="1.5" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.5" />
+      <rect x="3.5" y="14.5" width="7" height="6" rx="1.5" />
     </>
   ),
   costing: (
     <>
-      <rect x="5" y="3.5" width="14" height="17" rx="2" />
-      <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
+      <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z" />
+      <path d="M9 8.5h6M9 12h6" />
     </>
   ),
   advisor: (
     <>
-      <path d="M12 3.5l1.9 4.9 4.9 1.9-4.9 1.9L12 17.1l-1.9-4.9-4.9-1.9 4.9-1.9z" />
-      <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+      <path d="M9 18h6M10 21h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V17h5.2v-.7c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z" />
     </>
   ),
   whatif: (
     <>
-      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-      <circle cx="15" cy="7" r="2" />
-      <circle cx="9" cy="17" r="2" />
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
     </>
   ),
   market: (
@@ -57,21 +56,19 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   reports: (
     <>
-      <path d="M6 3.5h8l4 4v13H6z" />
-      <path d="M14 3.5v4h4" />
-      <path d="M9 17v-3M12 17v-5M15 17v-2" />
+      <path d="M7 3.5h8l4 4v13H7z" />
+      <path d="M15 3.5v4h4M10 17v-3M13 17v-5M16 17v-2" />
     </>
   ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18" />
     </>
   ),
   signout: (
     <>
-      <path d="M14 4.5h4.5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H14" />
-      <path d="M10 8l-4 4 4 4M6 12h9" />
+      <path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4M10 16l4-4-4-4M14 12H4" />
     </>
   ),
 };
@@ -87,7 +84,7 @@ function Icon({ name }: { name: IconName }) {
       className="shrink-0"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -124,13 +121,13 @@ const LABEL = "min-[761px]:max-[1024px]:sr-only";
 const TOOLTIP =
   "pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-espresso px-2.5 py-1.5 text-xs font-medium text-cream shadow-lg min-[761px]:max-[1024px]:group-hover:block min-[761px]:max-[1024px]:group-focus-visible:block";
 const ITEM =
-  "group relative flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors min-[761px]:max-[1024px]:justify-center min-[761px]:max-[1024px]:px-0";
+  "group relative flex min-h-12 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-[15px] font-semibold transition-colors min-[761px]:min-h-11 min-[761px]:max-[1024px]:justify-center min-[761px]:max-[1024px]:px-0 min-[761px]:max-[1024px]:py-3";
 
 function NavList({ tab, onNavigate }: { tab: Tab; onNavigate: () => void }) {
   const pathname = usePathname();
   const { t } = useI18n();
   return (
-    <nav aria-label={t("nav.label")}>
+    <nav aria-label={t("nav.label")} className="w-full">
       <ul className="flex flex-col gap-1">
         {ITEMS.map((it) => {
           const on = it.active(pathname, tab);
@@ -184,24 +181,16 @@ function Footer({ onNavigate }: { onNavigate: () => void }) {
     router.replace("/login");
   }
 
+  // Order as in the prototype: shop chip, Sign out, account, short note.
   return (
-    <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-      <div className={`${railHide} flex flex-col gap-3`}>
+    <div className="mt-auto flex flex-col gap-3 text-[12.5px] text-muted min-[761px]:max-[1024px]:items-center">
+      <div className={railHide}>
         <ShopName />
-        <p className="text-xs leading-relaxed text-muted">{t("side.note")}</p>
       </div>
-      <div className="min-[761px]:max-[1024px]:[&>div]:flex-col">
-        <LanguageSwitch />
-      </div>
-      {email && (
-        <p className={`${railHide} truncate text-xs text-muted`} title={t("user.signedInAs", { email })}>
-          {email}
-        </p>
-      )}
       <button
         type="button"
         onClick={signOut}
-        className={`${ITEM} text-muted hover:bg-cream hover:text-ink`}
+        className="group relative inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-crust hover:underline"
       >
         <Icon name="signout" />
         <span className={LABEL}>{t("user.signOut")}</span>
@@ -209,6 +198,12 @@ function Footer({ onNavigate }: { onNavigate: () => void }) {
           {t("user.signOut")}
         </span>
       </button>
+      {email && (
+        <p className={`${railHide} truncate font-semibold text-ink`} title={t("user.signedInAs", { email })}>
+          {email}
+        </p>
+      )}
+      <p className={`${railHide} leading-relaxed`}>{t("side.note")}</p>
     </div>
   );
 }
@@ -242,7 +237,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   if (pathname === "/login") {
     return (
-      <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+      <main id="main" className="grid min-h-screen w-full flex-1 place-items-center p-6">
         {children}
       </main>
     );
@@ -261,18 +256,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       <aside
         id="sidebar"
-        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col gap-5 overflow-y-auto border-r border-line bg-surface px-3 py-4 transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[290px] max-w-[86vw] flex-col gap-6 overflow-y-auto border-r border-line bg-surface px-4 py-[18px] transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:items-center min-[761px]:px-2.5 min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] min-[1025px]:items-stretch min-[1025px]:px-4 min-[1025px]:py-[22px] ${
           open ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between gap-2 px-1 min-[761px]:max-[1024px]:justify-center">
+        <div className="flex w-full items-center justify-between gap-2 px-1.5 min-[761px]:max-[1024px]:justify-center min-[761px]:max-[1024px]:px-0">
           <Link
             href="/"
             onClick={close}
             aria-label={t("app.homeLabel")}
-            className="flex min-h-11 items-center gap-2.5 rounded-md"
+            className="flex min-h-11 items-center gap-[11px] rounded-md"
           >
-            <Logo size={36} />
+            <Logo size={38} />
             <span className="min-[761px]:max-[1024px]:hidden">
               <Wordmark by={t("brand.by")} />
             </span>
@@ -297,7 +292,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-3 min-[761px]:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface px-3 py-2 min-[761px]:hidden print:hidden">
           <button
             ref={menuBtn}
             type="button"
@@ -305,21 +300,27 @@ export default function AppShell({ children }: { children: ReactNode }) {
             aria-label={t("side.open")}
             aria-expanded={open}
             aria-controls="sidebar"
-            className="flex h-11 w-11 items-center justify-center rounded-md text-ink hover:bg-cream"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-cream"
           >
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <Link href="/" aria-label={t("app.homeLabel")} className="flex min-h-11 items-center gap-2 rounded-md">
-            <Logo size={30} />
-            <Wordmark by={t("brand.by")} />
+          <Link href="/" aria-label={t("app.homeLabel")} className="flex min-h-11 min-w-0 items-center gap-[11px] rounded-md">
+            <Logo size={32} />
+            <span className="min-w-0 max-[380px]:hidden">
+              <Wordmark by={t("brand.by")} size={19} showBy={false} />
+            </span>
           </Link>
           <div className="ml-auto">
             <LanguageSwitch />
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 sm:py-10 print:max-w-none print:p-0">
+        <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 sm:py-8 print:max-w-none print:p-0">
+          {/* Language switch, top right of the page like the prototype's top line. */}
+          <div className="mb-4 hidden justify-end min-[761px]:flex print:hidden">
+            <LanguageSwitch />
+          </div>
           {children}
         </main>
       </div>

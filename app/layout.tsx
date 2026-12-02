@@ -15,7 +15,7 @@ const plexSans = IBM_Plex_Sans({
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
-  weight: ["600"],
+  weight: ["600", "700"],
 });
 
 export const metadata: Metadata = {
