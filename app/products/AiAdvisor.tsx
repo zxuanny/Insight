@@ -9,6 +9,7 @@ import {
   marginPct,
   marginSummary,
   priceForTargetMargin,
+  monthlyGross,
   pricingOptionsFor,
   priorityOf,
   type Priority,
@@ -29,7 +30,7 @@ import {
   type AnalyzeResponse,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
-import { pct, rm, signedPctText } from "./format";
+import { pct, rm, signedPctText, signedRm0 } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
 const signed = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
@@ -41,13 +42,25 @@ function OptionsList({
   o,
   target,
   onApplyPrice,
+  weekly,
+  sellingPrice,
 }: {
   o: PricingOptions;
   target: number;
+  sellingPrice: number;
+  /** The owner's weekly sales estimate for this product, if given. */
+  weekly?: number;
   /** Small screens only: the Suggested price column (with its own Apply) is hidden there. */
   onApplyPrice?: (price: number) => void;
 }) {
   const { t } = useI18n();
+  // Monthly effect of an option at the owner's own sales estimate.
+  const monthly = (perItemGain: number) =>
+    weekly === undefined ? null : (
+      <span className="mt-0.5 block text-muted">
+        {t("wk.effect", { delta: signedRm0(monthlyGross(perItemGain, weekly)), n: weekly })}
+      </span>
+    );
   const best = (k: PricingOptions["recommended"]) =>
     o.recommended === k ? <span className="chip chip-weekly ml-1.5 align-baseline">{t("ai.mostRealistic")}</span> : null;
   return (
@@ -60,6 +73,7 @@ function OptionsList({
             {signed(o.price.increasePct)}), {t("ai.reaches")} {pct(o.price.marginPctAfter)}
             {o.price.large && <span className="tag tag-loss ml-1.5 whitespace-normal">{t("ai.large")}</span>}
             {best("price")}
+            {monthly(o.price.newPrice - sellingPrice)}
             {onApplyPrice && (
               <span className="mt-1 block sm:hidden">
                 <ApplyButton label={t("ai.apply")} price={o.price.newPrice} onApply={onApplyPrice} />
@@ -79,6 +93,7 @@ function OptionsList({
               <span className="text-muted">{t("ai.notPossible", { name: o.cost.ingredient })}</span>
             )}
             {best("cost")}
+            {o.cost.possible && monthly(o.cost.savingPerItem)}
           </li>
         )}
         {o.combined && (
@@ -93,6 +108,7 @@ function OptionsList({
               <span className="text-muted">{t("ai.notPossible", { name: o.combined.ingredient })}</span>
             )}
             {best("combined")}
+            {o.combined.possible && monthly(o.combined.newPrice - sellingPrice + o.combined.savingPerItem)}
           </li>
         )}
       </ul>
@@ -281,6 +297,7 @@ export default function AiAdvisor({
   const shownChecks = checks.filter(
     (r) => prioFilter === "all" || prioOf(costById.get(r.productId) as ProductCosting) === prioFilter,
   );
+  const weeklyOf = (id: string | undefined) => state.products.find((p) => p.id === id)?.weeklySales;
   const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
 
   return (
@@ -441,6 +458,8 @@ export default function AiAdvisor({
                         <OptionsList
                           o={options}
                           target={target}
+                          sellingPrice={c.sellingPrice}
+                          weekly={weeklyOf(c.productId)}
                           onApplyPrice={(price) => applyPrice(c.productId, price)}
                         />
                       )}
@@ -465,6 +484,14 @@ export default function AiAdvisor({
                             {t("ai.reaches")} {pct(marginPct(suggested, c.costPerItem))}
                           </span>
                           {options?.price?.large && <span className="block text-xs text-loss">{t("ai.large")}</span>}
+                          {weeklyOf(c.productId) !== undefined && (
+                            <span className="ml-auto mt-0.5 block max-w-[13rem] whitespace-normal text-xs text-muted">
+                              {t("wk.effect", {
+                                delta: signedRm0(monthlyGross(suggested - c.sellingPrice, weeklyOf(c.productId) as number)),
+                                n: weeklyOf(c.productId) as number,
+                              })}
+                            </span>
+                          )}
                           <span className="mt-1.5 block">
                             <ApplyButton
                               label={t("ai.apply")}
@@ -584,6 +611,14 @@ export default function AiAdvisor({
                             {t("ai.now")} {rm(p.sellingPrice)} · {t("ai.reaches")}{" "}
                             <span className="font-semibold text-gain">{pct(p.marginAtSuggestedPct)}</span>
                           </p>
+                          {weeklyOf(p.id) !== undefined && (
+                            <p className="text-xs text-muted">
+                              {t("wk.effect", {
+                                delta: signedRm0(monthlyGross(p.suggestedPrice - p.sellingPrice, weeklyOf(p.id) as number)),
+                                n: weeklyOf(p.id) as number,
+                              })}
+                            </p>
+                          )}
                           {p.id && currentPrice(p.id) !== undefined && (
                             <p className="mt-1.5">
                               {currentPrice(p.id) === p.suggestedPrice ? (

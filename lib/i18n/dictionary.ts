@@ -574,6 +574,14 @@ const en = {
   "prio.sr.good": "Good: at or above the {target}% target",
   "prio.all": "All",
   "prio.none": "No products with this priority.",
+
+  "wk.label": "About how many do you sell per week? (optional)",
+  "wk.help": "Only used to estimate monthly profit. Leave empty if you are not sure. A month is counted as 52 ÷ 12 weeks.",
+  "wk.ph": "e.g. 120",
+  "wk.lbl": "Weekly sales",
+  "wk.monthlyLine": "Estimated monthly gross profit: {amount} (about {n} sold a week, based on your estimate)",
+  "wk.whatif": "Monthly gross profit {from} → {to} ({delta} a month), based on your estimate of about {n} sold a week.",
+  "wk.effect": "{delta} a month at about {n} sold a week (based on your estimate)",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1142,6 +1150,14 @@ const ms: Record<MessageKey, string> = {
   "prio.sr.good": "Baik: mencapai atau melebihi sasaran {target}%",
   "prio.all": "Semua",
   "prio.none": "Tiada produk dengan keutamaan ini.",
+
+  "wk.label": "Kira-kira berapa unit anda jual seminggu? (pilihan)",
+  "wk.help": "Hanya untuk menganggar untung bulanan. Biarkan kosong jika tidak pasti. Sebulan dikira 52 ÷ 12 minggu.",
+  "wk.ph": "cth. 120",
+  "wk.lbl": "Jualan mingguan",
+  "wk.monthlyLine": "Anggaran untung kasar bulanan: {amount} (kira-kira {n} dijual seminggu, berdasarkan anggaran anda)",
+  "wk.whatif": "Untung kasar bulanan {from} → {to} ({delta} sebulan), berdasarkan anggaran anda iaitu kira-kira {n} dijual seminggu.",
+  "wk.effect": "{delta} sebulan pada kira-kira {n} dijual seminggu (berdasarkan anggaran anda)",
 };
 
 export const dictionary = { en, ms } as const;

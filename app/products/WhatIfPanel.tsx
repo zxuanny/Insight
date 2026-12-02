@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { changedPrice, effectiveIngredients, marginTarget, whatIf } from "@/lib/costing/calc";
+import { changedPrice, effectiveIngredients, marginTarget, monthlyGross, whatIf } from "@/lib/costing/calc";
 import type { CostingState } from "@/lib/costing/types";
-import { parseNum, pct, rm, rmOrLoss, round2 } from "./format";
+import { parseNum, pct, rm, rm0, rmOrLoss, round2, signedRm0 } from "./format";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
@@ -237,6 +237,17 @@ export default function WhatIfPanel({
                   </div>
                   <PtsChip pts={r.marginChangePts} />
                 </div>
+                {(() => {
+                  const weekly = state.products.find((p) => p.id === r.productId)?.weeklySales;
+                  if (weekly === undefined || !r.before.hasRecipe || !r.after.complete) return null;
+                  const from = monthlyGross(r.before.grossProfit, weekly);
+                  const to = monthlyGross(r.after.grossProfit, weekly);
+                  return (
+                    <p className="text-xs text-muted md:col-span-3">
+                      {t("wk.whatif", { from: rm0(from), to: rm0(to), delta: signedRm0(to - from), n: weekly })}
+                    </p>
+                  );
+                })()}
               </li>
             ))}
           </ul>

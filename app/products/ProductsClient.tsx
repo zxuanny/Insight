@@ -12,6 +12,7 @@ import {
   isOutlier,
   marginSummary,
   marginTarget,
+  monthlyGross,
   priorityOf,
 } from "@/lib/costing/calc";
 import { warnPoints } from "@/lib/costing/settings";
@@ -34,7 +35,7 @@ import PriceChangeAlert, { priceChangeFor, type PriceChange } from "./PriceChang
 import ProductEditor from "./ProductEditor";
 import { loadDraft } from "./productDraft";
 import WhatIfPanel from "./WhatIfPanel";
-import { pct, profitText, rm, rmOrLoss, signedPctText } from "./format";
+import { pct, profitText, rm, rm0, rmOrLoss, signedPctText } from "./format";
 
 type Tab = "products" | "ingredients" | "whatif" | "ai";
 const TABS: { id: Tab; label: MessageKey }[] = [
@@ -428,6 +429,14 @@ export default function ProductsClient({
                               <div className="w-0 min-w-full rounded-lg border border-line bg-surface p-4 sm:p-5">
                                 <h3 className="label mb-2">{t("pc.whereCost", { name: p.name })}</h3>
                                 <CostBreakdown c={c} />
+                                {p.weeklySales !== undefined && c.hasRecipe && c.complete && (
+                                  <p className="mt-3 border-t border-line pt-3 text-sm">
+                                    {t("wk.monthlyLine", {
+                                      amount: rm0(monthlyGross(c.grossProfit, p.weeklySales)),
+                                      n: p.weeklySales,
+                                    })}
+                                  </p>
+                                )}
                               </div>
                             </td>
                           </tr>

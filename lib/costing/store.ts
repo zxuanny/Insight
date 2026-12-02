@@ -38,6 +38,7 @@ function isValidState(x: unknown): x is CostingState {
       (p) => typeof p.id === "string" && typeof p.name === "string" &&
         num(p.sellingPrice) && num(p.batchYield) &&
         (p.hqRecommendedPrice === undefined || num(p.hqRecommendedPrice)) &&
+        (p.weeklySales === undefined || (num(p.weeklySales) && p.weeklySales > 0)) &&
         Array.isArray(p.recipe) &&
         p.recipe.every((l) => typeof l.ingredientId === "string" && num(l.quantity) && isUnit(l.unit)),
     )
