@@ -200,7 +200,7 @@ const en = {
   "ing.delBody": "It is not used in any product.",
   "pe.edit": "Edit {name}",
   "pe.new": "New product",
-  "pe.restored": "Your unsaved changes were kept. Cancel to discard them.",
+  "pe.restored": "Your unsaved changes were kept. Use Discard draft to throw them away.",
   "pe.name": "Product name",
   "pe.namePh": "e.g. Pandan Chiffon",
   "pe.price": "Selling price per item (RM)",
@@ -847,6 +847,15 @@ const en = {
   "csv.weekly": "Sold per week (your estimate)",
   "csv.monthlyGp": "Estimated monthly gross profit (RM)",
   "rep.printNote": "Opens your browser’s print dialog. Choose “Save as PDF” as the printer to make a PDF.",
+
+  "mc.draftSaved": "Draft saved. You can continue it from Menu Costing.",
+  "mc.draftBanner": "Draft saved: {name}",
+  "mc.draftUnnamed": "new product",
+  "mc.draftContinue": "Continue editing",
+  "mc.draftDiscard": "Discard draft",
+  "mc.draftDiscarded": "Draft discarded.",
+
+  "mc.draftSavedShort": "Draft saved. It is kept automatically as you type.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1041,7 +1050,7 @@ const ms: Record<MessageKey, string> = {
   "ing.delBody": "Ia tidak digunakan dalam mana-mana produk.",
   "pe.edit": "Ubah {name}",
   "pe.new": "Produk baharu",
-  "pe.restored": "Perubahan yang belum disimpan telah dikekalkan. Tekan Batal untuk membuangnya.",
+  "pe.restored": "Perubahan yang belum disimpan telah dikekalkan. Guna Buang draf untuk membuangnya.",
   "pe.name": "Nama produk",
   "pe.namePh": "cth. Kek Chiffon Pandan",
   "pe.price": "Harga jual seunit (RM)",
@@ -1688,6 +1697,15 @@ const ms: Record<MessageKey, string> = {
   "csv.weekly": "Dijual seminggu (anggaran anda)",
   "csv.monthlyGp": "Anggaran untung kasar bulanan (RM)",
   "rep.printNote": "Membuka dialog cetak pelayar. Pilih “Save as PDF” sebagai pencetak untuk membuat PDF.",
+
+  "mc.draftSaved": "Draf disimpan. Anda boleh menyambungnya dari Kos Menu.",
+  "mc.draftBanner": "Draf disimpan: {name}",
+  "mc.draftUnnamed": "produk baharu",
+  "mc.draftContinue": "Sambung ubah",
+  "mc.draftDiscard": "Buang draf",
+  "mc.draftDiscarded": "Draf dibuang.",
+
+  "mc.draftSavedShort": "Draf disimpan. Ia dikekalkan secara automatik semasa anda menaip.",
 };
 
 export const dictionary = { en, ms } as const;

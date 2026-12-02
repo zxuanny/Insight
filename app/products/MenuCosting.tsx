@@ -23,6 +23,7 @@ import CostBar from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
 import MarginPill from "../ui/MarginPill";
 import Modal from "../ui/Modal";
+import { useToast } from "../ui/Toast";
 import PriorityPill from "../ui/PriorityPill";
 import ProductIcon from "../ui/ProductIcon";
 import { useDataActions } from "../ui/useDataActions";
@@ -61,10 +62,12 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   const [cat, setCat] = useState<"all" | Category>("all");
   const [selId, setSelId] = useState<string | null>(null);
   // Product being edited in the dialog: undefined = closed, null = new product.
-  // Reopens by itself when unsaved changes were left (see productDraft.ts).
+  // Unsaved changes are kept as a draft (see productDraft.ts); a banner offers
+  // to continue or discard it, so the form never reopens by itself.
   const [editingId, setEditingId] = useState<string | null | undefined>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1" ? null : loadDraft()?.productId,
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1" ? null : undefined,
   );
+  const toast = useToast();
   // Last ingredient price change and its effect on margins (until dismissed).
   const [priceChange, setPriceChange] = useState<PriceChange | null>(null);
 
@@ -147,6 +150,23 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     }
   }
 
+  // A draft left behind by Cancel / Escape / closing the tab. Ignored if its
+  // product has since been deleted.
+  const draft = editing === undefined ? loadDraft() : null;
+  const draftProduct = draft && draft.productId !== null ? state.products.find((p) => p.id === draft.productId) : undefined;
+  const showDraft = !!draft && (draft.productId === null || !!draftProduct);
+
+  /** Close the form. Unsaved changes stay as a draft, and a message says so. */
+  function closeEditor(draftKept: boolean) {
+    setEditing(undefined);
+    if (draftKept) toast(t("mc.draftSaved"));
+  }
+  function discardDraft() {
+    clearDraft();
+    setEditing(undefined);
+    toast(t("mc.draftDiscarded"));
+  }
+
   const catTabs: ("all" | Category)[] = ["all", ...CATEGORIES];
   const count = (c: "all" | Category) => (c === "all" ? state.products.length : state.products.filter((p) => catOf(p) === c).length);
 
@@ -176,6 +196,30 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
           onDismiss={() => setPriceChange(null)}
           onAdvice={() => router.push("/products?tab=ai")}
         />
+      )}
+
+      {showDraft && draft && (
+        <div className="notice notice-info flex flex-wrap items-center justify-between gap-x-4 gap-y-2" role="status">
+          <span>
+            {t("mc.draftBanner", { name: draft.name.trim() || draftProduct?.name || t("mc.draftUnnamed") })}
+          </span>
+          <span className="flex gap-3">
+            <button type="button" className="text-action" onClick={() => setEditing(draft.productId === null ? null : draftProduct)}>
+              {t("mc.draftContinue")}
+            </button>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                clearDraft();
+                toast(t("mc.draftDiscarded"));
+                setEditing(undefined);
+              }}
+            >
+              {t("mc.draftDiscard")}
+            </button>
+          </span>
+        </div>
       )}
 
       {state.products.length === 0 ? (
@@ -438,10 +482,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         <Modal
           labelledBy="product-dialog-title"
           wide
-          onClose={() => {
-            clearDraft();
-            setEditing(undefined);
-          }}
+          onClose={() => closeEditor(!!loadDraft())}
         >
           <ProductEditor
             key={editing?.id ?? "new"}
@@ -450,7 +491,8 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
             franchise={franchise}
             target={target}
             onSave={saveProduct}
-            onCancel={() => setEditing(undefined)}
+            onCancel={closeEditor}
+            onDiscard={discardDraft}
             onCreateIngredient={(i) => saveIngredient(i)}
           />
         </Modal>
