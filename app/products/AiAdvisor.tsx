@@ -1,119 +1,85 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   indexIngredients,
   isFranchise,
   isValidTarget,
-  lowestMargins,
   marginPct,
   marginSummary,
-  priceForTargetMargin,
   monthlyGross,
-  pricingOptionsFor,
+  priceForTargetMargin,
   priorityOf,
-  type Priority,
   raiseCheck,
-  type PricingOptions,
+  type Priority,
   type ProductCosting,
   type RaiseCheck,
 } from "@/lib/costing/calc";
-import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
 import MarginPill from "../ui/MarginPill";
 import PriorityPill from "../ui/PriorityPill";
-import Link from "next/link";
+import ProductIcon from "../ui/ProductIcon";
 import { roundingStep, warnPoints } from "@/lib/costing/settings";
+import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import {
   buildAnalyzeRequest,
   type AnalyzeErrorCode,
   type AnalyzeResponse,
+  type AnalyzedProduct,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
 import { pct, rm, signedPctText, signedRm0 } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
-const signed = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
+/** Share of the cut applied in the "price + saving" column. */
+const SAVING_PCT = 10;
 
-/** The price / cost / combined options for one below-target product, all
- *  calculated in code (calc.pricingOptions). The option code thinks is most
- *  realistic gets a small tag. */
-function OptionsList({
-  o,
-  target,
-  onApplyPrice,
-  weekly,
-  sellingPrice,
-}: {
-  o: PricingOptions;
-  target: number;
-  sellingPrice: number;
-  /** The owner's weekly sales estimate for this product, if given. */
-  weekly?: number;
-  /** Small screens only: the Suggested price column (with its own Apply) is hidden there. */
-  onApplyPrice?: (price: number) => void;
-}) {
-  const { t } = useI18n();
-  // Monthly effect of an option at the owner's own sales estimate.
-  const monthly = (perItemGain: number) =>
-    weekly === undefined ? null : (
-      <span className="mt-0.5 block text-muted">
-        {t("wk.effect", { delta: signedRm0(monthlyGross(perItemGain, weekly)), n: weekly })}
-      </span>
-    );
-  const best = (k: PricingOptions["recommended"]) =>
-    o.recommended === k ? <span className="chip chip-weekly ml-1.5 align-baseline">{t("ai.mostRealistic")}</span> : null;
-  return (
-    <div className="mt-2 rounded-md border border-line bg-cream/60 px-3 py-2 text-xs">
-      <p className="font-semibold text-muted">{t("ai.toReach", { target })}</p>
-      <ul className="mt-1 flex flex-col gap-1">
-        {o.price && (
-          <li>
-            <span className="font-semibold">{t("ai.optPrice")}:</span> {t("ai.raiseTo")} {rm(o.price.newPrice)} (
-            {signed(o.price.increasePct)}), {t("ai.reaches")} {pct(o.price.marginPctAfter)}
-            {o.price.large && <span className="tag tag-loss ml-1.5 whitespace-normal">{t("ai.large")}</span>}
-            {best("price")}
-            {monthly(o.price.newPrice - sellingPrice)}
-            {onApplyPrice && (
-              <span className="mt-1 block sm:hidden">
-                <ApplyButton label={t("ai.apply")} price={o.price.newPrice} onApply={onApplyPrice} />
-              </span>
-            )}
-          </li>
-        )}
-        {o.cost && (
-          <li>
-            <span className="font-semibold">{t("ai.optCost")}:</span>{" "}
-            {o.cost.possible ? (
-              <>
-                {t("ai.cutCost", { name: o.cost.ingredient, p: o.cost.cutPct })} ({t("ai.saves")} {rm(o.cost.savingPerItem)} {t("ai.perItem")}),{" "}
-                {t("ai.reaches")} {pct(o.cost.marginPctAfter)}
-              </>
-            ) : (
-              <span className="text-muted">{t("ai.notPossible", { name: o.cost.ingredient })}</span>
-            )}
-            {best("cost")}
-            {o.cost.possible && monthly(o.cost.savingPerItem)}
-          </li>
-        )}
-        {o.combined && (
-          <li>
-            <span className="font-semibold">{t("ai.optBoth")}:</span>{" "}
-            {o.combined.possible ? (
-              <>
-                {t("ai.raiseTo")} {rm(o.combined.newPrice)} ({signed(o.combined.increasePct)}) {t("ai.and")}{" "}
-                {t("ai.cutCost", { name: o.combined.ingredient, p: o.combined.cutPct })}, {t("ai.reaches")} {pct(o.combined.marginPctAfter)}
-              </>
-            ) : (
-              <span className="text-muted">{t("ai.notPossible", { name: o.combined.ingredient })}</span>
-            )}
-            {best("combined")}
-            {o.combined.possible && monthly(o.combined.newPrice - sellingPrice + o.combined.savingPerItem)}
-          </li>
-        )}
-      </ul>
-    </div>
-  );
+const PRIO_ORDER: Record<Priority, number> = { high: 0, medium: 1, good: 2 };
+const PRIO_BORDER: Record<Priority, string> = {
+  high: "border-l-loss",
+  medium: "border-l-butter",
+  good: "border-l-gain",
+};
+
+type Money = { price: number; cost: number; profit: number; margin: number | null };
+
+/** Everything a product card shows as numbers. All of it is plain arithmetic
+ *  on the saved costing (calc.ts); the AI only adds words around it. */
+function numbersFor(c: ProductCosting, target: number, step: number) {
+  const cur: Money = { price: c.sellingPrice, cost: c.costPerItem, profit: c.grossProfit, margin: c.marginPct };
+  const below = c.marginPct !== null && c.marginPct < target;
+  // Ingredients (packaging left out) by cost per item, biggest first.
+  const parts = c.lines
+    .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
+    .map((l) => ({ name: l.ingredientName, perItem: (l.cost as number) / c.batchYield }))
+    .sort((a, b) => b.perItem - a.perItem);
+  const top = parts[0] ?? null;
+  const saving = top ? (top.perItem * SAVING_PCT) / 100 : 0;
+  const reach = (cost: number) => {
+    const p = priceForTargetMargin(cost, target, step);
+    return below && p !== null ? Math.max(c.sellingPrice, p) : c.sellingPrice;
+  };
+  const money = (price: number, cost: number): Money => ({
+    price,
+    cost,
+    profit: price - cost,
+    margin: marginPct(price, cost),
+  });
+  const sp = reach(c.costPerItem);
+  const sp2 = reach(c.costPerItem - saving);
+  return {
+    below,
+    top,
+    topShare: top && c.batchCost > 0 ? ((top.perItem * c.batchYield) / c.batchCost) * 100 : 0,
+    saving,
+    sp,
+    rise: sp - c.sellingPrice,
+    risePct: c.sellingPrice > 0 ? (sp / c.sellingPrice - 1) * 100 : 0,
+    cur,
+    cmpPrice: money(sp, c.costPerItem),
+    both: money(sp2, c.costPerItem - saving),
+  };
 }
 
 function ApplyButton({ label, price, onApply }: { label: string; price: number; onApply: (price: number) => void }) {
@@ -241,8 +207,7 @@ export default function AiAdvisor({
     }
   }
 
-  /** "Apply": same confirm → save → success flow as What-if "Use this price",
-   *  in the language chosen on this tab. */
+  /** "Apply": confirm → save → success message, same flow as What-if "Use this price". */
   async function applyPrice(productId: string | undefined, price: number) {
     const product = state.products.find((p) => p.id === productId);
     if (!product || !Number.isFinite(price) || !(price > 0)) return;
@@ -280,6 +245,7 @@ export default function AiAdvisor({
           .filter((x): x is RaiseCheck => x !== null)
           .sort((a, b) => a.marginPct - b.marginPct)
       : [];
+
   const warn = warnPoints(state);
   const prioOf = (c: ProductCosting) => (validTarget ? priorityOf(c, target, warn) : null);
   const prioCounts: Record<Priority, number> = { high: 0, medium: 0, good: 0 };
@@ -288,39 +254,37 @@ export default function AiAdvisor({
     if (pr) prioCounts[pr]++;
   }
   const costById = new Map(priced.map((c) => [c.productId, c]));
-  // Same 3 products the advice route picks (lowest margin first). A priority
-  // filter lists every product with that priority instead.
-  const weakest =
-    prioFilter === "all"
-      ? lowestMargins(priced, 3)
-      : lowestMargins(priced.filter((c) => prioOf(c) === prioFilter), priced.length);
+  // High first, then Medium, then Good; lowest margin first inside each.
+  const ordered = [...priced].sort(
+    (a, b) =>
+      PRIO_ORDER[prioOf(a) ?? "good"] - PRIO_ORDER[prioOf(b) ?? "good"] ||
+      (a.marginPct as number) - (b.marginPct as number),
+  );
+  const shown = ordered.filter((c) => prioFilter === "all" || prioOf(c) === prioFilter);
   const shownChecks = checks.filter(
     (r) => prioFilter === "all" || prioOf(costById.get(r.productId) as ProductCosting) === prioFilter,
   );
-  const weeklyOf = (id: string | undefined) => state.products.find((p) => p.id === id)?.weeklySales;
-  const currentPrice = (id: string | undefined) => state.products.find((p) => p.id === id)?.sellingPrice;
+  const aiById = new Map<string, AnalyzedProduct>(
+    result?.ok ? result.products.flatMap((p) => (p.id ? [[p.id, p] as [string, AnalyzedProduct]] : [])) : [],
+  );
+  const weeklyOf = (id: string) => state.products.find((p) => p.id === id)?.weeklySales;
+  const categoryOf = (id: string) => state.products.find((p) => p.id === id)?.category ?? "other";
 
   return (
-    <div className="flex flex-col gap-5" lang={language}>
-      <div className="card p-5">
-        <p className="max-w-2xl text-sm text-muted">{t("ai.intro")}</p>
-
-        <div className="mt-4 flex flex-wrap items-end gap-4">
-          <p className="pb-2 text-sm text-muted">
+    <div className="flex flex-col gap-[18px]" lang={language}>
+      {/* What the AI does and does not do, plus the run button */}
+      <div className="card p-5 max-[760px]:p-[15px]">
+        <p className="notice notice-info !mb-0">{t("ai.intro")}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button type="button" onClick={analyze} disabled={loading || !canRun} aria-busy={loading} className="btn btn-primary max-[760px]:w-full">
+            {loading ? progressText : t("ai.run")}
+          </button>
+          <p className="text-sm text-muted">
             {t("ai.targetNow", { target })}{" "}
             <Link href="/settings" className="text-action">
               {t("pc.changeInSettings")}
             </Link>
           </p>
-          <button
-            type="button"
-            onClick={analyze}
-            disabled={loading || !canRun}
-            aria-busy={loading}
-            className="btn btn-primary"
-          >
-            {loading ? progressText : t("ai.run")}
-          </button>
         </div>
         {loading && (
           <p role="status" className="mt-3 text-sm text-muted">
@@ -328,7 +292,7 @@ export default function AiAdvisor({
           </p>
         )}
         {priced.length === 0 && <p className="mt-3 text-sm text-muted">{t("ai.needProduct")}</p>}
-        {notCounted > 0 && <p className="mt-3 text-sm text-muted">{t(notCounted === 1 ? "ai.notCounted.one" : "ai.notCounted.other", { n: notCounted })}</p>}
+        {notCounted > 0 && <p className="mt-3 text-sm text-muted">{t("ai.notCounted." + (notCounted === 1 ? "one" : "other") as "ai.notCounted.one", { n: notCounted })}</p>}
         {franchise && (
           <div className="mt-3">
             <HqNote />
@@ -336,334 +300,331 @@ export default function AiAdvisor({
         )}
       </div>
 
-      {shownChecks.length > 0 && (
-        <section className="card p-4 sm:p-5" aria-labelledby="raise-heading">
-          <h3 id="raise-heading" className="label">
-            {t("ai.raiseTitle")}
-          </h3>
-          <p className="mt-1 text-sm text-muted">{t("ai.raiseNote")}</p>
-          <ul className="mt-3 flex flex-col divide-y divide-line">
-            {shownChecks.map((r) => {
-              const rrpDiff =
-                r.hqRecommendedPrice !== null
-                  ? Math.round(r.sellingVsRrpPct as number) === 0
-                    ? t("common.same")
-                    : signedPctText(r.sellingPrice, r.hqRecommendedPrice, t)
-                  : null;
-              return (
-                <li key={r.productId} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{r.name}</span>
-                    <span className={`chip px-2 py-0.5 text-xs font-semibold ${VERDICT_TONE[r.verdict]}`}>
-                      {t(`verdict.${r.verdict}` as "verdict.no_change")}
+      {priced.length === 0 ? (
+        <div className="card p-7 text-center text-muted">
+          <p>{t("ai.needProduct")}</p>
+          <p className="mt-3">
+            <Link href="/products" className="btn btn-primary">
+              {t("adv.openCosting")}
+            </Link>
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Errors, outdated and language notices */}
+          {result && !result.ok && (
+            <div role="alert" className={`notice ${result.error === "missing_key" ? "notice-info" : "notice-err"} !mb-0`}>
+              <p className="font-semibold">{t(`ai.err.${result.error}` as "ai.err.timeout")}</p>
+              <p className="mt-1 font-normal">
+                {language === "en" || "local" in result ? `${result.message} ` : ""}
+                {t("ai.stillCorrect")}
+              </p>
+              {result.error === "missing_key" && !!result.missing?.length && (
+                <p className="mt-2 text-xs font-normal">
+                  {t("ai.addKeys")}{" "}
+                  {result.missing.map((name, i) => (
+                    <span key={name}>
+                      {i > 0 && ", "}
+                      <code className="rounded bg-surface px-1 text-ink">{name}</code>
                     </span>
-                  </div>
-                  <ul className="flex flex-col gap-0.5 text-xs text-muted">
-                    <li>{t("ai.marginVsTarget", { margin: pct(r.marginPct), target: r.targetPct })}</li>
-                    <li>{r.priceNeeded === null ? t("ai.atTargetNow") : t("ai.needed", { price: rm(r.priceNeeded) })}</li>
-                    <li>
-                      {r.hqRecommendedPrice === null
-                        ? t("ai.noRrp")
-                        : t("ai.rrpLine", { sell: rm(r.sellingPrice), rrp: rm(r.hqRecommendedPrice), diff: rrpDiff as string })}
-                    </li>
-                    {r.neededVsRrpPct !== null && <li>{Math.round(r.neededVsRrpPct) > 0 ? t("ai.neededAbove", { p: Math.round(r.neededVsRrpPct) }) : t("ai.neededWithin")}</li>}
-                    <li>{r.supplyVsMarketPct === null ? t("ai.noSupply") : (() => {
-                          const p = Math.round(r.supplyVsMarketPct);
-                          return p === 0 ? t("ai.supplySame") : t(p > 0 ? "ai.supplyMore" : "ai.supplyLess", { p: Math.abs(p) });
-                        })()}</li>
-                  </ul>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {priced.length > 0 && (
-        <section className="card overflow-x-auto" aria-labelledby="figures-heading" lang={language}>
-          <div className="px-4 pt-4 sm:px-5">
-            <h3 id="figures-heading" className="label">{t("ai.figures")}</h3>
-            <p className="mt-1 text-sm text-muted">{t("ai.figuresNote")}</p>
-            {validTarget && (
-              <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("prio.label")}>
-                {(["all", "high", "medium", "good"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={prioFilter === k}
-                    onClick={() => setPrioFilter(k)}
-                    className={`btn btn-sm rounded-full ${prioFilter === k ? "btn-pressed" : ""}`}
-                  >
-                    {t(k === "all" ? "prio.all" : (`prio.${k}` as "prio.high"))}
-                    {k !== "all" && ` (${prioCounts[k]})`}
-                  </button>
-                ))}
-              </div>
-            )}
-            {weakest.length === 0 && <p className="mt-3 text-sm text-muted">{t("prio.none")}</p>}
-          </div>
-          <table className="ledger mt-2 md:min-w-[720px]">
-            <thead>
-              <tr>
-                <th scope="col">{t("ai.product")}</th>
-                <th scope="col" className="num hidden md:table-cell">{t("ai.price")}</th>
-                <th scope="col" className="num hidden md:table-cell">{t("ai.cost")}</th>
-                <th scope="col" className="num hidden md:table-cell">{t("ai.profit")}</th>
-                <th scope="col" className="num">{t("ai.margin")}</th>
-                <th scope="col" className="num hidden sm:table-cell">
-                  {t("ai.suggested")}
-                  {validTarget && <span className="font-normal"> ({target}%)</span>}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {weakest.map((c, i) => {
-                const atTarget = validTarget && (c.marginPct as number) >= target;
-                const suggested = validTarget && !atTarget ? priceForTargetMargin(c.costPerItem, target, step) : null;
-                const options = validTarget ? pricingOptionsFor(c, target, step) : null;
-                return (
-                  <tr key={c.productId}>
-                    <td>
-                      <span className="font-medium">
-                        {i + 1}. {c.name}
-                      </span>{" "}
-                      <span className="align-middle">
-                        <PriorityPill priority={prioOf(c)} target={target} warn={warn} />
-                      </span>
-                      {/* Small screens: the three money columns fold in here. */}
-                      <span className="mt-0.5 block text-xs text-muted md:hidden">
-                        {t("ai.sellsShort")} {rm(c.sellingPrice)} · {t("ai.costShort")} {rm(c.costPerItem)} ·{" "}
-                        <span className={c.grossProfit < 0 ? "text-loss" : ""}>
-                          {Math.round(c.grossProfit * 100) < 0 ? t("ai.lossShort") : t("ai.profitShort")} {rm(Math.abs(c.grossProfit))}
-                        </span>
-                      </span>
-                      {/* Very small screens: the suggested price folds in too
-                          (not needed when the options list below shows it). */}
-                      {validTarget && !options && (
-                        <span className="mt-0.5 block text-xs sm:hidden">
-                          {atTarget || suggested === null ? (
-                            <span className="text-muted">{t("ai.atTargetShort")}</span>
-                          ) : (
-                            <>
-                              {t("ai.suggested")} ({target}%){" "}
-                              <span className="font-semibold">{rm(suggested)}</span>
-                              <span className="text-muted">
-                                , {t("ai.reaches")} {pct(marginPct(suggested, c.costPerItem))}
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      )}
-                      {options && (
-                        <OptionsList
-                          o={options}
-                          target={target}
-                          sellingPrice={c.sellingPrice}
-                          weekly={weeklyOf(c.productId)}
-                          onApplyPrice={(price) => applyPrice(c.productId, price)}
-                        />
-                      )}
-                    </td>
-                    <td className="num hidden md:table-cell">{rm(c.sellingPrice)}</td>
-                    <td className="num hidden md:table-cell">{rm(c.costPerItem)}</td>
-                    <td className={`num hidden md:table-cell ${c.grossProfit < 0 ? "text-loss" : ""}`}>
-                      {Math.round(c.grossProfit * 100) < 0 ? `${t("ai.lossLabel")} ${rm(-c.grossProfit)}` : rm(c.grossProfit)}
-                    </td>
-                    <td className="num">
-                      <MarginPill value={c.marginPct} target={target} belowText={t("margin.belowSr", { target })} />
-                    </td>
-                    <td className="num hidden sm:table-cell">
-                      {!validTarget ? (
-                        "—"
-                      ) : atTarget || suggested === null ? (
-                        <span className="text-muted">{t("ai.atTargetShort")}</span>
-                      ) : (
-                        <>
-                          <span className="font-semibold">{rm(suggested)}</span>
-                          <span className="block text-xs text-muted">
-                            {t("ai.reaches")} {pct(marginPct(suggested, c.costPerItem))}
-                          </span>
-                          {options?.price?.large && <span className="block text-xs text-loss">{t("ai.large")}</span>}
-                          {weeklyOf(c.productId) !== undefined && (
-                            <span className="ml-auto mt-0.5 block max-w-[13rem] whitespace-normal text-xs text-muted">
-                              {t("wk.effect", {
-                                delta: signedRm0(monthlyGross(suggested - c.sellingPrice, weeklyOf(c.productId) as number)),
-                                n: weeklyOf(c.productId) as number,
-                              })}
-                            </span>
-                          )}
-                          <span className="mt-1.5 block">
-                            <ApplyButton
-                              label={t("ai.apply")}
-                              price={suggested}
-                              onApply={(price) => applyPrice(c.productId, price)}
-                            />
-                          </span>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <ApplyStatus message={applied} />
-
-      {result && !result.ok && (
-        <div
-          role="alert"
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            result.error === "missing_key" ? "border-butter bg-butter-soft" : "border-loss/30 bg-loss-soft"
-          }`}
-        >
-          <p className={`font-semibold ${result.error === "missing_key" ? "" : "text-loss"}`}>
-            {t(`ai.err.${result.error}` as "ai.err.timeout")}
-          </p>
-          <p className="mt-1 text-muted">
-            {language === "en" || "local" in result ? `${result.message} ` : ""}{t("ai.stillCorrect")}
-          </p>
-          {result.error === "missing_key" && !!result.missing?.length && (
-            <p className="mt-2 text-xs text-muted">
-              {t("ai.addKeys")}{" "}
-              {result.missing.map((name, i) => (
-                <span key={name}>
-                  {i > 0 && ", "}
-                  <code className="rounded bg-surface px-1 text-ink">{name}</code>
-                </span>
-              ))}
-            </p>
+                  ))}
+                </p>
+              )}
+              <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm mt-3">
+                {loading ? progressText : t("ai.tryAgain")}
+              </button>
+            </div>
           )}
-          <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn mt-3">
-            {loading ? progressText : t("ai.tryAgain")}
-          </button>
-        </div>
-      )}
+          {result?.ok && wrongLang && (
+            <div className="notice notice-info !mb-0 flex flex-wrap items-center justify-between gap-3">
+              <p>
+                {t("ai.wrongLang", {
+                  written: t(result.language === "ms" ? "lang.ms" : "lang.en"),
+                  now: t(language === "ms" ? "lang.ms" : "lang.en"),
+                })}
+              </p>
+              <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm">
+                {loading ? progressText : t("ai.runAgain")}
+              </button>
+            </div>
+          )}
+          {result?.ok && stale && (
+            <div className="notice notice-info !mb-0 flex flex-wrap items-center justify-between gap-3">
+              <p>{t("ai.staleMsg")}</p>
+              <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm">
+                {loading ? progressText : t("ai.runAgain")}
+              </button>
+            </div>
+          )}
+          {result?.ok && result.summary && (
+            <div className={`card p-5 max-[760px]:p-[15px] ${stale ? "opacity-60" : ""}`}>
+              <h2 className="text-[17px] font-semibold">{t("adv.summaryTitle")}</h2>
+              <p className="mt-1.5 leading-relaxed">{result.summary}</p>
+            </div>
+          )}
 
-      {result?.ok && wrongLang && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
-          <p>
-            {t("ai.wrongLang", {
-              written: t(result.language === "ms" ? "lang.ms" : "lang.en"),
-              now: t(language === "ms" ? "lang.ms" : "lang.en"),
-            })}
-          </p>
-          <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm">
-            {loading ? progressText : t("ai.runAgain")}
-          </button>
-        </div>
-      )}
+          {/* Priority filter tabs */}
+          {validTarget && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("prio.label")}>
+              {(["all", "high", "medium", "good"] as const).map((k) => (
+                <button key={k} type="button" className="tab" aria-pressed={prioFilter === k} onClick={() => setPrioFilter(k)}>
+                  {t(k === "all" ? "prio.all" : (`prio.${k}` as "prio.high"))} ({k === "all" ? priced.length : prioCounts[k]})
+                </button>
+              ))}
+            </div>
+          )}
 
-      {result?.ok && stale && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
-          <p>{t("ai.staleMsg")}</p>
-          <button type="button" onClick={analyze} disabled={loading || !canRun} className="btn btn-sm">
-            {loading ? progressText : t("ai.runAgain")}
-          </button>
-        </div>
-      )}
-
-      {result?.ok && (
-        <article
-          className={`card max-w-3xl p-6 transition-opacity sm:p-8 ${stale ? "opacity-60" : ""}`}
-          lang={result.language === "ms" ? "ms" : "en"}
-          aria-labelledby="advice-heading"
-          aria-describedby={stale ? "advice-outdated" : undefined}
-        >
-          <h3 id="advice-heading" className="label">
-            {t("ai.note")}
-            {stale && (
-              <span id="advice-outdated" className="chip chip-weekly ml-2 align-middle normal-case tracking-normal">
-                {t("ai.outdated")}
-              </span>
-            )}
-          </h3>
-
-          {result.summary && <p className="mt-3 text-[1.0625rem] leading-relaxed">{result.summary}</p>}
-
-          <h4 className="mt-7 text-sm font-semibold text-muted">{t("ai.weakest")}</h4>
-          <ol className="mt-3 flex flex-col gap-4">
-            {result.products.map((p, i) => {
-              const low = p.marginPct !== null && p.marginPct < result.targetMarginPct;
-              return (
-                <li key={p.name} className="rounded-lg border border-line p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p className="font-semibold">
-                        {i + 1}. {p.name}
-                      </p>
-                      <p className="mt-1 text-sm text-muted">
-                        {t("ai.price")} {rm(p.sellingPrice)} · {t("ai.cost")} {rm(p.costPerItem)} · {t("ai.margin")}{" "}
-                        <span className={low ? "font-semibold text-loss" : "font-semibold text-ink"}>{pct(p.marginPct)}</span>
-                      </p>
-                    </div>
-                    {/* The figure to act on */}
-                    <div className="rounded-lg bg-butter-soft px-4 py-2.5 text-right">
-                      {p.alreadyAtTarget || p.suggestedPrice === null ? (
-                        <p className="max-w-[14rem] text-sm">{t("ai.atTarget")}</p>
-                      ) : (
-                        <>
-                          <p className="text-xs font-medium text-muted">{t("ai.suggested")}</p>
-                          <p className="text-2xl font-semibold leading-tight">{rm(p.suggestedPrice)}</p>
-                          <p className="text-xs text-muted">
-                            {t("ai.now")} {rm(p.sellingPrice)} · {t("ai.reaches")}{" "}
-                            <span className="font-semibold text-gain">{pct(p.marginAtSuggestedPct)}</span>
-                          </p>
-                          {weeklyOf(p.id) !== undefined && (
-                            <p className="text-xs text-muted">
-                              {t("wk.effect", {
-                                delta: signedRm0(monthlyGross(p.suggestedPrice - p.sellingPrice, weeklyOf(p.id) as number)),
-                                n: weeklyOf(p.id) as number,
-                              })}
-                            </p>
-                          )}
-                          {p.id && currentPrice(p.id) !== undefined && (
-                            <p className="mt-1.5">
-                              {currentPrice(p.id) === p.suggestedPrice ? (
-                                <span className="text-xs font-semibold text-gain-strong">{t("ai.applied")}</span>
-                              ) : (
-                                <ApplyButton
-                                  label={t("ai.apply")}
-                                  price={p.suggestedPrice}
-                                  onApply={(price) => applyPrice(p.id, price)}
-                                />
-                              )}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  {p.reasons.length > 0 && (
-                    <>
-                      <p className="mt-4 text-xs font-semibold text-muted">{t("ai.reasons")}</p>
-                      <ul className="ml-5 mt-1 list-disc text-sm leading-relaxed">
-                        {p.reasons.map((r, j) => <li key={j}>{r}</li>)}
+          {/* Franchise: can I raise my price? (code only) */}
+          {shownChecks.length > 0 && (
+            <section className="card p-5 max-[760px]:p-[15px]" aria-labelledby="raise-heading">
+              <h2 id="raise-heading" className="text-[17px] font-semibold">
+                {t("ai.raiseTitle")}
+              </h2>
+              <p className="mt-1 text-[13.5px] text-muted">{t("ai.raiseNote")}</p>
+              <ul className="mt-3 flex flex-col divide-y divide-line">
+                {shownChecks.map((r) => {
+                  const rrpDiff =
+                    r.hqRecommendedPrice !== null
+                      ? Math.round(r.sellingVsRrpPct as number) === 0
+                        ? t("common.same")
+                        : signedPctText(r.sellingPrice, r.hqRecommendedPrice, t)
+                      : null;
+                  return (
+                    <li key={r.productId} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">{r.name}</span>
+                        <span className={`pill ${VERDICT_TONE[r.verdict]}`}>{t(`verdict.${r.verdict}` as "verdict.no_change")}</span>
+                      </div>
+                      <ul className="flex flex-col gap-0.5 text-xs text-muted">
+                        <li>{t("ai.marginVsTarget", { margin: pct(r.marginPct), target: r.targetPct })}</li>
+                        <li>{r.priceNeeded === null ? t("ai.atTargetNow") : t("ai.needed", { price: rm(r.priceNeeded) })}</li>
+                        <li>
+                          {r.hqRecommendedPrice === null
+                            ? t("ai.noRrp")
+                            : t("ai.rrpLine", { sell: rm(r.sellingPrice), rrp: rm(r.hqRecommendedPrice), diff: rrpDiff as string })}
+                        </li>
+                        {r.neededVsRrpPct !== null && (
+                          <li>
+                            {Math.round(r.neededVsRrpPct) > 0
+                              ? t("ai.neededAbove", { p: Math.round(r.neededVsRrpPct) })
+                              : t("ai.neededWithin")}
+                          </li>
+                        )}
+                        <li>
+                          {r.supplyVsMarketPct === null
+                            ? t("ai.noSupply")
+                            : (() => {
+                                const p = Math.round(r.supplyVsMarketPct);
+                                return p === 0 ? t("ai.supplySame") : t(p > 0 ? "ai.supplyMore" : "ai.supplyLess", { p: Math.abs(p) });
+                              })()}
+                        </li>
                       </ul>
-                    </>
-                  )}
-                  {p.advice && (
-                    <>
-                      <p className="mt-3 text-xs font-semibold text-muted">{t("ai.advice")}</p>
-                      <p className="mt-1 text-sm leading-relaxed">{p.advice}</p>
-                    </>
-                  )}
-                </li>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* One card per product */}
+          {shown.length === 0 && <p className="card p-7 text-center text-muted">{t("adv.noneInFilter")}</p>}
+          <div className="flex flex-col gap-[18px]">
+            {shown.map((c) => {
+              const pr = prioOf(c);
+              const n = numbersFor(c, target, step);
+              const ai = aiById.get(c.productId);
+              const weekly = weeklyOf(c.productId);
+              const margin = c.marginPct as number;
+              const aiShown = result?.ok && ai;
+              return (
+                <article
+                  key={c.productId}
+                  className={`card border-l-4 p-5 max-[760px]:p-[15px] ${pr ? PRIO_BORDER[pr] : "border-l-line-strong"} ${stale ? "opacity-70" : ""}`}
+                  aria-labelledby={`adv-${c.productId}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <span className="flex items-center gap-2.5 text-[17px] font-semibold">
+                      <ProductIcon productId={c.productId} size={36} />
+                      <span id={`adv-${c.productId}`}>
+                        {c.name}
+                        <span className="block text-[12.5px] font-normal text-muted">{t(`cat.${categoryOf(c.productId)}` as "cat.rice")}</span>
+                      </span>
+                    </span>
+                    <PriorityPill priority={pr} target={target} warn={warn} />
+                  </div>
+
+                  <dl className="mt-3 grid grid-cols-4 gap-2.5 max-[420px]:grid-cols-2 max-[760px]:grid-cols-2">
+                    {(
+                      [
+                        [t("ai.price"), rm(c.sellingPrice)],
+                        [t("ai.cost"), rm(c.costPerItem)],
+                        [t("ai.profit"), rm(c.grossProfit)],
+                        [t("ai.margin"), <MarginPill key="m" value={c.marginPct} target={target} />],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div key={label} className="rounded-lg bg-cream px-3 py-2">
+                        <dt className="text-[12.5px] text-muted">{label}</dt>
+                        <dd className="text-base font-semibold">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  <div className="mt-3 grid grid-cols-2 gap-5 max-[900px]:grid-cols-1">
+                    <div className="flex flex-col gap-3">
+                      <section>
+                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.reason")}</h3>
+                        <p className="mt-0.5">
+                          {n.top
+                            ? n.below
+                              ? t("adv.reasonBelow", {
+                                  ingredient: n.top.name,
+                                  share: n.topShare.toFixed(0),
+                                  cost: rm(n.top.perItem),
+                                  margin: margin.toFixed(1),
+                                  gap: (target - margin).toFixed(1),
+                                  target,
+                                })
+                              : t("adv.reasonGood", { margin: margin.toFixed(1), target, ingredient: n.top.name, share: n.topShare.toFixed(0) })
+                            : t("adv.reasonPlain", { margin: margin.toFixed(1), target })}
+                        </p>
+                        {aiShown ? (
+                          ai.reasons.length > 0 && (
+                            <div className="mt-1.5 rounded-md bg-cream px-3 py-2 text-sm">
+                              <p className="text-xs font-semibold text-muted">{t("adv.aiTag")}</p>
+                              <ul className="ml-5 mt-0.5 list-disc leading-relaxed">
+                                {ai.reasons.map((r, j) => (
+                                  <li key={j}>{r}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )
+                        ) : (
+                          pr !== "good" && !loading && <p className="mt-1 text-xs text-muted">{t("adv.aiPending")}</p>
+                        )}
+                      </section>
+
+                      <section>
+                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.suggest")}</h3>
+                        <p className="mt-0.5">
+                          {n.rise > 0
+                            ? t("adv.priceUp", {
+                                from: rm(c.sellingPrice),
+                                to: rm(n.sp),
+                                diff: rm(n.rise),
+                                pct: n.risePct.toFixed(0),
+                                margin: n.cmpPrice.margin === null ? "—" : n.cmpPrice.margin.toFixed(1),
+                              })
+                            : t("adv.priceKeep", { price: rm(c.sellingPrice) })}
+                        </p>
+                        {n.rise > 0 && n.risePct > 15 && <p className="mt-0.5 text-xs text-loss">{t("ai.large")}</p>}
+                        {weekly !== undefined && n.rise > 0 && (
+                          <p className="mt-0.5 text-xs text-muted">
+                            {t("wk.effect", { delta: signedRm0(monthlyGross(n.rise, weekly)), n: weekly })}
+                          </p>
+                        )}
+                        {n.rise > 0 && (
+                          <p className="mt-1.5">
+                            <ApplyButton label={t("ai.apply")} price={n.sp} onApply={(price) => applyPrice(c.productId, price)} />
+                          </p>
+                        )}
+                      </section>
+
+                      <section>
+                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.saving")}</h3>
+                        <p className="mt-0.5">
+                          {n.top ? t("adv.save1", { ingredient: n.top.name, amount: rm(n.saving) }) : t("adv.noSaving")}
+                        </p>
+                        {weekly !== undefined && n.top && (
+                          <p className="mt-0.5 text-xs text-muted">
+                            {t("wk.effect", { delta: signedRm0(monthlyGross(n.saving, weekly)), n: weekly })}
+                          </p>
+                        )}
+                      </section>
+
+                      <section>
+                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.improve")}</h3>
+                        <p className="mt-0.5">
+                          {!n.top
+                            ? t("adv.improveNone", { from: margin.toFixed(1) })
+                            : t(n.below ? "adv.improveUp" : "adv.improveGood", {
+                                ingredient: n.top.name,
+                                from: margin.toFixed(1),
+                                to: n.both.margin === null ? "—" : n.both.margin.toFixed(1),
+                              })}
+                        </p>
+                      </section>
+                    </div>
+
+                    <section>
+                      <h3 className="text-[13px] font-semibold text-muted">{t("adv.compare")}</h3>
+                      <div className="mt-1 overflow-x-auto">
+                        <table className="ledger">
+                          <thead>
+                            <tr>
+                              <th scope="col"><span className="sr-only">{t("adv.compare")}</span></th>
+                              <th scope="col" className="num">{t("adv.cur")}</th>
+                              <th scope="col" className="num">{t("adv.cmpPrice")}</th>
+                              <th scope="col" className="num">{t("adv.cmpBoth")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(
+                              [
+                                ["adv.rowPrice", "price", rm],
+                                ["adv.rowCost", "cost", rm],
+                                ["adv.rowProfit", "profit", rm],
+                                ["adv.rowMargin", "margin", (v: number | null) => pct(v)],
+                              ] as const
+                            ).map(([label, key, fmt]) => {
+                              const hl = key === "margin";
+                              const cell = (m: Money) => (fmt as (v: never) => string)(m[key] as never);
+                              return (
+                                <tr key={key}>
+                                  <th scope="row" className="!border-b-line !p-2 text-left text-sm font-normal text-muted">{t(label)}</th>
+                                  <td className="num !p-2 text-sm">{cell(n.cur)}</td>
+                                  <td className={`num !p-2 text-sm ${hl ? "bg-gain-soft font-semibold" : ""}`}>{cell(n.cmpPrice)}</td>
+                                  <td className={`num !p-2 text-sm ${hl ? "bg-gain-soft font-semibold" : ""}`}>{cell(n.both)}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  </div>
+
+                  <p className="mt-3.5 rounded-lg bg-crust-soft px-3.5 py-2.5 text-[14.5px]">
+                    <b className="text-accent">{t("adv.next")}:</b>{" "}
+                    {aiShown && ai.advice
+                      ? ai.advice
+                      : !n.top
+                        ? t("adv.nextPlain")
+                        : !n.below
+                          ? t("adv.nextGood", { ingredient: n.top.name })
+                          : n.risePct > 15
+                            ? t("adv.nextBig", { pct: n.risePct.toFixed(0), ingredient: n.top.name })
+                            : pr === "medium"
+                              ? t("adv.nextMed", { diff: rm(n.rise), ingredient: n.top.name })
+                              : t("adv.nextHigh", { price: rm(n.sp), ingredient: n.top.name })}
+                  </p>
+                </article>
               );
             })}
-          </ol>
+          </div>
 
-          <footer className="mt-6 border-t border-line pt-3 text-xs text-muted">
-            <p>
-              {t("ai.writtenBy")} <span title={result.model}>{result.modelName || result.provider}</span>. {t("ai.figures")}.
-            </p>
-            <p>
-              {t("ai.target")} {result.targetMarginPct}% · {t("ai.rounded", { step: step.toFixed(2) })}.
-            </p>
-          </footer>
-        </article>
+          <ApplyStatus message={applied} />
+
+          {result?.ok && (
+            <footer className="border-t border-line pt-3 text-xs text-muted">
+              <p>
+                {t("ai.writtenBy")} <span title={result.model}>{result.modelName || result.provider}</span>. {t("ai.figures")}.
+              </p>
+              <p>
+                {t("ai.target")} {result.targetMarginPct}% · {t("ai.rounded", { step: step.toFixed(2) })}.
+              </p>
+            </footer>
+          )}
+        </>
       )}
       {dialog}
     </div>
