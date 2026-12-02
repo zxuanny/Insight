@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { MessageKey } from "@/lib/i18n/dictionary";
 
-const LINKS = [
-  { href: "/products", label: "Products" },
-  { href: "/market-prices", label: "Market Prices" },
+const LINKS: { href: string; label: MessageKey }[] = [
+  { href: "/products", label: "nav.products" },
+  { href: "/market-prices", label: "nav.market" },
 ];
 
 export default function NavLinks() {
   const pathname = usePathname();
+  const { t } = useI18n();
   return (
-    <nav aria-label="Main">
+    <nav aria-label={t("nav.label")}>
       <ul className="flex gap-1 text-sm">
         {LINKS.map((l) => {
           const active = pathname === l.href;
@@ -24,7 +27,7 @@ export default function NavLinks() {
                   active ? "bg-crust-soft text-crust-dark" : "text-muted hover:bg-cream hover:text-ink"
                 }`}
               >
-                {l.label}
+                {t(l.label)}
               </Link>
             </li>
           );
