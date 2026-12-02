@@ -15,7 +15,7 @@ export default function ShopName() {
   const name = own || (isDemo ? DEMO_SHOP : "");
   if (!name) return null;
   return (
-    <span className="flex items-center gap-2 rounded-full border border-line bg-cream px-3 py-1 text-sm">
+    <span className="flex w-fit max-w-full items-center gap-2 rounded-full border border-line-strong bg-cream px-3 py-1.5 text-[13.5px] font-medium text-ink">
       <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-butter" />
       <span className="truncate" lang={own ? undefined : "ms"} title={name}>
         {name}
