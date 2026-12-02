@@ -856,6 +856,15 @@ const en = {
   "mc.draftDiscarded": "Draft discarded.",
 
   "mc.draftSavedShort": "Draft saved. It is kept automatically as you type.",
+
+  "title.login": "Sign in — LakuLaba",
+  "title.dashboard": "Dashboard — LakuLaba",
+  "title.costing": "Menu Costing — LakuLaba",
+  "title.advisor": "AI Profit Advisor — LakuLaba",
+  "title.whatif": "What-if Simulator — LakuLaba",
+  "title.market": "Market Prices — LakuLaba",
+  "title.reports": "Reports — LakuLaba",
+  "title.settings": "Settings — LakuLaba",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1706,6 +1715,15 @@ const ms: Record<MessageKey, string> = {
   "mc.draftDiscarded": "Draf dibuang.",
 
   "mc.draftSavedShort": "Draf disimpan. Ia dikekalkan secara automatik semasa anda menaip.",
+
+  "title.login": "Log masuk — LakuLaba",
+  "title.dashboard": "Papan Pemuka — LakuLaba",
+  "title.costing": "Kos Menu — LakuLaba",
+  "title.advisor": "Penasihat Untung AI — LakuLaba",
+  "title.whatif": "Simulator Bagaimana-jika — LakuLaba",
+  "title.market": "Harga Pasaran — LakuLaba",
+  "title.reports": "Laporan — LakuLaba",
+  "title.settings": "Tetapan — LakuLaba",
 };
 
 export const dictionary = { en, ms } as const;
