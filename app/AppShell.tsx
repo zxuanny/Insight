@@ -7,7 +7,7 @@ import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, subscribeEmai
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import ShopName from "./ShopName";
-import LanguageSwitch from "./ui/LanguageSwitch";
+import Preferences from "./ui/Preferences";
 import Logo, { Wordmark } from "./ui/Logo";
 
 /*
@@ -119,7 +119,7 @@ const ITEMS: { href: string; label: MessageKey; icon: IconName; active: (path: s
  *  by screen readers and shown as a tooltip on hover or keyboard focus. */
 const LABEL = "min-[761px]:max-[1024px]:sr-only";
 const TOOLTIP =
-  "pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-espresso px-2.5 py-1.5 text-xs font-medium text-cream shadow-lg min-[761px]:max-[1024px]:group-hover:block min-[761px]:max-[1024px]:group-focus-visible:block";
+  "pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-espresso px-2.5 py-1.5 text-xs font-medium text-ivory shadow-lg min-[761px]:max-[1024px]:group-hover:block min-[761px]:max-[1024px]:group-focus-visible:block";
 const ITEM =
   "group relative flex min-h-12 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-[15px] font-semibold transition-colors min-[761px]:min-h-11 min-[761px]:max-[1024px]:justify-center min-[761px]:max-[1024px]:px-0 min-[761px]:max-[1024px]:py-3";
 
@@ -137,7 +137,7 @@ function NavList({ tab, onNavigate }: { tab: Tab; onNavigate: () => void }) {
                 href={it.href}
                 onClick={onNavigate}
                 aria-current={on ? "page" : undefined}
-                className={`${ITEM} ${on ? "bg-crust-soft text-crust-dark" : "text-muted hover:bg-cream hover:text-ink"}`}
+                className={`${ITEM} ${on ? "bg-crust-soft text-accent" : "text-muted hover:bg-hover hover:text-ink"}`}
               >
                 <Icon name={it.icon} />
                 <span className={LABEL}>{t(it.label)}</span>
@@ -190,7 +190,7 @@ function Footer({ onNavigate }: { onNavigate: () => void }) {
       <button
         type="button"
         onClick={signOut}
-        className="group relative inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-crust hover:underline"
+        className="group relative inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-link hover:underline"
       >
         <Icon name="signout" />
         <span className={LABEL}>{t("user.signOut")}</span>
@@ -256,7 +256,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       <aside
         id="sidebar"
-        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[290px] max-w-[86vw] flex-col gap-6 overflow-y-auto border-r border-line bg-surface px-4 py-[18px] transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:items-center min-[761px]:px-2.5 min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] min-[1025px]:items-stretch min-[1025px]:px-4 min-[1025px]:py-[22px] ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[290px] max-w-[86vw] flex-col gap-6 overflow-y-auto border-r border-line bg-side px-4 py-[18px] transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:items-center min-[761px]:px-2.5 min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] min-[1025px]:items-stretch min-[1025px]:px-4 min-[1025px]:py-[22px] ${
           open ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
@@ -280,7 +280,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               menuBtn.current?.focus();
             }}
             aria-label={t("side.close")}
-            className="flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-cream hover:text-ink min-[761px]:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink min-[761px]:hidden"
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -292,7 +292,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface px-3 py-2 min-[761px]:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-side px-3 py-2 min-[761px]:hidden print:hidden">
           <button
             ref={menuBtn}
             type="button"
@@ -300,7 +300,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             aria-label={t("side.open")}
             aria-expanded={open}
             aria-controls="sidebar"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-cream"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-hover"
           >
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M4 7h16M4 12h16M4 17h16" />
@@ -313,13 +313,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="ml-auto">
-            <LanguageSwitch />
+            <Preferences />
           </div>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 sm:py-8 print:max-w-none print:p-0">
           {/* Language switch, top right of the page like the prototype's top line. */}
           <div className="mb-4 hidden justify-end min-[761px]:flex print:hidden">
-            <LanguageSwitch />
+            <Preferences />
           </div>
           {children}
         </main>

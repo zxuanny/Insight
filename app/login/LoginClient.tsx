@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { looksLikeEmail, safeNext, startDemoSession } from "@/lib/auth/demo";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import LanguageSwitch from "../ui/LanguageSwitch";
+import Preferences from "../ui/Preferences";
 import Logo, { Wordmark } from "../ui/Logo";
 
 /**
@@ -48,7 +48,7 @@ export default function LoginClient() {
   return (
     <div className="card w-full max-w-[420px] p-6 sm:p-8">
       <div className="mb-3.5 flex justify-end">
-        <LanguageSwitch />
+        <Preferences />
       </div>
       <Link href="/login" aria-label={t("app.name")} className="flex items-center gap-[11px] rounded-md">
         <Logo size={52} cup />

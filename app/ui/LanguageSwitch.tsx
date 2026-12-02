@@ -21,7 +21,7 @@ export default function LanguageSwitch() {
           aria-label={l === "en" ? "English" : "Bahasa Melayu"}
           onClick={() => setLang(l)}
           className={`min-h-11 min-w-11 px-3 py-1.5 text-sm font-medium transition-colors ${
-            lang === l ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
+            lang === l ? "bg-crust text-on-crust" : "bg-surface text-ink hover:bg-hover"
           }`}
         >
           {l === "en" ? "EN" : "BM"}

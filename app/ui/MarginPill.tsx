@@ -19,17 +19,13 @@ export default function MarginPill({
   belowText?: string;
 }) {
   const { t } = useI18n();
-  const sizing = size === "lg" ? "px-2.5 py-0.5 text-base" : "px-2 py-0.5 text-sm";
+  const sizing = size === "lg" ? "!px-3 !text-base" : "";
   if (value === null) {
-    return <span className={`inline-block rounded-full bg-line font-semibold text-muted ${sizing}`}>—</span>;
+    return <span className={`pill pill-mute ${sizing}`}>—</span>;
   }
   const low = value < target;
   return (
-    <span
-      className={`inline-block whitespace-nowrap rounded-full font-semibold ${sizing} ${
-        low ? "bg-loss-soft text-loss" : "bg-gain-soft text-gain-strong"
-      }`}
-    >
+    <span className={`pill ${sizing} ${low ? "pill-bad" : "pill-good"}`}>
       {value.toFixed(1)}%<span className="sr-only">{low ? (belowText ?? t("margin.belowSr", { target })) : ""}</span>
     </span>
   );

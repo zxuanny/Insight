@@ -203,7 +203,7 @@ function Loaded({ state, onReset, resetMsg }: { state: CostingState; onReset: (m
                 aria-pressed={step === r}
                 onClick={() => set({ roundingStep: r })}
                 className={`min-h-10 px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                  step === r ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
+                  step === r ? "bg-crust text-on-crust" : "bg-surface text-ink hover:bg-hover"
                 }`}
               >
                 {t(r === 0.1 ? "set.round10" : "set.round50")}

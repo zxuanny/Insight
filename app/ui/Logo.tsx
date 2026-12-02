@@ -37,7 +37,7 @@ export function Wordmark({ by, size = 21, showBy = true }: { by: string; size?: 
   return (
     <span className="block min-w-0">
       <span className="block whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.01em]" style={{ fontSize: size }}>
-        <span className="text-espresso">Laku</span>
+        <span className="text-ink">Laku</span>
         <span className="text-gain">Laba</span>
       </span>
       {showBy && <span className="mt-[3px] block text-[11.5px] font-medium tracking-[0.04em] text-muted">{by}</span>}

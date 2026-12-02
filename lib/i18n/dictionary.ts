@@ -589,6 +589,9 @@ const en = {
   "set.resetSettingsYes": "Reset settings",
   "set.resetDone": "Settings are back to their defaults.",
   "set.resetSettingsHelp": "Puts only the settings above back to their defaults. Products and ingredients stay.",
+
+  "theme.toDark": "Switch to dark mode",
+  "theme.toLight": "Switch to light mode",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1172,6 +1175,9 @@ const ms: Record<MessageKey, string> = {
   "set.resetSettingsYes": "Set semula tetapan",
   "set.resetDone": "Tetapan telah dikembalikan kepada lalai.",
   "set.resetSettingsHelp": "Hanya tetapan di atas dikembalikan kepada lalai. Produk dan bahan kekal.",
+
+  "theme.toDark": "Tukar ke mod gelap",
+  "theme.toLight": "Tukar ke mod cerah",
 };
 
 export const dictionary = { en, ms } as const;
