@@ -18,7 +18,7 @@ import Logo, { Wordmark } from "./ui/Logo";
  *             with an overlay (closes on link tap, overlay tap and Escape)
  */
 
-type IconName = "dashboard" | "costing" | "advisor" | "whatif" | "market" | "settings" | "signout";
+type IconName = "dashboard" | "costing" | "advisor" | "whatif" | "market" | "reports" | "settings" | "signout";
 
 const PATHS: Record<IconName, ReactNode> = {
   dashboard: (
@@ -53,6 +53,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M4 4v16h16" />
       <path d="M7.5 15l3.5-4 3 2.5 4.5-6" />
       <path d="M15.5 7.5H18.5v3" />
+    </>
+  ),
+  reports: (
+    <>
+      <path d="M6 3.5h8l4 4v13H6z" />
+      <path d="M14 3.5v4h4" />
+      <path d="M9 17v-3M12 17v-5M15 17v-2" />
     </>
   ),
   settings: (
@@ -107,6 +114,7 @@ const ITEMS: { href: string; label: MessageKey; icon: IconName; active: (path: s
     active: (p, tab) => p === "/products" && tab === "whatif",
   },
   { href: "/market-prices", label: "nav.market", icon: "market", active: (p) => p === "/market-prices" },
+  { href: "/reports", label: "nav.reports", icon: "reports", active: (p) => p === "/reports" },
   { href: "/settings", label: "nav.settings", icon: "settings", active: (p) => p === "/settings" },
 ];
 
@@ -246,14 +254,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div
           aria-hidden="true"
           onClick={close}
-          className="fixed inset-0 z-40 bg-espresso/45 min-[761px]:hidden"
+          className="fixed inset-0 z-40 bg-espresso/45 min-[761px]:hidden print:hidden"
           data-testid="drawer-overlay"
         />
       )}
 
       <aside
         id="sidebar"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col gap-5 overflow-y-auto border-r border-line bg-surface px-3 py-4 transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col gap-5 overflow-y-auto border-r border-line bg-surface px-3 py-4 transition-[transform,visibility] duration-200 motion-reduce:transition-none max-[760px]:shadow-xl min-[761px]:sticky min-[761px]:top-0 min-[761px]:h-screen min-[761px]:w-[76px] min-[761px]:translate-x-0 min-[761px]:self-start min-[761px]:visible min-[761px]:overflow-visible min-[1025px]:w-[244px] ${
           open ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
@@ -289,7 +297,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-3 min-[761px]:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-3 min-[761px]:hidden print:hidden">
           <button
             ref={menuBtn}
             type="button"
@@ -311,7 +319,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <LanguageSwitch />
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <main id="main" className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-6 sm:px-6 sm:py-10 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
