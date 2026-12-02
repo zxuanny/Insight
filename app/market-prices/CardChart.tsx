@@ -13,7 +13,7 @@ function ChartTip({ active, payload, where, fmtDay }: { active?: boolean; payloa
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
   return (
-    <div className="rounded-md bg-espresso px-2.5 py-1.5 text-xs text-cream shadow-lg">
+    <div className="rounded-md bg-espresso px-2.5 py-1.5 text-xs text-ivory shadow-lg">
       {fmtDay(row.date)} · <b className="font-semibold">RM {row.price.toFixed(2)}</b>
       <span className="block text-espresso-muted">{where}</span>
     </div>

@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 const ACCENT = {
   brown: "border-t-crust",
   rise: "border-t-rise",
+  red: "border-t-rise",
   green: "border-t-gain",
+  amber: "border-t-butter",
 } as const;
 
-/** One big number with a small label above and a note below. The coloured
- *  top edge says what kind of number it is. */
+/** One big number with a small label above and a note below, like the
+ *  prototype's .kpi. The coloured top edge says what kind of number it is. */
 export default function Kpi({
   label,
   value,
@@ -22,16 +24,16 @@ export default function Kpi({
   accent?: keyof typeof ACCENT;
 }) {
   return (
-    <div className={`card flex flex-col gap-1 border-t-4 px-5 py-4 ${ACCENT[accent]}`}>
-      <dt className="text-xs font-medium text-muted">{label}</dt>
+    <div className={`card flex flex-col gap-0.5 border-t-[3px] px-[18px] py-3.5 max-[760px]:px-3.5 max-[760px]:py-3 ${ACCENT[accent]}`}>
+      <dt className="text-[13px] font-medium text-muted">{label}</dt>
       <dd
-        className={`text-3xl font-semibold leading-tight tracking-tight ${
+        className={`text-[25px] font-semibold leading-tight tracking-[-0.01em] [overflow-wrap:anywhere] max-[760px]:text-[21px] ${
           tone === "loss" ? "text-loss" : tone === "gain" ? "text-gain" : ""
         }`}
       >
         {value}
       </dd>
-      {note && <dd className="text-sm text-muted">{note}</dd>}
+      {note && <dd className="text-[12.5px] text-muted [overflow-wrap:anywhere]">{note}</dd>}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 export const VERDICT_TONE: Record<RaiseVerdict, string> = {
   no_change: "bg-line text-muted",
   room_to_raise: "bg-gain-soft text-gain-strong",
-  raise_carefully: "bg-butter-soft text-[#7a5310]",
+  raise_carefully: "bg-butter-soft text-amber-ink",
   talk_to_hq: "bg-loss-soft text-loss",
 };
 
@@ -42,7 +42,7 @@ export function BusinessTypePicker({
             aria-pressed={on}
             onClick={() => onChange(k)}
             className={`flex min-h-10 flex-col items-start rounded-md border px-3.5 py-2 text-left transition-colors ${
-              on ? "border-crust bg-crust text-white" : "border-line-strong bg-surface text-ink hover:bg-crust-soft"
+              on ? "border-crust bg-crust text-on-crust" : "border-line-strong bg-surface text-ink hover:bg-hover"
             }`}
           >
             <span className="text-sm font-medium">{t(k === "sme" ? "biz.sme" : "biz.franchise")}</span>

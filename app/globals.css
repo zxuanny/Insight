@@ -1,40 +1,52 @@
 @import "tailwindcss";
 
 /*
- * Warm bakery palette. Light only.
- * crust (brown)   = primary: buttons, links, focus
- * tan             = cost in charts
- * butter (yellow) = highlights; the headline number on the espresso block
- * rise (orange-red) = thin profit, price rises in charts. Text uses the
- *                     darker `loss` shade (#D9572B is only 3.9:1 on white).
- * gain (green)    = healthy profit, price drops
- * Contrast (WCAG): loss on white 6.4, loss on loss-soft 5.2, gain on white
- * 5.0, gain-strong on gain-soft 5.1, cream on espresso 13.4, butter-bright on
- * espresso 8.6, espresso-muted on espresso 10.5. Chart colours >= 3:1 on white.
+ * LakuLaba theme, taken from the prototype's palette: warm ivory page, white
+ * cards, espresso text, chocolate actions, caramel and gold accents. A dark
+ * theme (espresso surfaces, ivory text) swaps the same tokens when
+ * <html data-theme="dark"> is set; printing always uses the light theme.
+ *
+ * page   = page background          cream  = tinted boxes and tracks
+ * surface= cards                     side   = sidebar and top bar
+ * hover  = hover / pressed rows      crust  = primary buttons and active tabs
+ * link   = text links and small caps accent
+ * accent = text on a crust-soft highlight (active nav item)
+ * butter = amber accent              rise/loss/gain = red-orange / red / green
+ * Inputs keep a darker border (--color-field) than the prototype's softer
+ * line, so field edges stay visible (WCAG non-text contrast 3:1).
  */
 @theme {
-  --color-cream: #faf6ee;
+  --color-page: #faf5ec;
+  --color-side: #ffffff;
   --color-surface: #ffffff;
-  --color-ink: #2b1d14;
-  --color-muted: #6b5a4c;
-  --color-line: #ebe3d5;
-  --color-line-strong: #d9ccb8;
+  --color-cream: #f0e3d4;
+  --color-hover: #f6ecdf;
+  --color-ink: #4a2c1a;
+  --color-muted: #6b5646;
+  --color-line: #e8dac7;
+  --color-line-strong: #d8c4ac;
   --color-field: #9a8670;
-  --color-crust: #8a4b23;
-  --color-crust-dark: #6e3a19;
-  --color-crust-soft: #f4e8dc;
-  --color-tan: #e3cdb4;
-  --color-butter: #e9b949;
-  --color-butter-bright: #f2c14e;
-  --color-butter-soft: #fbf1d6;
-  --color-espresso: #3b2418;
+  --color-crust: #6e3a1c;
+  --color-crust-dark: #4a2c1a;
+  --color-crust-soft: #f0e3d4;
+  --color-on-crust: #ffffff;
+  --color-link: #6e3a1c;
+  --color-accent: #6e3a1c;
+  --color-tan: #e6d3be;
+  --color-butter: #d4a367;
+  --color-butter-bright: #d4a367;
+  --color-butter-soft: #f6e8cf;
+  --color-amber-ink: #6f4e0c;
+  --color-espresso: #4a2c1a;
   --color-espresso-muted: #e8d9c5;
-  --color-rise: #d9572b;
-  --color-loss: #a93a17;
-  --color-loss-soft: #fbe3da;
-  --color-gain: #2f7d4f;
-  --color-gain-strong: #2a6f46;
-  --color-gain-soft: #dff0e5;
+  --color-ivory: #faf5ec;
+  --color-rise: #d9532b;
+  --color-loss: #b03a1a;
+  --color-loss-soft: #fbe3db;
+  --color-gain: #2e7d4f;
+  --color-gain-strong: #1f6b3f;
+  --color-gain-soft: #dcefe3;
+  --color-danger: #b03a1a;
   --color-flat: #948676;
 }
 
@@ -47,25 +59,60 @@
   color-scheme: light;
 }
 
+/* Dark theme: a designed palette, not an inversion. Screen only. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-page: #1e1713;
+    --color-side: #2a201a;
+    --color-surface: #34271f;
+    --color-cream: #2a201a;
+    --color-hover: #3e3027;
+    --color-ink: #faf5ec;
+    --color-muted: #c8b7a8;
+    --color-line: #514034;
+    --color-line-strong: #6a5444;
+    --color-field: #8a7360;
+    --color-crust: #b87a45;
+    --color-crust-dark: #c98b54;
+    --color-crust-soft: #46352b;
+    --color-on-crust: #1e1713;
+    --color-link: #d4a367;
+    --color-accent: #e7c08f;
+    --color-tan: #6a5444;
+    --color-butter-soft: #4a3a1c;
+    --color-amber-ink: #e8c27a;
+    --color-rise: #e5704a;
+    --color-loss: #ff9c80;
+    --color-loss-soft: #4a2823;
+    --color-gain: #7dd6a0;
+    --color-gain-strong: #7dd6a0;
+    --color-gain-soft: #1f3a2b;
+    --color-flat: #a89886;
+  }
+}
+
 html,
 body {
-  background: var(--color-cream);
+  background: var(--color-page);
 }
 
 body {
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
   /* Figures line up in every table and total. */
   font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-crust);
+  outline: 2px solid var(--color-link);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* Brown focus ring would vanish on the dark block. */
+/* The brown focus ring would vanish on the dark hero block. */
 .bg-espresso :focus-visible {
   outline-color: var(--color-butter-bright);
 }
@@ -109,7 +156,24 @@ body {
   transition: width 300ms ease-out, background-color 300ms ease-out;
 }
 
+body,
+.card,
+.btn,
+.field,
+.tab,
+.pill {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  body,
+  .card,
+  .btn,
+  .field,
+  .tab,
+  .pill {
+    transition: none !important;
+  }
   .anim-grow,
   .anim-fade {
     animation: none;
@@ -129,7 +193,7 @@ body {
   white-space: nowrap;
   border-radius: 6px;
   background: var(--color-espresso);
-  color: var(--color-cream);
+  color: var(--color-ivory);
   padding: 0.35rem 0.6rem;
   font-size: 0.75rem;
   line-height: 1.15rem;
@@ -141,22 +205,18 @@ body {
   /* Surfaces */
   .card {
     border: 1px solid var(--color-line);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--color-surface);
-    box-shadow: 0 1px 2px rgb(43 29 20 / 0.04), 0 2px 6px rgb(43 29 20 / 0.03);
+    box-shadow: 0 1px 2px rgb(74 44 26 / 0.08);
   }
 
   .page-title {
     font-family: var(--font-display);
-    font-size: 2rem;
+    font-size: 1.875rem;
     line-height: 1.15;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
-  }
-  @media (min-width: 640px) {
-    .page-title {
-      font-size: 2.375rem;
-    }
+    text-wrap: balance;
   }
 
   .section-title {
@@ -170,18 +230,19 @@ body {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-crust);
+    color: var(--color-link);
   }
 
   /* Form fields */
   .field {
     border: 1px solid var(--color-field);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-ink);
-    padding: 0.45rem 0.65rem;
-    font-size: 0.875rem;
+    padding: 0.5rem 0.6875rem;
+    font-size: 0.9375rem;
     line-height: 1.25rem;
+    min-height: 2.5rem;
   }
   .field:focus-visible {
     outline-offset: 0;
@@ -206,24 +267,24 @@ body {
     justify-content: center;
     gap: 0.375rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-ink);
-    padding: 0.45rem 0.9rem;
-    font-size: 0.875rem;
-    font-weight: 500;
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
     line-height: 1.25rem;
+    min-height: 2.5rem;
     white-space: nowrap;
     transition: background-color 120ms, border-color 120ms;
   }
   .btn:hover:not(:disabled) {
-    background: var(--color-crust-soft);
-    border-color: var(--color-field);
+    background: var(--color-hover);
   }
   .btn-primary {
     border-color: var(--color-crust);
     background: var(--color-crust);
-    color: #fff;
+    color: var(--color-on-crust);
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--color-crust-dark);
@@ -231,32 +292,34 @@ body {
   }
   /* Deletes and resets in the confirm dialog. */
   .btn-danger {
-    border-color: var(--color-loss);
-    background: var(--color-loss);
+    border-color: var(--color-danger);
+    background: var(--color-danger);
     color: #fff;
   }
   .btn-danger:hover:not(:disabled) {
-    background: #8e3013;
-    border-color: #8e3013;
+    background: #8f2e13;
+    border-color: #8f2e13;
   }
   .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
   .btn-sm {
-    padding: 0.2rem 0.6rem;
-    font-size: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.84rem;
+    min-height: 2.125rem;
   }
+  /* Selected tab or toggle: filled, like the prototype's .tab.on */
   .btn-pressed,
   .btn-pressed:hover:not(:disabled) {
     border-color: var(--color-crust);
-    background: var(--color-crust-soft);
-    color: var(--color-crust-dark);
+    background: var(--color-crust);
+    color: var(--color-on-crust);
   }
 
   /* Text-only actions (Edit, Delete, links) */
   .text-action {
-    color: var(--color-crust);
+    color: var(--color-link);
     font-size: 0.8125rem;
     font-weight: 500;
     text-decoration: underline;
@@ -273,19 +336,34 @@ body {
     cursor: not-allowed;
   }
 
-  /* Phones and touch screens: every tap target at least 40px. Desktop with a
-     mouse keeps the compact sizes above. */
-  @media (max-width: 639px), (pointer: coarse) {
+  /* Phones (<= 760px) and touch screens: every tap target is at least 44px
+     on phones, 40px on other touch screens. */
+  @media (pointer: coarse) {
     .btn,
     .field {
       min-height: 2.5rem;
     }
+  }
+  @media (max-width: 760px) {
+    .btn,
+    .field {
+      min-height: 2.75rem;
+    }
+    .btn-sm {
+      min-height: 2.5rem;
+    }
+    /* 16px stops iOS zooming into a focused field. */
+    .field {
+      font-size: 1rem;
+    }
+  }
+  @media (max-width: 760px), (pointer: coarse) {
     .text-action {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-height: 2.5rem;
-      min-width: 2.5rem;
+      min-height: 2.75rem;
+      min-width: 2.75rem;
     }
   }
 
@@ -296,17 +374,18 @@ body {
     font-size: 0.875rem;
   }
   .ledger > thead > tr > th {
-    border-bottom: 1px solid var(--color-line);
-    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--color-line-strong);
+    padding: 0.625rem;
     text-align: left;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     font-weight: 500;
     color: var(--color-muted);
     white-space: nowrap;
   }
   .ledger > tbody > tr > :is(td, th) {
     border-bottom: 1px solid var(--color-line);
-    padding: 0.8rem 1rem;
+    padding: 0.625rem;
+    font-size: 0.906rem;
     vertical-align: middle;
   }
   .ledger > tbody > tr:last-child > :is(td, th) {
@@ -346,11 +425,97 @@ body {
   }
   .chip-daily {
     background: var(--color-butter-soft);
-    color: #7a5310;
+    color: var(--color-amber-ink);
   }
   .chip-weekly {
     background: var(--color-crust-soft);
-    color: var(--color-crust-dark);
+    color: var(--color-accent);
+  }
+
+  /* Pills (prototype .pill): margin, priority and status labels */
+  .pill {
+    display: inline-block;
+    padding: 0.125rem 0.6875rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill-good {
+    background: var(--color-gain-soft);
+    color: var(--color-gain-strong);
+  }
+  .pill-bad {
+    background: var(--color-loss-soft);
+    color: var(--color-loss);
+  }
+  .pill-warn {
+    background: var(--color-butter-soft);
+    color: var(--color-amber-ink);
+  }
+  .pill-mute {
+    background: var(--color-line);
+    color: var(--color-muted);
+  }
+
+  /* Notices (prototype .notice): ok, error, info banners */
+  .notice {
+    border-radius: 8px;
+    padding: 0.6875rem 1rem;
+    font-weight: 500;
+    font-size: 0.906rem;
+  }
+  .notice-ok {
+    background: var(--color-gain-soft);
+    color: var(--color-gain-strong);
+  }
+  .notice-err {
+    background: var(--color-loss-soft);
+    color: var(--color-loss);
+  }
+  .notice-info {
+    background: var(--color-butter-soft);
+    color: var(--color-amber-ink);
+  }
+
+  /* Toasts (prototype .toast): short confirmations, bottom right */
+  .toast {
+    background: var(--color-espresso);
+    color: #fff;
+    padding: 0.6875rem 1rem;
+    border-radius: 8px;
+    font-size: 0.906rem;
+    box-shadow: 0 6px 20px rgb(46 29 18 / 0.25);
+    border-left: 5px solid var(--color-gain);
+  }
+  .toast-err {
+    border-left-color: var(--color-rise);
+  }
+
+  /* Pill-shaped tabs (prototype .tab) */
+  .tab {
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    border-radius: 999px;
+    padding: 0.3125rem 0.875rem;
+    font-weight: 600;
+    font-size: 0.84rem;
+    min-height: 2.25rem;
+    color: var(--color-muted);
+  }
+  .tab:hover {
+    background: var(--color-hover);
+  }
+  .tab[aria-pressed="true"],
+  .tab[aria-selected="true"] {
+    background: var(--color-crust);
+    border-color: var(--color-crust);
+    color: var(--color-on-crust);
+  }
+  @media (max-width: 760px) {
+    .tab {
+      min-height: 2.5rem;
+    }
   }
 }
 

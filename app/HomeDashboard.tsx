@@ -162,7 +162,7 @@ export default function HomeDashboard({
 
       {/* 1. The story in one sentence */}
       {/* The only dark block on the page. */}
-      <section aria-labelledby="headline" className="rounded-lg bg-espresso px-6 py-8 text-cream sm:px-10 sm:py-10">
+      <section aria-labelledby="headline" className="rounded-lg bg-espresso px-6 py-8 text-ivory sm:px-10 sm:py-10">
         {latestDate && (
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-espresso-muted">
             {t("hd.asOf", { date: dayLabel(latestDate, lang) })}
@@ -205,7 +205,7 @@ export default function HomeDashboard({
                 losing.map((c, i) => (
                   <span key={c.productId}>
                     {i > 0 && " · "}
-                    {rich("hd.loses", { amount: <strong className="font-semibold text-cream">{rm(-c.grossProfit)}</strong> }, { name: c.name })}
+                    {rich("hd.loses", { amount: <strong className="font-semibold text-ivory">{rm(-c.grossProfit)}</strong> }, { name: c.name })}
                   </span>
                 ))
               )}
@@ -222,7 +222,7 @@ export default function HomeDashboard({
             <p className="mt-4 max-w-2xl text-lg text-espresso-muted">
               {rich(
                 low.length === 1 ? "hd.raising.one" : "hd.raising.other",
-                { amount: <strong className="font-semibold text-cream">RM {Math.round(uplift).toLocaleString("en-MY")}</strong> },
+                { amount: <strong className="font-semibold text-ivory">RM {Math.round(uplift).toLocaleString("en-MY")}</strong> },
                 { target },
               )}
             </p>

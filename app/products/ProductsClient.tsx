@@ -238,7 +238,7 @@ export default function ProductsClient({
             aria-controls={`panel-${tb.id}`}
             onClick={() => setTab(tb.id)}
             className={`-mb-px rounded-t-md border-b-2 px-2 py-2.5 text-center text-sm font-medium transition-colors sm:whitespace-nowrap sm:px-3.5 ${
-              tab === tb.id ? "border-crust text-crust-dark" : "border-transparent text-muted hover:text-ink"
+              tab === tb.id ? "border-crust text-accent" : "border-transparent text-muted hover:text-ink"
             }`}
           >
             {t(tb.label)}
@@ -306,7 +306,7 @@ export default function ProductsClient({
                       aria-pressed={sortBy === id}
                       onClick={() => setSortBy(id)}
                       className={`px-3 py-2.5 text-sm font-medium transition-colors sm:py-1.5 ${
-                        sortBy === id ? "bg-crust text-white" : "bg-surface text-ink hover:bg-crust-soft"
+                        sortBy === id ? "bg-crust text-on-crust" : "bg-surface text-ink hover:bg-hover"
                       }`}
                     >
                       {label}
@@ -336,7 +336,7 @@ export default function ProductsClient({
                     const open = expanded === p.id;
                     return (
                       <Fragment key={p.id}>
-                        <tr className={open ? "bg-cream/70" : "hover:bg-cream/50"}>
+                        <tr className={open ? "bg-cream/70" : "hover:bg-hover/50"}>
                           <td className="md:w-[38%]">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <button
@@ -344,7 +344,7 @@ export default function ProductsClient({
                                 onClick={() => setExpanded(open ? null : p.id)}
                                 aria-expanded={open}
                                 aria-controls={`breakdown-${p.id}`}
-                                className="flex min-h-10 items-center gap-2 rounded text-left font-semibold hover:text-crust md:min-h-0"
+                                className="flex min-h-10 items-center gap-2 rounded text-left font-semibold hover:text-link md:min-h-0"
                               >
                                 <Chevron open={open} />
                                 <ProductIcon productId={p.id} size={28} />

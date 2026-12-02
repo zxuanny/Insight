@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Sans } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import AppShell from "./AppShell";
 import SkipLink from "./SkipLink";
 import "./globals.css";
@@ -31,6 +32,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${plexSans.variable} ${fraunces.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <I18nProvider>
           <SkipLink />
