@@ -6,10 +6,7 @@ import {
   indexIngredients,
   isFranchise,
   isValidTarget,
-  marginPct,
   marginSummary,
-  monthlyGross,
-  priceForTargetMargin,
   priorityOf,
   raiseCheck,
   type Priority,
@@ -17,9 +14,7 @@ import {
   type RaiseCheck,
 } from "@/lib/costing/calc";
 import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
-import MarginPill from "../ui/MarginPill";
-import PriorityPill from "../ui/PriorityPill";
-import ProductIcon from "../ui/ProductIcon";
+import AdviceCard from "./AdviceCard";
 import { pricingTarget, roundingStep, warnPoints } from "@/lib/costing/settings";
 import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import {
@@ -29,71 +24,10 @@ import {
   type AnalyzedProduct,
 } from "@/lib/costing/analysis";
 import type { CostingState, MarketRef } from "@/lib/costing/types";
-import { pct, rm, signedPctText, signedRm0 } from "./format";
+import { pct, rm, signedPctText } from "./format";
 import { ApplyStatus, useConfirmApply } from "./useConfirmApply";
 
-/** Share of the cut applied in the "price + saving" column. */
-const SAVING_PCT = 10;
-
 const PRIO_ORDER: Record<Priority, number> = { high: 0, medium: 1, good: 2 };
-const PRIO_BORDER: Record<Priority, string> = {
-  high: "border-l-loss",
-  medium: "border-l-butter",
-  good: "border-l-gain",
-};
-
-type Money = { price: number; cost: number; profit: number; margin: number | null };
-
-/** Everything a product card shows as numbers. All of it is plain arithmetic
- *  on the saved costing (calc.ts); the AI only adds words around it. */
-function numbersFor(c: ProductCosting, target: number, step: number, priceTarget: number) {
-  const cur: Money = { price: c.sellingPrice, cost: c.costPerItem, profit: c.grossProfit, margin: c.marginPct };
-  const below = c.marginPct !== null && c.marginPct < target;
-  // Ingredients (packaging left out) by cost per item, biggest first.
-  const parts = c.lines
-    .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
-    .map((l) => ({ name: l.ingredientName, perItem: (l.cost as number) / c.batchYield }))
-    .sort((a, b) => b.perItem - a.perItem);
-  const top = parts[0] ?? null;
-  const saving = top ? (top.perItem * SAVING_PCT) / 100 : 0;
-  const reach = (cost: number) => {
-    const p = priceForTargetMargin(cost, priceTarget, step);
-    return below && p !== null ? Math.max(c.sellingPrice, p) : c.sellingPrice;
-  };
-  const money = (price: number, cost: number): Money => ({
-    price,
-    cost,
-    profit: price - cost,
-    margin: marginPct(price, cost),
-  });
-  const sp = reach(c.costPerItem);
-  const sp2 = reach(c.costPerItem - saving);
-  return {
-    below,
-    top,
-    topShare: top && c.batchCost > 0 ? ((top.perItem * c.batchYield) / c.batchCost) * 100 : 0,
-    saving,
-    sp,
-    rise: sp - c.sellingPrice,
-    risePct: c.sellingPrice > 0 ? (sp / c.sellingPrice - 1) * 100 : 0,
-    cur,
-    cmpPrice: money(sp, c.costPerItem),
-    both: money(sp2, c.costPerItem - saving),
-  };
-}
-
-function ApplyButton({ label, price, onApply }: { label: string; price: number; onApply: (price: number) => void }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onApply(price)}
-      className="btn btn-sm"
-      aria-label={`${label} ${rm(price)}`}
-    >
-      {label}
-    </button>
-  );
-}
 
 /** Browser-side limit: a little longer than the server's 30 s limit for the
  *  whole model chain, so the server's own timeout message normally arrives first. */
@@ -430,187 +364,24 @@ export default function AiAdvisor({
           {/* One card per product */}
           {shown.length === 0 && <p className="card p-7 text-center text-muted">{t("adv.noneInFilter")}</p>}
           <div className="flex flex-col gap-[18px]">
-            {shown.map((c) => {
-              const pr = prioOf(c);
-              const n = numbersFor(c, target, step, pTarget);
-              const ai = aiById.get(c.productId);
-              const weekly = weeklyOf(c.productId);
-              const margin = c.marginPct as number;
-              const aiShown = result?.ok && ai;
-              return (
-                <article
-                  key={c.productId}
-                  className={`card border-l-4 p-5 max-[760px]:p-[15px] ${pr ? PRIO_BORDER[pr] : "border-l-line-strong"} ${stale ? "opacity-70" : ""}`}
-                  aria-labelledby={`adv-${c.productId}`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <span className="flex items-center gap-2.5 text-[17px] font-semibold">
-                      <ProductIcon productId={c.productId} size={36} />
-                      <span id={`adv-${c.productId}`}>
-                        {c.name}
-                        <span className="block text-[12.5px] font-normal text-muted">{t(`cat.${categoryOf(c.productId)}` as "cat.rice")}</span>
-                      </span>
-                    </span>
-                    <PriorityPill priority={pr} target={target} warn={warn} />
-                  </div>
-
-                  <dl className="mt-3 grid grid-cols-4 gap-2.5 max-[420px]:grid-cols-2 max-[760px]:grid-cols-2">
-                    {(
-                      [
-                        [t("ai.price"), rm(c.sellingPrice)],
-                        [t("ai.cost"), rm(c.costPerItem)],
-                        [t("ai.profit"), rm(c.grossProfit)],
-                        [t("ai.margin"), <MarginPill key="m" value={c.marginPct} target={target} />],
-                      ] as const
-                    ).map(([label, value]) => (
-                      <div key={label} className="rounded-lg bg-cream px-3 py-2">
-                        <dt className="text-[12.5px] text-muted">{label}</dt>
-                        <dd className="text-base font-semibold">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  <div className="mt-3 grid grid-cols-2 gap-5 max-[900px]:grid-cols-1">
-                    <div className="flex flex-col gap-3">
-                      <section>
-                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.reason")}</h3>
-                        <p className="mt-0.5">
-                          {n.top
-                            ? n.below
-                              ? t("adv.reasonBelow", {
-                                  ingredient: n.top.name,
-                                  share: n.topShare.toFixed(0),
-                                  cost: rm(n.top.perItem),
-                                  margin: margin.toFixed(1),
-                                  gap: (target - margin).toFixed(1),
-                                  target,
-                                })
-                              : t("adv.reasonGood", { margin: margin.toFixed(1), target, ingredient: n.top.name, share: n.topShare.toFixed(0) })
-                            : t("adv.reasonPlain", { margin: margin.toFixed(1), target })}
-                        </p>
-                        {aiShown ? (
-                          ai.reasons.length > 0 && (
-                            <div className="mt-1.5 rounded-md bg-cream px-3 py-2 text-sm">
-                              <p className="text-xs font-semibold text-muted">{t("adv.aiTag")}</p>
-                              <ul className="ml-5 mt-0.5 list-disc leading-relaxed">
-                                {ai.reasons.map((r, j) => (
-                                  <li key={j}>{r}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )
-                        ) : (
-                          pr !== "good" && !loading && <p className="mt-1 text-xs text-muted">{t("adv.aiPending")}</p>
-                        )}
-                      </section>
-
-                      <section>
-                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.suggest")}</h3>
-                        <p className="mt-0.5">
-                          {n.rise > 0
-                            ? t("adv.priceUp", {
-                                from: rm(c.sellingPrice),
-                                to: rm(n.sp),
-                                diff: rm(n.rise),
-                                pct: n.risePct.toFixed(0),
-                                margin: n.cmpPrice.margin === null ? "—" : n.cmpPrice.margin.toFixed(1),
-                              })
-                            : t("adv.priceKeep", { price: rm(c.sellingPrice) })}
-                        </p>
-                        {n.rise > 0 && n.risePct > 15 && <p className="mt-0.5 text-xs text-loss">{t("ai.large")}</p>}
-                        {weekly !== undefined && n.rise > 0 && (
-                          <p className="mt-0.5 text-xs text-muted">
-                            {t("wk.effect", { delta: signedRm0(monthlyGross(n.rise, weekly)), n: weekly })}
-                          </p>
-                        )}
-                        {n.rise > 0 && (
-                          <p className="mt-1.5">
-                            <ApplyButton label={t("ai.apply")} price={n.sp} onApply={(price) => applyPrice(c.productId, price)} />
-                          </p>
-                        )}
-                      </section>
-
-                      <section>
-                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.saving")}</h3>
-                        <p className="mt-0.5">
-                          {n.top ? t("adv.save1", { ingredient: n.top.name, amount: rm(n.saving) }) : t("adv.noSaving")}
-                        </p>
-                        {weekly !== undefined && n.top && (
-                          <p className="mt-0.5 text-xs text-muted">
-                            {t("wk.effect", { delta: signedRm0(monthlyGross(n.saving, weekly)), n: weekly })}
-                          </p>
-                        )}
-                      </section>
-
-                      <section>
-                        <h3 className="text-[13px] font-semibold text-muted">{t("adv.improve")}</h3>
-                        <p className="mt-0.5">
-                          {!n.top
-                            ? t("adv.improveNone", { from: margin.toFixed(1) })
-                            : t(n.below ? "adv.improveUp" : "adv.improveGood", {
-                                ingredient: n.top.name,
-                                from: margin.toFixed(1),
-                                to: n.both.margin === null ? "—" : n.both.margin.toFixed(1),
-                              })}
-                        </p>
-                      </section>
-                    </div>
-
-                    <section>
-                      <h3 className="text-[13px] font-semibold text-muted">{t("adv.compare")}</h3>
-                      <div className="mt-1 overflow-x-auto">
-                        <table className="ledger">
-                          <thead>
-                            <tr>
-                              <th scope="col"><span className="sr-only">{t("adv.compare")}</span></th>
-                              <th scope="col" className="num">{t("adv.cur")}</th>
-                              <th scope="col" className="num">{t("adv.cmpPrice")}</th>
-                              <th scope="col" className="num">{t("adv.cmpBoth")}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(
-                              [
-                                ["adv.rowPrice", "price", rm],
-                                ["adv.rowCost", "cost", rm],
-                                ["adv.rowProfit", "profit", rm],
-                                ["adv.rowMargin", "margin", (v: number | null) => pct(v)],
-                              ] as const
-                            ).map(([label, key, fmt]) => {
-                              const hl = key === "margin";
-                              const cell = (m: Money) => (fmt as (v: never) => string)(m[key] as never);
-                              return (
-                                <tr key={key}>
-                                  <th scope="row" className="!border-b-line !p-2 text-left text-sm font-normal text-muted">{t(label)}</th>
-                                  <td className="num !p-2 text-sm">{cell(n.cur)}</td>
-                                  <td className={`num !p-2 text-sm ${hl ? "bg-gain-soft font-semibold" : ""}`}>{cell(n.cmpPrice)}</td>
-                                  <td className={`num !p-2 text-sm ${hl ? "bg-gain-soft font-semibold" : ""}`}>{cell(n.both)}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </section>
-                  </div>
-
-                  <p className="mt-3.5 rounded-lg bg-crust-soft px-3.5 py-2.5 text-[14.5px]">
-                    <b className="text-accent">{t("adv.next")}:</b>{" "}
-                    {aiShown && ai.advice
-                      ? ai.advice
-                      : !n.top
-                        ? t("adv.nextPlain")
-                        : !n.below
-                          ? t("adv.nextGood", { ingredient: n.top.name })
-                          : n.risePct > 15
-                            ? t("adv.nextBig", { pct: n.risePct.toFixed(0), ingredient: n.top.name })
-                            : pr === "medium"
-                              ? t("adv.nextMed", { diff: rm(n.rise), ingredient: n.top.name })
-                              : t("adv.nextHigh", { price: rm(n.sp), ingredient: n.top.name })}
-                  </p>
-                </article>
-              );
-            })}
+            {shown.map((c) => (
+              <AdviceCard
+                key={c.productId}
+                c={c}
+                priority={prioOf(c)}
+                target={target}
+                warn={warn}
+                step={step}
+                pricingTargetPct={pTarget}
+                category={categoryOf(c.productId)}
+                weekly={weeklyOf(c.productId)}
+                ai={aiById.get(c.productId)}
+                aiShown={!!(result?.ok && aiById.get(c.productId))}
+                loading={loading}
+                stale={stale}
+                onApply={(price) => applyPrice(c.productId, price)}
+              />
+            ))}
           </div>
 
           <ApplyStatus message={applied} />
