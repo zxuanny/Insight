@@ -677,8 +677,8 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
         <h3 className="mb-1 text-base font-semibold">{t("set.data")}</h3>
         <p className="mb-3 max-w-2xl text-[13.5px] text-muted">{t("set.dataWhere")}</p>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" className="btn" onClick={() => loadSample("bakery")}>
-            {t("set.loadBakery")}
+          <button type="button" className="btn" onClick={() => loadSample("restaurant")}>
+            {t("set.loadRestaurant")}
           </button>
           <button type="button" className="btn" onClick={() => loadSample("franchise")}>
             {t("set.loadFranchise")}

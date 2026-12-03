@@ -2,9 +2,9 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { isUnit } from "./calc";
-import { demoState } from "./demo";
-import { isRoundingStep, isValidWarn } from "./settings";
-import { CATEGORIES, type CostingState } from "./types";
+import { demoState, franchiseDemoState } from "./demo";
+import { isRoundingStep, isValidWarn, settingsOf } from "./settings";
+import { CATEGORIES, LEGACY_CATEGORIES, type CostingState } from "./types";
 
 const STORAGE_KEY = "lakulaba.costing.v1";
 /** Key used before the rename to LakuLaba; read once so saved data survives. */
@@ -44,33 +44,50 @@ function isValidState(x: unknown): x is CostingState {
         num(p.sellingPrice) && num(p.batchYield) &&
         (p.hqRecommendedPrice === undefined || num(p.hqRecommendedPrice)) &&
         (p.weeklySales === undefined || (num(p.weeklySales) && p.weeklySales > 0)) &&
-        (p.category === undefined || (CATEGORIES as readonly string[]).includes(p.category)) &&
+        (p.category === undefined || ([...CATEGORIES, ...LEGACY_CATEGORIES] as readonly string[]).includes(p.category)) &&
         Array.isArray(p.recipe) &&
         p.recipe.every((l) => typeof l.ingredientId === "string" && num(l.quantity) && isUnit(l.unit)),
     )
   );
 }
 
-/** Market links added to demo ingredients after people had already saved
- *  data. Applied once per browser (marker key), only where the ingredient has
- *  no link; prices are never touched, and a link the user clears later stays
- *  cleared. */
-const LATE_DEMO_LINKS: Record<string, string> = { "ing-milk": "fresh_milk" };
-const LATE_DEMO_LINKS_KEY = "lakulaba.lateDemoLinks.v1";
+/** Product ids of the earlier coffee-shop / bakery sample menus (SME bakery
+ *  and the sandwich-and-coffee franchise kiosk). */
+const OLD_DEMO_PRODUCT_IDS = new Set([
+  "prd-croissant", "prd-eggtart", "prd-muffin", "prd-kayatoast", "prd-chickenpuff", "prd-cheesebun",
+  "fr-p-chicken", "fr-p-eggmayo", "fr-p-cheesetoast", "fr-p-kayatoast", "fr-p-latte", "fr-p-icedwhite",
+]);
 
-function withLateDemoLinks(s: CostingState): CostingState {
-  if (window.localStorage.getItem(LATE_DEMO_LINKS_KEY)) return s;
-  const next = {
-    ...s,
-    ingredients: s.ingredients.map((i) =>
-      i.marketGroup === undefined && LATE_DEMO_LINKS[i.id] ? { ...i, marketGroup: LATE_DEMO_LINKS[i.id] } : i,
-    ),
-  };
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    window.localStorage.setItem(LATE_DEMO_LINKS_KEY, "1");
-  } catch {
-    // Can't persist: use the link for this session only.
+/** Brings data saved by earlier versions up to date, and saves it once:
+ *  - the old coffee/bakery sample, still untouched (every row demo), becomes
+ *    the Malaysian restaurant sample of the same kind; settings are kept and
+ *    nothing the owner added is ever replaced;
+ *  - products in the retired "bakery" category move to "other". */
+function migrate(s: CostingState): CostingState {
+  let next = s;
+  const untouchedOldDemo =
+    s.products.length > 0 &&
+    s.products.every((p) => p.demo) &&
+    s.ingredients.every((i) => i.demo) &&
+    s.products.some((p) => OLD_DEMO_PRODUCT_IDS.has(p.id));
+  if (untouchedOldDemo) {
+    const franchise = s.products.some((p) => p.id.startsWith("fr-"));
+    next = franchise
+      ? { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" }
+      : { ...demoState(), ...settingsOf(s) };
+  }
+  if (next.products.some((p) => (p.category as string) === "bakery")) {
+    next = {
+      ...next,
+      products: next.products.map((p) => ((p.category as string) === "bakery" ? { ...p, category: "other" } : p)),
+    };
+  }
+  if (next !== s) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Can't persist: use the migrated data for this session only.
+    }
   }
   return next;
 }
@@ -80,7 +97,7 @@ function load(): CostingState {
     const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isValidState(parsed)) return withLateDemoLinks(parsed);
+      if (isValidState(parsed)) return migrate(parsed);
     }
   } catch {
     // Storage blocked or corrupt: fall back to demo data (kept in memory).

@@ -161,11 +161,11 @@ export default function HomeDashboard({
 
   function chooseType(bt: BusinessType) {
     update((s) => {
-      // Still the untouched sample bakery and a franchise outlet chosen: show
+      // Still the untouched sample restaurant and a franchise outlet chosen: show
       // the sample outlet instead (nothing of the user's is replaced).
-      const untouchedBakery =
+      const untouchedSample =
         s.products.length > 0 && s.products.every((p) => p.demo) && s.ingredients.every((i) => i.demo) && !s.products.some((p) => p.id.startsWith("fr-"));
-      if (bt === "franchise" && untouchedBakery) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
+      if (bt === "franchise" && untouchedSample) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
       return { ...s, businessType: bt };
     });
   }
@@ -220,7 +220,7 @@ export default function HomeDashboard({
       {/* First visit: ask the business type / say the products are an example. */}
       <FirstVisitNote
         showExample={allExample}
-        exampleKind={state.products.some((p) => p.id.startsWith("fr-")) ? "franchise" : "bakery"}
+        exampleKind={state.products.some((p) => p.id.startsWith("fr-")) ? "franchise" : "restaurant"}
         businessType={state.businessType}
         onChooseType={chooseType}
       />

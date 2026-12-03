@@ -1,7 +1,7 @@
 # LakuLaba
 
-LakuLaba shows small Malaysian bakeries and cafés what each product really
-costs, which ones earn too little margin, and how ingredient market prices
+LakuLaba shows small Malaysian halal restaurants and kedai makan what each
+dish really costs, which ones earn too little margin, and how ingredient market prices
 (PriceCatcher) are moving. Built with [Next.js](https://nextjs.org).
 
 ## Getting Started
@@ -13,7 +13,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Your products and
 ingredients are saved in the browser (localStorage). Use **Load sample data**
-on `/products` to start from a sample bakery menu.
+on `/products` to start from a sample Malaysian restaurant menu.
+
+### Sample data
+
+`lib/costing/demo.ts` is the one shared demo data source every page reads
+(through `lib/costing/store.ts`). It holds a Malaysian halal restaurant menu
+(rice dishes, noodles, lauk & sides, drinks: Nasi Lemak, Nasi Goreng Kampung,
+Mee Goreng Mamak, Sambal Udang, Teh Tarik, Sirap Bandung and more) and a
+franchise outlet (ayam penyet / nasi lemak chain). Every row is marked
+`demo: true`. Ingredients linked to a PriceCatcher group start at its
+national median; the other prices, portions, selling prices and weekly sales
+are illustrative sample values, not verified market prices or real sales.
+Costs, gross profit and margins are never stored: they are worked out from
+these rows by `lib/costing/calc.ts`. A browser still holding the untouched
+old coffee/bakery sample is switched to the restaurant sample once, on load.
 
 ## Products & AI advisor
 
@@ -29,7 +43,7 @@ biggest ingredient, and, when neither is reasonable alone, at most +10% on
 price plus the remaining cut. The AI is told which one is most realistic.
 **Apply** next to a suggested price saves it as the product's new selling price
 (after a confirmation), like **Use this price** in the what-if tab. Data is
-stored in the browser (localStorage) and starts with the sample bakery data.
+stored in the browser (localStorage) and starts with the sample restaurant data.
 All maths is in `lib/costing/calc.ts`. Every number field (prices, pack sizes,
 quantities, what-if %, target margin) is checked; empty, 0 or negative values
 show a warning and are never saved.
@@ -105,12 +119,17 @@ but the file server's timestamps have shown 20:00 MYT. The script:
 - downloads `lookup_item` and `lookup_premise` fresh on every run;
 - uses only market premises (supermarkets, hypermarkets, mini markets, sundry
   shops, wet markets, wholesalers) for ingredient prices, and only restaurant,
-  food-court and Medan Selera premises for ready-drink selling prices;
+  food-court and Medan Selera premises for ready food and drink selling prices
+  (none of the Sep-Dec 2026 PriceCatcher files had restaurant rows, so that
+  section stays hidden until they do);
 - uses only nationwide survey days (at least half of all states), and drops any
   item group with fewer than 3 such days in the last 30 days. Dropped groups and
   the reason are written to the JSON and printed. Nothing is estimated or filled in.
 
-Item codes and groups are configured at the top of the script.
+Item codes and groups are configured at the top of the script: restaurant
+ingredients (rice, chicken, prawns, eggs, santan, shallots, garlic, ginger,
+chilli, cucumber, kangkung, potato, lime, peanuts, kicap, curry powder, sugar,
+cooking oil, tea, Milo, krimer manis...) and restaurant dishes/drinks.
 
 **Daily workflow.** `.github/workflows/update-prices.yml` runs the same script
 twice a day, at 05:00 UTC (13:00 MYT) and 13:00 UTC (21:00 MYT), so either

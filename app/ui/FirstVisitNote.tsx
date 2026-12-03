@@ -32,7 +32,7 @@ export default function FirstVisitNote({
   onChooseType,
 }: {
   showExample: boolean;
-  exampleKind: "bakery" | "franchise";
+  exampleKind: "restaurant" | "franchise";
   /** Undefined = not chosen yet. */
   businessType: BusinessType | undefined;
   onChooseType: (t: BusinessType) => void;
@@ -69,7 +69,7 @@ export default function FirstVisitNote({
       {example && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p>
-            {t(exampleKind === "franchise" ? "first.exampleFranchise" : "first.exampleBakery")} {t("first.clearPre")}{" "}
+            {t(exampleKind === "franchise" ? "first.exampleFranchise" : "first.exampleRestaurant")} {t("first.clearPre")}{" "}
             <Link href="/products" className="text-action text-sm">
               {t("first.clearLink")}
             </Link>{" "}

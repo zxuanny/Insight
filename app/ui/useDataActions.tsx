@@ -33,14 +33,14 @@ export function useDataActions(ask: (o: ConfirmOptions) => Promise<boolean>) {
   /** Asks first only when the user has their own products or ingredients
    *  (anything not from a sample menu), since those would be replaced. The
    *  franchise sample also switches to franchise mode. */
-  async function loadSample(kind: "bakery" | "franchise", after?: () => void) {
+  async function loadSample(kind: "restaurant" | "franchise", after?: () => void) {
     if (!state) return;
     const ownData = state.products.some((p) => !p.demo) || state.ingredients.some((i) => !i.demo);
     if (
       ownData &&
       !(await ask({
         title: t("pc.sampleTitle"),
-        body: t("pc.sampleBody", { name: t(kind === "franchise" ? "pc.sampleFranchise" : "pc.sampleBakery") }),
+        body: t("pc.sampleBody", { name: t(kind === "franchise" ? "pc.sampleFranchise" : "pc.sampleRestaurant") }),
         confirmLabel: t("pc.sampleYes"),
         cancelLabel: t("common.cancel"),
         tone: "danger",

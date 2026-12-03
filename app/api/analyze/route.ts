@@ -213,9 +213,10 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
   const lang = req.language === "ms" ? "simple Bahasa Melayu" : "simple English";
   const system = [
     req.businessType === "franchise"
-      ? "You are a friendly profit advisor for the owner of a small franchise outlet in Malaysia."
-      : "You are a friendly profit advisor for a small Malaysian bakery owner.",
+      ? "You are a friendly profit advisor for the owner of a small halal restaurant franchise outlet in Malaysia."
+      : "You are a friendly profit advisor for the owner of a small Malaysian halal restaurant (kedai makan) selling dishes like nasi lemak, nasi goreng, mee goreng, lauk and drinks such as teh tarik.",
     `Write in ${lang}. Short sentences. No jargon.`,
+    "Base every reason only on the ingredients listed for that product. Practical restaurant ideas you may use when they fit: portion control for protein (chicken, prawns, eggs) and rice; weighing sambal and santan per plate; making sambal and rempah in bigger batches; filtering frying oil and tracking how much is used, within food-safety limits; buying rice, cooking oil and chicken in bulk or from a wholesaler; comparing supplier prices with the KPDN market price; set meals that pair a dish with a drink. Never suggest non-halal ingredients.",
     "All numbers are already calculated. Use ONLY the numbers given; never calculate, invent or change a number, price or percentage.",
     "For each product, give 1-3 likely reasons for the weak margin based on its cost breakdown, packaging cost and market signals, and one practical piece of advice.",
     "If a suggested price is given, you may mention it exactly as given. If the product is already at the target, say so.",

@@ -186,7 +186,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
             <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
               {t("dash.addProduct")}
             </button>
-            <button type="button" className="btn" onClick={() => loadSample(franchise ? "franchise" : "bakery")}>
+            <button type="button" className="btn" onClick={() => loadSample(franchise ? "franchise" : "restaurant")}>
               {t("pc.loadSample")}
             </button>
           </div>
