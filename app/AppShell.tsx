@@ -236,7 +236,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (pathname === "/login") {
+  // Sign-in, prototype sign-up and the business scale step: no sidebar.
+  if (pathname === "/login" || pathname === "/signup" || pathname.startsWith("/signup/")) {
     return (
       <main id="main" className="grid min-h-screen w-full flex-1 place-items-center p-6">
         {children}
