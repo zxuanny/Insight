@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   marginPct,
   monthlyGross,
@@ -140,6 +140,7 @@ export default function AdviceCard({
   aiShown,
   loading,
   stale,
+  collapsible,
   onApply,
 }: {
   c: ProductCosting;
@@ -158,10 +159,14 @@ export default function AdviceCard({
   aiShown: boolean;
   loading: boolean;
   stale: boolean;
+  /** Phone layout: only a short summary is shown until the card is tapped. */
+  collapsible: boolean;
   onApply: (price: number) => void;
 }) {
   const { t } = useI18n();
   const detailsId = useId();
+  const [open, setOpen] = useState(false);
+  const expanded = !collapsible || open;
   const n = numbersFor(c, target, step, pricingTargetPct);
   const margin = c.marginPct as number;
   const gap = target - margin;
@@ -197,7 +202,38 @@ export default function AdviceCard({
 
   return (
     <article className={`card p-5 max-[760px]:p-[15px] ${stale ? "opacity-70" : ""}`} aria-labelledby={`adv-${c.productId}`}>
-      {/* A. Header */}
+      {/* A. Header. On phones it is a button that opens the rest of the card. */}
+      {collapsible ? (
+        <h3 id={`adv-${c.productId}`}>
+          <button
+            type="button"
+            className="flex w-full items-start gap-3 rounded-md text-left"
+            aria-expanded={open}
+            aria-controls={open ? `${detailsId}-body` : undefined}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <ProductIcon productId={c.productId} size={44} />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="text-[16px] font-semibold leading-tight">{c.name}</span>
+                <PriorityPill priority={priority} target={target} warn={warn} />
+              </span>
+              <span className="flex flex-wrap gap-x-3 text-[13px] text-muted">
+                <span>
+                  {t("adv.rowMargin")}{" "}
+                  <b className={n.below ? "text-loss" : "text-gain-strong"}>{pct(margin)}</b>
+                </span>
+                <span>
+                  {n.rise > 0 ? t("adv.suggest") : t("adv.keepPrice")} <b className="text-ink">{rm(n.sp)}</b>
+                </span>
+              </span>
+            </span>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className={`mt-1 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+        </h3>
+      ) : (
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <span className="flex items-center gap-3">
           <ProductIcon productId={c.productId} size={44} />
@@ -212,7 +248,15 @@ export default function AdviceCard({
         </span>
         <PriorityPill priority={priority} target={target} warn={warn} />
       </div>
+      )}
 
+      {expanded && (
+      <div id={`${detailsId}-body`}>
+      {collapsible && (
+        <p className="mt-3 border-t border-line pt-3 text-[12.5px] text-muted">
+          {t(`cat.${category}` as "cat.rice")} · {t("ai.price")} {rm(c.sellingPrice)}
+        </p>
+      )}
       {/* B. Current / target / potential */}
       <dl className="mt-4 grid grid-cols-3 gap-2.5 max-[560px]:grid-cols-1">
         <SummaryTile
@@ -426,6 +470,8 @@ export default function AdviceCard({
       <p className="mt-4 rounded-lg bg-crust-soft px-3.5 py-2.5 text-[14.5px]">
         <b className="text-accent">{t("adv.next")}:</b> {nextStep}
       </p>
+      </div>
+      )}
     </article>
   );
 }

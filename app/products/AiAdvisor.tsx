@@ -15,6 +15,7 @@ import {
 } from "@/lib/costing/calc";
 import { HqNote, VERDICT_TONE } from "../ui/BusinessType";
 import AdviceCard from "./AdviceCard";
+import { useIsPhone } from "../ui/useIsPhone";
 import { pricingTarget, roundingStep, warnPoints } from "@/lib/costing/settings";
 import { useI18n, type Translate } from "@/lib/i18n/I18nProvider";
 import {
@@ -104,8 +105,10 @@ export default function AiAdvisor({
 }) {
   const { t, lang: language } = useI18n();
   const [loading, setLoading] = useState(false);
-  // Show every priority, or only High / Medium / Good.
-  const [prioFilter, setPrioFilter] = useState<"all" | Priority>("all");
+  // Show every priority, or only High / Medium / Good. null = nothing picked
+  // yet: phones then show High and Medium only, wider screens show everything.
+  const [picked, setPicked] = useState<"all" | Priority | null>(null);
+  const phone = useIsPhone();
   // Progress step while analysing: 0 checking, 1 writing, 2 still writing.
   const [phase, setPhase] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -195,10 +198,16 @@ export default function AiAdvisor({
       PRIO_ORDER[prioOf(a) ?? "good"] - PRIO_ORDER[prioOf(b) ?? "good"] ||
       (a.marginPct as number) - (b.marginPct as number),
   );
-  const shown = ordered.filter((c) => prioFilter === "all" || prioOf(c) === prioFilter);
-  const shownChecks = checks.filter(
-    (r) => prioFilter === "all" || prioOf(costById.get(r.productId) as ProductCosting) === prioFilter,
-  );
+  // "urgent" = High and Medium, the phone's starting view. Priorities need a
+  // valid target, so without one everything is listed.
+  const prioFilter: "all" | "urgent" | Priority = picked ?? (phone && validTarget ? "urgent" : "all");
+  const matches = (c: ProductCosting) => {
+    if (prioFilter === "all") return true;
+    const pr = prioOf(c);
+    return prioFilter === "urgent" ? pr === "high" || pr === "medium" : pr === prioFilter;
+  };
+  const shown = ordered.filter(matches);
+  const shownChecks = checks.filter((r) => matches(costById.get(r.productId) as ProductCosting));
   const aiById = new Map<string, AnalyzedProduct>(
     result?.ok ? result.products.flatMap((p) => (p.id ? [[p.id, p] as [string, AnalyzedProduct]] : [])) : [],
   );
@@ -302,10 +311,22 @@ export default function AiAdvisor({
           {validTarget && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("prio.label")}>
               {(["all", "high", "medium", "good"] as const).map((k) => (
-                <button key={k} type="button" className="tab" aria-pressed={prioFilter === k} onClick={() => setPrioFilter(k)}>
+                <button key={k} type="button" className="tab" aria-pressed={prioFilter === k} onClick={() => setPicked(k)}>
                   {t(k === "all" ? "prio.all" : (`prio.${k}` as "prio.high"))} ({k === "all" ? priced.length : prioCounts[k]})
                 </button>
               ))}
+            </div>
+          )}
+
+          {/* Phone: say what is hidden and offer the rest. */}
+          {prioFilter === "urgent" && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted" role="status">
+                {shown.length === 0 ? t("adv.noneUrgent") : t("adv.urgentNote", { n: shown.length, total: priced.length })}
+              </p>
+              <button type="button" className="btn btn-sm" onClick={() => setPicked("all")}>
+                {t("adv.showAll", { n: priced.length })}
+              </button>
             </div>
           )}
 
@@ -362,8 +383,8 @@ export default function AiAdvisor({
           )}
 
           {/* One card per product */}
-          {shown.length === 0 && <p className="card p-7 text-center text-muted">{t("adv.noneInFilter")}</p>}
-          <div className="flex flex-col gap-[18px]">
+          {shown.length === 0 && prioFilter !== "urgent" && <p className="card p-7 text-center text-muted">{t("adv.noneInFilter")}</p>}
+          <div className="flex flex-col gap-[18px] max-[760px]:gap-2.5">
             {shown.map((c) => (
               <AdviceCard
                 key={c.productId}
@@ -379,6 +400,7 @@ export default function AiAdvisor({
                 aiShown={!!(result?.ok && aiById.get(c.productId))}
                 loading={loading}
                 stale={stale}
+                collapsible={phone}
                 onApply={(price) => applyPrice(c.productId, price)}
               />
             ))}
