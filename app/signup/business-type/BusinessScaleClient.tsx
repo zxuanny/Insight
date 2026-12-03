@@ -71,12 +71,15 @@ export default function BusinessScaleClient() {
 
   return (
     <div className="card w-full max-w-[760px] p-6 sm:p-8">
-      <div className="mb-3.5 flex items-center justify-between gap-3">
+      {/* On narrow phones the buttons drop to their own line instead of widening the page. */}
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-[11px]">
           <Logo size={44} cup />
           <Wordmark by={t("brand.by")} size={22} />
         </span>
-        <Preferences />
+        <span className="ml-auto">
+          <Preferences />
+        </span>
       </div>
 
       <p className="mt-2 text-[13px] font-semibold uppercase tracking-wide text-muted">{t("bs.step")}</p>
