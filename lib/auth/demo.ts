@@ -29,7 +29,7 @@ export function looksLikeEmail(s: string): boolean {
 export function safeNext(raw: string | null): string {
   if (
     !raw ||
-    !/^\/[A-Za-z0-9\-_/]*(\?[A-Za-z0-9\-_=&.%]*)?$/.test(raw) ||
+    !/^\/[A-Za-z0-9\-_/]*(\?[A-Za-z0-9\-_=&.%+*]*)?$/.test(raw) ||
     raw.startsWith("//") ||
     raw.startsWith("/login") ||
     raw.startsWith("/signup")

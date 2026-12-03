@@ -1,59 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import type { HistoryPoint, Ingredient, MarketPricesData } from "./page";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { Ingredient, MarketPricesData } from "./page";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { dayLabel } from "../ui/dates";
 import CardChart from "./CardChart";
+import MarketToolbar from "./MarketToolbar";
+import { parseView, selectIngredients, viewQuery, type View } from "./filtering";
+import { cardNumbers, frequencyOf, isMonthly } from "./series";
 
 const ALERT_THRESHOLD = 5; // percent
-const DAILY_MIN_SURVEY_DAYS = 20; // of the last 30 days
-const WEEK_DAYS = 7;
-const DAY = 86_400_000;
 
 // Chart colours (>= 3:1 on white): rise orange-red, fall green, flat grey.
 const RISE = "#D9572B";
 const FALL = "#2F7D4F";
 const FLAT = "#948676";
-
-/** Daily / weekly, from how often the item was actually surveyed nationwide
- *  in the 30-day window. */
-function isDaily(ing: Ingredient) {
-  const days = ing.survey_days ?? ing.history.length;
-  return days >= DAILY_MIN_SURVEY_DAYS;
-}
-
-/** Surveyed nationwide about once a month (e.g. fresh milk): 90-day window,
- *  and changes compare with the previous survey day instead of a week back. */
-const isMonthly = (ing: Ingredient) => ing.cadence === "monthly";
-
-/** The series a card draws: national history, or the selected state's own
- *  medians on the days that state was surveyed (gaps are skipped, never filled). */
-function seriesFor(ing: Ingredient, state: string): HistoryPoint[] {
-  if (state === "Malaysia") return ing.history;
-  const values = ing.by_state_history?.[state];
-  if (!values) return [];
-  return ing.history.flatMap((h, i) => (values[i] == null ? [] : [{ date: h.date, price: values[i] as number }]));
-}
-
-const pctChange = (from: number, to: number) => (from ? ((to - from) / from) * 100 : null);
-
-/** Same rule as the price script's weekly change: latest point vs the last
- *  survey day at least 7 days earlier. Null if the series doesn't reach back. */
-function weekChange(series: HistoryPoint[]): number | null {
-  const last = series.at(-1);
-  if (!last) return null;
-  const cutoff = Date.parse(`${last.date}T00:00:00Z`) - WEEK_DAYS * DAY;
-  const ref = [...series].reverse().find((p) => Date.parse(`${p.date}T00:00:00Z`) <= cutoff);
-  return ref ? pctChange(ref.price, last.price) : null;
-}
-
-/** Latest point vs the survey day before it (monthly items). */
-function previousSurveyChange(series: HistoryPoint[]): { pct: number | null; ref: HistoryPoint | null } {
-  const last = series.at(-1);
-  const ref = series.length > 1 ? series[series.length - 2] : null;
-  return { pct: last && ref ? pctChange(ref.price, last.price) : null, ref };
-}
 
 const trendColor = (pct: number | null) => {
   const r = pct === null ? 0 : Math.round(pct * 10);
@@ -95,7 +57,7 @@ function FrequencyChip({ ing }: { ing: Ingredient }) {
       </span>
     );
   }
-  const daily = isDaily(ing);
+  const daily = frequencyOf(ing) === "daily";
   return (
     <span
       className={`chip ${daily ? "chip-daily" : "chip-weekly"}`}
@@ -109,28 +71,14 @@ function FrequencyChip({ ing }: { ing: Ingredient }) {
 function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
   const { t, lang } = useI18n();
   const fmtDay = (d: string) => dayLabel(d, lang);
-  const stateSeries = seriesFor(ing, state);
-  // A state with no rows for this item falls back to the national series.
-  const usingState = state !== "Malaysia" && stateSeries.length > 0;
-  const series = usingState ? stateSeries : ing.history;
+  const { usingState, series, first, last, price, prevSurvey, week, since } = cardNumbers(ing, state);
   const where = usingState ? state : t("mp.whereNational");
-
-  const first = series[0];
-  const last = series.at(-1);
-  const price = last?.price ?? ing.latest_price;
   const monthly = isMonthly(ing);
-  // Weekly items: national weekly change comes from the price script; a
-  // state's is worked out the same way from its own series. Monthly items:
-  // vs the previous survey day that exists, labelled with its date.
-  const prevSurvey = monthly ? previousSurveyChange(series) : null;
-  const week = prevSurvey ? prevSurvey.pct : usingState ? weekChange(series) : ing.change_pct;
   const weekLabel = prevSurvey
     ? prevSurvey.ref
       ? t("mp.sinceDay", { day: fmtDay(prevSurvey.ref.date) })
       : t("mp.noEarlier")
     : t("mp.thisWeek");
-  // "Since" covers exactly the drawn period: first plotted point -> latest.
-  const since = first && last && series.length > 1 ? pctChange(first.price, last.price) : null;
   // Monthly with only two points: both chips would say the same thing.
   const showSince = first && !(prevSurvey?.ref && prevSurvey.ref.date === first.date);
   const rising = !monthly && week !== null && week > ALERT_THRESHOLD;
@@ -210,12 +158,46 @@ function PriceCard({ ing, state }: { ing: Ingredient; state: string }) {
   );
 }
 
+const statesOf = (data: MarketPricesData) => Array.from(new Set(data.ingredients.flatMap((ing) => Object.keys(ing.by_state)))).sort();
+
+/** The search, sort, filter and state live in the URL, so a link or a refresh
+ *  keeps them. The server renders the plain page; the URL is read in the browser. */
 export default function MarketPricesClient({ data }: { data: MarketPricesData }) {
+  return (
+    <Suspense fallback={<MarketPrices data={data} query="" />}>
+      <FromUrl data={data} />
+    </Suspense>
+  );
+}
+
+function FromUrl({ data }: { data: MarketPricesData }) {
+  return <MarketPrices data={data} query={useSearchParams().toString()} />;
+}
+
+function MarketPrices({ data, query }: { data: MarketPricesData; query: string }) {
   const { t, lang, rich } = useI18n();
   const fmtDay = (d: string) => dayLabel(d, lang);
-  const states = Array.from(new Set(data.ingredients.flatMap((ing) => Object.keys(ing.by_state)))).sort();
+  const states = statesOf(data);
 
-  const [selectedState, setSelectedState] = useState<string>("Malaysia");
+  // The controls are held here so typing stays instant, and written to the
+  // URL on every change. A URL changed from outside (a link) is taken over.
+  const read = (q: string) => parseView(new URLSearchParams(q), states);
+  const [view, setView] = useState<View>(() => read(query));
+  const [seenQuery, setSeenQuery] = useState(query);
+  if (query !== seenQuery) {
+    setSeenQuery(query);
+    const next = read(query);
+    if (viewQuery(next) !== viewQuery(view)) setView(next);
+  }
+  function change(patch: Partial<View>) {
+    const next = { ...view, ...patch };
+    setView(next);
+    const qs = viewQuery(next);
+    // Replaces the entry: typing must not fill the Back button's history.
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  }
+  const selectedState = view.state;
+  const shown = selectIngredients(data.ingredients, view);
 
   // "This week" alert: monthly items have no weekly change.
   const alertIngredients = data.ingredients.filter((ing) => !isMonthly(ing) && ing.change_pct > ALERT_THRESHOLD);
@@ -254,7 +236,7 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
           <select
             id="state-filter"
             value={selectedState}
-            onChange={(e) => setSelectedState(e.target.value)}
+            onChange={(e) => change({ state: e.target.value })}
             className="field"
           >
             <option value="Malaysia">{t("mp.nationalOpt")}</option>
@@ -300,11 +282,32 @@ export default function MarketPricesClient({ data }: { data: MarketPricesData })
         <p className="mb-6 text-sm text-muted">{t("mp.noRise", { n: ALERT_THRESHOLD })}</p>
       )}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {data.ingredients.map((ing) => (
-          <PriceCard key={ing.name} ing={ing} state={selectedState} />
-        ))}
-      </div>
+      <MarketToolbar view={view} shown={shown.length} total={data.ingredients.length} onChange={change} />
+
+      {shown.length === 0 ? (
+        <div className="card p-7 text-center">
+          <p className="font-semibold">{view.q ? t("mp.noMatch", { q: view.q }) : t("mp.noneInFilter")}</p>
+          <p className="mt-1.5 text-sm text-muted">{view.q ? t("mp.noMatchHint") : t("mp.noneInFilterHint")}</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {view.q && (
+              <button type="button" className="btn btn-primary !min-h-11" onClick={() => change({ q: "" })}>
+                {t("mp.searchClearLong")}
+              </button>
+            )}
+            {view.updated !== "all" && (
+              <button type="button" className="btn !min-h-11" onClick={() => change({ updated: "all" })}>
+                {t("mp.showEvery")}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {shown.map((ing) => (
+            <PriceCard key={ing.name} ing={ing} state={selectedState} />
+          ))}
+        </div>
+      )}
       <p className="mt-4 text-xs text-muted">
         {t("mp.footnote")}
         {monthlyNames.length > 0 && (
