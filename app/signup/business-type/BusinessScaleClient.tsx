@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { finishOnboarding, getPrototypeSignup, getPrototypeSignupServer, subscribeEmail } from "@/lib/auth/demo";
+import { withBusinessType } from "@/lib/costing/businessType";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -50,8 +51,10 @@ function OutletsIcon() {
 /**
  * Step 2 of the prototype sign-up: SME or franchise. The choice is saved as
  * the costing state's businessType (the same value Settings > Business edits
- * and the franchise features read); products, ingredients and other settings
- * are not touched. Continue stays disabled until an option is picked.
+ * and the franchise features read). Choosing franchise while the sample data
+ * is untouched shows the sample outlet (see withBusinessType); the owner's own
+ * data and settings are never replaced. Continue stays disabled until an
+ * option is picked.
  */
 export default function BusinessScaleClient() {
   const { t } = useI18n();
@@ -64,7 +67,7 @@ export default function BusinessScaleClient() {
 
   function onContinue() {
     if (!choice) return;
-    update((s) => ({ ...s, businessType: choice }));
+    update((s) => withBusinessType(s, choice));
     finishOnboarding();
     router.replace("/");
   }
