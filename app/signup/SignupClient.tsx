@@ -13,6 +13,8 @@ import Logo, { Wordmark } from "../ui/Logo";
 type FieldId = "name" | "restaurant" | "email" | "password" | "confirm";
 type Errors = Partial<Record<FieldId, { key: MessageKey; vars?: Record<string, number> }>>;
 const ORDER: FieldId[] = ["name", "restaurant", "email", "password", "confirm"];
+/** Shortest full name and restaurant name accepted (after trimming). */
+const MIN_NAME = 2;
 
 /**
  * Prototype demo sign-up. No account is created and nothing is sent anywhere.
@@ -44,7 +46,9 @@ export default function SignupClient() {
   function textErrors(v: { fullName: string; restaurant: string; email: string }): Errors {
     const e: Errors = {};
     if (!v.fullName.trim()) e.name = { key: "su.errName" };
+    else if (v.fullName.trim().length < MIN_NAME) e.name = { key: "su.errNameShort", vars: { n: MIN_NAME } };
     if (!v.restaurant.trim()) e.restaurant = { key: "su.errRestaurant" };
+    else if (v.restaurant.trim().length < MIN_NAME) e.restaurant = { key: "su.errRestaurantShort", vars: { n: MIN_NAME } };
     if (!v.email.trim()) e.email = { key: "su.errEmailEmpty" };
     else if (!looksLikeEmail(v.email)) e.email = { key: "su.errEmail" };
     return e;
@@ -111,7 +115,8 @@ export default function SignupClient() {
       </Link>
       <p className="mb-5 mt-1.5 text-sm text-muted">{t("app.tagline")}</p>
 
-      <h1 className="font-display text-[1.625rem] font-bold leading-tight tracking-tight">{t("su.title")}</h1>
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{t("su.step")}</p>
+      <h1 className="mt-1 font-display text-[1.625rem] font-bold leading-tight tracking-tight">{t("su.title")}</h1>
       <p className="mt-1.5 text-muted">{t("su.subtitle")}</p>
 
       <p className="notice notice-info mt-4 text-[13px]" role="note">
