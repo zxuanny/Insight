@@ -14,11 +14,13 @@ export function proxy(request: NextRequest) {
   const signedIn = request.cookies.get(SESSION_COOKIE)?.value === SESSION_VALUE;
   const scalePending = request.cookies.get(ONBOARDING_COOKIE)?.value === ONBOARDING_PENDING;
   const url = request.nextUrl.clone();
+  // Keep the page and its query (e.g. /products?tab=ai) so sign-in can return to it.
+  const from = path + request.nextUrl.search;
   url.search = "";
 
   if (!signedIn) {
     url.pathname = "/login";
-    if (path !== "/" && path !== SCALE_PATH) url.searchParams.set("next", path);
+    if (from !== "/" && path !== SCALE_PATH) url.searchParams.set("next", from);
     return NextResponse.redirect(url);
   }
   if (scalePending && path !== SCALE_PATH) {

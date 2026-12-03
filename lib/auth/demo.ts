@@ -24,11 +24,12 @@ export function looksLikeEmail(s: string): boolean {
   return v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 }
 
-/** Only same-site paths are allowed as a redirect target after sign-in. */
+/** Only same-site paths (with a plain query such as ?tab=ai) are allowed as a
+ *  redirect target after sign-in; anything else goes to the dashboard. */
 export function safeNext(raw: string | null): string {
   if (
     !raw ||
-    !/^\/[A-Za-z0-9\-_/]*$/.test(raw) ||
+    !/^\/[A-Za-z0-9\-_/]*(\?[A-Za-z0-9\-_=&.%]*)?$/.test(raw) ||
     raw.startsWith("//") ||
     raw.startsWith("/login") ||
     raw.startsWith("/signup")

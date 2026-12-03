@@ -241,7 +241,7 @@ const en = {
   "ing.delBody": "It is not used in any product.",
   "pe.edit": "Edit {name}",
   "pe.new": "New product",
-  "pe.restored": "Your unsaved changes were kept. Cancel to discard them.",
+  "pe.restored": "Your unsaved changes were kept. Use Discard draft to throw them away.",
   "pe.name": "Product name",
   "pe.namePh": "e.g. Nasi Lemak Biasa",
   "pe.price": "Selling price per item (RM)",
@@ -929,6 +929,26 @@ const en = {
   "csv.weekly": "Sold per week (your estimate)",
   "csv.monthlyGp": "Estimated monthly gross profit (RM)",
   "rep.printNote": "Opens your browser’s print dialog. Choose “Save as PDF” as the printer to make a PDF.",
+
+  "mc.draftSaved": "Draft saved. You can continue it from Menu Costing.",
+  "mc.draftBanner": "Draft saved: {name}",
+  "mc.draftUnnamed": "new product",
+  "mc.draftContinue": "Continue editing",
+  "mc.draftDiscard": "Discard draft",
+  "mc.draftDiscarded": "Draft discarded.",
+
+  "mc.draftSavedShort": "Draft saved. It is kept automatically as you type.",
+
+  "title.login": "Sign in — LakuLaba",
+  "title.signup": "Sign up — LakuLaba",
+  "title.businessType": "Choose your business type — LakuLaba",
+  "title.dashboard": "Dashboard — LakuLaba",
+  "title.costing": "Menu Costing — LakuLaba",
+  "title.advisor": "AI Profit Advisor — LakuLaba",
+  "title.whatif": "What-if Simulator — LakuLaba",
+  "title.market": "Market Prices — LakuLaba",
+  "title.reports": "Reports — LakuLaba",
+  "title.settings": "Settings — LakuLaba",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1164,7 +1184,7 @@ const ms: Record<MessageKey, string> = {
   "ing.delBody": "Ia tidak digunakan dalam mana-mana produk.",
   "pe.edit": "Ubah {name}",
   "pe.new": "Produk baharu",
-  "pe.restored": "Perubahan yang belum disimpan telah dikekalkan. Tekan Batal untuk membuangnya.",
+  "pe.restored": "Perubahan yang belum disimpan telah dikekalkan. Guna Buang draf untuk membuangnya.",
   "pe.name": "Nama produk",
   "pe.namePh": "cth. Nasi Lemak Biasa",
   "pe.price": "Harga jual seunit (RM)",
@@ -1852,6 +1872,26 @@ const ms: Record<MessageKey, string> = {
   "csv.weekly": "Dijual seminggu (anggaran anda)",
   "csv.monthlyGp": "Anggaran untung kasar bulanan (RM)",
   "rep.printNote": "Membuka dialog cetak pelayar. Pilih “Save as PDF” sebagai pencetak untuk membuat PDF.",
+
+  "mc.draftSaved": "Draf disimpan. Anda boleh menyambungnya dari Kos Menu.",
+  "mc.draftBanner": "Draf disimpan: {name}",
+  "mc.draftUnnamed": "produk baharu",
+  "mc.draftContinue": "Sambung ubah",
+  "mc.draftDiscard": "Buang draf",
+  "mc.draftDiscarded": "Draf dibuang.",
+
+  "mc.draftSavedShort": "Draf disimpan. Ia dikekalkan secara automatik semasa anda menaip.",
+
+  "title.login": "Log masuk — LakuLaba",
+  "title.signup": "Daftar — LakuLaba",
+  "title.businessType": "Pilih jenis perniagaan anda — LakuLaba",
+  "title.dashboard": "Papan Pemuka — LakuLaba",
+  "title.costing": "Kos Menu — LakuLaba",
+  "title.advisor": "Penasihat Untung AI — LakuLaba",
+  "title.whatif": "Simulator Bagaimana-jika — LakuLaba",
+  "title.market": "Harga Pasaran — LakuLaba",
+  "title.reports": "Laporan — LakuLaba",
+  "title.settings": "Tetapan — LakuLaba",
 };
 
 export const dictionary = { en, ms } as const;
