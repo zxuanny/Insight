@@ -1,4 +1,4 @@
-import { loadMarketData } from "@/lib/market-data";
+import { loadMarketData, loadMarketRefs } from "@/lib/market-data";
 import MarketPricesClient from "./MarketPricesClient";
 
 export type {
@@ -15,5 +15,7 @@ export const metadata = {
 
 export default function MarketPricesPage() {
   const data = loadMarketData();
-  return <MarketPricesClient data={data} />;
+  // The same KPDN refs the Menu Costing page uses (empty for sample price data).
+  const { refs } = loadMarketRefs(data);
+  return <MarketPricesClient data={data} markets={refs} />;
 }

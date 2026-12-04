@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import type { Ingredient, MarketPricesData } from "./page";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { dayLabel } from "../ui/dates";
+import type { MarketRef } from "@/lib/costing/types";
 import CardChart from "./CardChart";
+import PriceComparison from "./PriceComparison";
 import MarketToolbar from "./MarketToolbar";
 import { parseView, selectIngredients, viewQuery, type View } from "./filtering";
 import { cardNumbers, frequencyOf, isMonthly } from "./series";
@@ -162,19 +164,19 @@ const statesOf = (data: MarketPricesData) => Array.from(new Set(data.ingredients
 
 /** The search, sort, filter and state live in the URL, so a link or a refresh
  *  keeps them. The server renders the plain page; the URL is read in the browser. */
-export default function MarketPricesClient({ data }: { data: MarketPricesData }) {
+export default function MarketPricesClient({ data, markets }: { data: MarketPricesData; markets: MarketRef[] }) {
   return (
-    <Suspense fallback={<MarketPrices data={data} query="" />}>
-      <FromUrl data={data} />
+    <Suspense fallback={<MarketPrices data={data} markets={markets} query="" />}>
+      <FromUrl data={data} markets={markets} />
     </Suspense>
   );
 }
 
-function FromUrl({ data }: { data: MarketPricesData }) {
-  return <MarketPrices data={data} query={useSearchParams().toString()} />;
+function FromUrl({ data, markets }: { data: MarketPricesData; markets: MarketRef[] }) {
+  return <MarketPrices data={data} markets={markets} query={useSearchParams().toString()} />;
 }
 
-function MarketPrices({ data, query }: { data: MarketPricesData; query: string }) {
+function MarketPrices({ data, markets, query }: { data: MarketPricesData; markets: MarketRef[]; query: string }) {
   const { t, lang, rich } = useI18n();
   const fmtDay = (d: string) => dayLabel(d, lang);
   const states = statesOf(data);
@@ -257,6 +259,9 @@ function MarketPrices({ data, query }: { data: MarketPricesData; query: string }
           })}
         </p>
       )}
+
+      {/* SME: own prices vs KPDN. Franchise: HQ prices vs KPDN (saved business type). */}
+      <PriceComparison markets={markets} source={data.source} />
 
       {alertIngredients.length > 0 ? (
         <section
