@@ -453,6 +453,12 @@ body,
     background: var(--color-butter-soft);
     color: var(--color-amber-ink);
   }
+  /* Outlined, so it differs from the "Medium" priority pill. */
+  .pill-risky {
+    border: 1px solid var(--color-butter);
+    background: var(--color-butter-soft);
+    color: var(--color-amber-ink);
+  }
   .pill-mute {
     background: var(--color-line);
     color: var(--color-muted);
@@ -541,8 +547,22 @@ body,
   .report .text-muted {
     color: #444;
   }
+  .report .pill {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .report .ledger {
     font-size: 10pt;
+  }
+  /* Wrapping headings and tighter cells fit the page, leaving room for the
+     product column (and the risk reasons in it). */
+  .report .ledger th {
+    white-space: normal !important;
+  }
+  .report .ledger th,
+  .report .ledger td {
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
   }
   .report .card {
     box-shadow: none;
@@ -550,6 +570,16 @@ body,
   }
   .report section {
     break-inside: avoid;
+  }
+  .report h2 {
+    break-after: avoid;
+  }
+  /* A long table may run over pages (rows stay whole). */
+  .report .card:has(table) {
+    break-inside: auto;
+  }
+  .report section:has(table) {
+    break-inside: auto;
   }
   .report .ledger tr,
   .report li {
@@ -566,8 +596,9 @@ body,
 
 /* ---- Stacked tables on phones (prototype .rt) -------------------------- */
 /* At <= 760px a table with class "rt" becomes one card per row: each cell
-   shows its data-label on the left and its value on the right. */
-@media (max-width: 760px) {
+   shows its data-label on the left and its value on the right. Screen only:
+   A4 paper is narrower than this, but a printed report keeps real tables. */
+@media screen and (max-width: 760px) {
   table.rt,
   .rt thead,
   .rt tbody,
