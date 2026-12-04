@@ -15,19 +15,19 @@ import {
   monthlyGross,
   PRICE_RISE_PCT,
   RISK_SHOCK_PCT,
-  priceForTargetMargin,
+  pricingOptionsFor,
   priorityOf,
   riskyProducts,
   type ProductCosting,
   type RiskReason,
 } from "@/lib/costing/calc";
-import { hoursText, pricingTarget, roundingStep, warnPoints } from "@/lib/costing/settings";
+import { hoursText, roundingStep, warnPoints } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { MarketRef } from "@/lib/costing/types";
 import { downloadCsv, toCsv, type Cell } from "@/lib/csv";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import { pct, round2, rm, rm0, unitPriceLabel } from "../products/format";
+import { pct, round2, rmFull as money, unitPriceLabel } from "../products/format";
 import { dateLocale } from "../ui/dates";
 import Kpi from "../ui/Kpi";
 import Logo, { Wordmark } from "../ui/Logo";
@@ -86,7 +86,6 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
   if (!state) return <p className="text-sm text-muted">{t("common.loading")}</p>;
 
   const target = marginTarget(state);
-  const pTarget = pricingTarget(state, target);
   const step = roundingStep(state);
   const warn = warnPoints(state);
   const allCostings = costAll(state);
@@ -97,11 +96,12 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
   const weeklyOf = new Map(state.products.map((p) => [p.id, p.weeklySales]));
   const catOf = new Map(state.products.map((p) => [p.id, p.category ?? "other"]));
 
-  const statusKey = (c: ProductCosting): MessageKey =>
-    !c.hasRecipe ? "pc.noRecipe" : !c.complete ? "pc.checkRecipe" : isOutlier(c) ? "hd.checkAmounts" : c.lowMargin ? "rep.sBelow" : "rep.sOk";
   const belowTarget = allCostings.filter((c) => c.lowMargin && !isOutlier(c)).sort((a, b) => (a.marginPct as number) - (b.marginPct as number));
   const risky = riskyProducts(state, allCostings, markets, warn);
   const reasonsOf = new Map(risky.map((x) => [x.costing.productId, x.reasons]));
+  /** On target / Risky / Below target, or why there is no margin to judge. */
+  const statusKey = (c: ProductCosting): MessageKey =>
+    !c.hasRecipe ? "pc.noRecipe" : !c.complete ? "pc.checkRecipe" : isOutlier(c) ? "hd.checkAmounts" : c.lowMargin ? "rep.sBelow" : reasonsOf.has(c.productId) ? "risk.pill" : "rep.sOk";
   const groups: Record<Show, ProductCosting[]> = { all: allCostings, below: belowTarget, risky: risky.map((x) => x.costing) };
   // Everything below is worked out for the chosen group only.
   const filtered = show !== "all";
@@ -136,16 +136,27 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
   const ingRows = [...ingCost.entries()].sort((a, b) => b[1] - a[1]);
   const ingTotal = ingRows.reduce((s, [, v]) => s + v, 0);
 
-  // Recommendations: every product that is not Good, with a price to try and an ingredient to look at.
+  // Recommendations: every product below target, with the option the AI Profit
+  // Advisor calls most realistic (calc.ts pricingOptions).
   const recs = sorted
     .filter((c) => priorityOf(c, target, warn) === "high" || priorityOf(c, target, warn) === "medium")
-    .map((c) => {
-      const top = c.lines
-        .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
-        .sort((a, b) => (b.cost as number) - (a.cost as number))[0];
-      const p = priceForTargetMargin(c.costPerItem, pTarget, step);
-      return { c, top: top?.ingredientName ?? null, to: p === null ? c.sellingPrice : Math.max(c.sellingPrice, p) };
-    });
+    .map((c) => ({ c, ...realisticOption(c) }));
+
+  function realisticOption(c: ProductCosting): { action: string | null; large: boolean } {
+    const o = pricingOptionsFor(c, target, step);
+    const raise = (price: number, increase: number) => ({ price: money(price), pct: increase.toFixed(1) });
+    if (o?.recommended === "cost" && o.cost) {
+      return { action: t("rep.recCut", { ingredient: o.cost.ingredient, p: o.cost.cutPct }), large: false };
+    }
+    if (o?.recommended === "combined" && o.combined) {
+      const k = o.combined;
+      const cut = { ingredient: k.ingredient, p: k.cutPct };
+      // With a RM 0.50 step, a low price may have no room for a rise of 10% or less.
+      return { action: k.increasePct > 0 ? t("rep.recBoth", { ...raise(k.newPrice, k.increasePct), ...cut }) : t("rep.recCut", cut), large: false };
+    }
+    if (o?.price) return { action: t("rep.recRaise", raise(o.price.newPrice, o.price.increasePct)), large: o.price.large };
+    return { action: null, large: false };
+  }
 
   const reasonText = (reasons: RiskReason[]) => reasons.map((x) => riskText(x, t)).join("; ");
   const fileName = (what: string) => `lakulaba-${what}${filtered ? `-${show}` : ""}-${today()}.csv`;
@@ -242,8 +253,16 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
     downloadCsv(fileName("market-prices"), toCsv(body));
   }
 
-  /** Price / cost / profit / margin table used for the highest, lowest and below-target lists. */
-  const miniTable = (list: ProductCosting[]) => (
+  const reasonList = (c: ProductCosting) => (
+    <ul className="mt-1 text-[13px] font-normal print:min-w-[230px]" aria-label={t("csv.reason")}>
+      {(reasonsOf.get(c.productId) ?? []).map((reason) => (
+        <li key={riskText(reason, t)}>• {riskText(reason, t)}</li>
+      ))}
+    </ul>
+  );
+
+  /** Price / cost / profit / margin table used for the highest, lowest, below-target and risky lists. */
+  const miniTable = (list: ProductCosting[], withReasons = false) => (
     <div className="overflow-x-auto max-[760px]:overflow-visible">
       <table className="ledger rt">
         <thead>
@@ -259,12 +278,15 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
           {list.map((c) => (
             <tr key={c.productId}>
               <td data-label="" className="first font-medium">
-                {c.name}
-                <span className="block text-[12.5px] font-normal text-muted">{t(`cat.${catOf.get(c.productId)}` as "cat.rice")}</span>
+                <div>
+                  {c.name}
+                  <span className="block text-[12.5px] font-normal text-muted">{t(`cat.${catOf.get(c.productId)}` as "cat.rice")}</span>
+                  {withReasons && reasonList(c)}
+                </div>
               </td>
-              <td data-label={t("adv.rowPrice")} className="num">{rm(c.sellingPrice)}</td>
-              <td data-label={t("adv.rowCost")} className="num">{c.hasRecipe ? rm(c.costPerItem) : "—"}</td>
-              <td data-label={t("adv.rowProfit")} className={`num ${c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}`}>{c.hasRecipe ? rm(c.grossProfit) : "—"}</td>
+              <td data-label={t("adv.rowPrice")} className="num">{money(c.sellingPrice)}</td>
+              <td data-label={t("adv.rowCost")} className="num">{c.hasRecipe ? money(c.costPerItem) : "—"}</td>
+              <td data-label={t("adv.rowProfit")} className={`num ${c.hasRecipe && c.grossProfit < 0 ? "text-loss" : ""}`}>{c.hasRecipe ? money(c.grossProfit) : "—"}</td>
               <td data-label={t("pc.colMargin")} className="num"><MarginPill value={c.marginPct} target={target} /></td>
             </tr>
           ))}
@@ -340,12 +362,12 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
           <>
             <section aria-labelledby="rep-overview">
               <h2 id="rep-overview" className="mb-2.5 font-display text-xl font-bold">{t("rep.overview")}</h2>
-              <dl className="grid grid-cols-4 gap-[14px] max-[900px]:grid-cols-2 max-[420px]:grid-cols-1">
+              <dl className={`grid gap-[14px] max-[900px]:grid-cols-2 max-[420px]:grid-cols-1 ${filtered ? "grid-cols-4" : "grid-cols-3"}`}>
                 {hasEstimates ? (
                   <>
-                    <Kpi accent="brown" label={t("dash.kRev")} value={rm0(totRev)} note={t("dash.estNote")} />
-                    <Kpi accent="brown" label={t("dash.kCost")} value={rm0(totRev - totGp)} note={t("dash.estNote")} />
-                    <Kpi accent="green" label={t("dash.kGp")} value={<span className="text-gain">{rm0(totGp)}</span>} note={t("dash.estNote")} />
+                    <Kpi accent="brown" label={t("dash.kRev")} value={money(totRev)} note={t("dash.estNote")} />
+                    <Kpi accent="brown" label={t("dash.kCost")} value={money(totRev - totGp)} note={t("dash.estNote")} />
+                    <Kpi accent="green" label={t("dash.kGp")} value={<span className="text-gain">{money(totGp)}</span>} note={t("dash.estNote")} />
                     <Kpi accent="brown" label={t("pc.kpiAvg")} value={pct(average)} note={filtered ? t("rep.ofAll", { n: costings.length, total: allCostings.length }) : t("dash.kTotalSub", { n: counted.length, i: state.ingredients.length })} />
                   </>
                 ) : (
@@ -353,11 +375,15 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                     <Kpi accent="brown" label={t("pc.kpiProducts")} value={String(costings.length)} note={filtered ? t("rep.ofAll", { n: costings.length, total: allCostings.length }) : notCounted > 0 ? t(notCounted === 1 ? "pc.notCounted.one" : "pc.notCounted.other", { n: notCounted }) : undefined} />
                     <Kpi accent="green" label={t("pc.kpiAvg")} value={pct(average)} />
                     <Kpi accent="brown" label={t("rep.target")} value={`${target}%`} />
-                    {filtered ? (
+                    {filtered && (
                       <Kpi accent={show === "below" ? "red" : "amber"} label={t("dash.kLow")} value={pct(lowest?.marginPct ?? null)} note={lowest?.name} tone={show === "below" ? "loss" : undefined} />
-                    ) : (
-                      <Kpi accent="red" label={t("rep.belowTarget")} value={belowTarget.length} tone={belowTarget.length > 0 ? "loss" : undefined} />
                     )}
+                  </>
+                )}
+                {!filtered && (
+                  <>
+                    <Kpi accent="red" label={t("rep.belowTarget")} value={belowTarget.length} tone={belowTarget.length > 0 ? "loss" : undefined} />
+                    <Kpi accent="amber" label={t("rep.riskyTitle")} value={risky.length} note={t("risk.sr")} />
                   </>
                 )}
               </dl>
@@ -396,30 +422,24 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                             <div>
                               {r.c.name}
                               <span className="block text-[12.5px] font-normal text-muted">{t(`cat.${catOf.get(r.c.productId)}` as "cat.rice")}</span>
-                              {show === "risky" && (
-                                <ul className="mt-1 text-[13px] font-normal print:min-w-[230px]" aria-label={t("csv.reason")}>
-                                  {(reasonsOf.get(r.c.productId) ?? []).map((reason) => (
-                                    <li key={riskText(reason, t)}>• {riskText(reason, t)}</li>
-                                  ))}
-                                </ul>
-                              )}
+                              {show === "risky" && reasonList(r.c)}
                             </div>
                           </td>
                           {hasEstimates ? (
                             <>
                               <td data-label={t("dash.colSold")} className="num">{r.units === null ? "—" : Math.round(r.units).toLocaleString("en-MY")}</td>
-                              <td data-label={t("dash.colRev")} className="num">{r.rev === null ? "—" : rm0(r.rev)}</td>
-                              <td data-label={t("dash.colGp")} className={`num ${r.gp !== null && r.gp < 0 ? "text-loss" : ""}`}>{r.gp === null ? "—" : rm0(r.gp)}</td>
+                              <td data-label={t("dash.colRev")} className="num">{r.rev === null ? "—" : money(r.rev)}</td>
+                              <td data-label={t("dash.colGp")} className={`num ${r.gp !== null && r.gp < 0 ? "text-loss" : ""}`}>{r.gp === null ? "—" : money(r.gp)}</td>
                             </>
                           ) : (
                             <>
-                              <td data-label={t("adv.rowPrice")} className="num">{rm(r.c.sellingPrice)}</td>
-                              <td data-label={t("adv.rowCost")} className="num">{r.c.hasRecipe ? rm(r.c.costPerItem) : "—"}</td>
-                              <td data-label={t("adv.rowProfit")} className={`num ${r.c.hasRecipe && r.c.grossProfit < 0 ? "text-loss" : ""}`}>{r.c.hasRecipe ? rm(r.c.grossProfit) : "—"}</td>
+                              <td data-label={t("adv.rowPrice")} className="num">{money(r.c.sellingPrice)}</td>
+                              <td data-label={t("adv.rowCost")} className="num">{r.c.hasRecipe ? money(r.c.costPerItem) : "—"}</td>
+                              <td data-label={t("adv.rowProfit")} className={`num ${r.c.hasRecipe && r.c.grossProfit < 0 ? "text-loss" : ""}`}>{r.c.hasRecipe ? money(r.c.grossProfit) : "—"}</td>
                             </>
                           )}
                           <td data-label={t("pc.colMargin")} className="num"><MarginPill value={r.c.marginPct} target={target} /></td>
-                          <td data-label={t("rep.status")} className={r.c.lowMargin && !isOutlier(r.c) ? "font-semibold text-loss" : ""}>{show === "risky" ? <RiskyPill /> : t(statusKey(r.c))}</td>
+                          <td data-label={t("rep.status")} className={r.c.lowMargin && !isOutlier(r.c) ? "font-semibold text-loss" : ""}>{reasonsOf.has(r.c.productId) ? <RiskyPill /> : t(statusKey(r.c))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -438,12 +458,12 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                       {ingRows.map(([name, cost]) => {
                         const share = ingTotal > 0 ? (cost / ingTotal) * 100 : 0;
                         return (
-                          <li key={name} className="grid grid-cols-[minmax(110px,1.2fr)_minmax(0,2fr)_96px_52px] items-center gap-2.5 py-1.5 max-[760px]:grid-cols-[minmax(0,1fr)_auto_44px]">
+                          <li key={name} className="grid grid-cols-[minmax(110px,1.2fr)_minmax(0,2fr)_116px_52px] items-center gap-2.5 py-1.5 max-[760px]:grid-cols-[minmax(0,1fr)_auto_44px]">
                             <span className="truncate" title={name}>{name}</span>
                             <span className="relative h-2.5 rounded-[5px] bg-cream max-[760px]:hidden" aria-hidden="true">
                               <span className="block h-full rounded-[5px] bg-crust" style={{ width: `${share}%` }} />
                             </span>
-                            <span className="whitespace-nowrap text-right">{rm(cost)}</span>
+                            <span className="whitespace-nowrap text-right">{money(cost)}</span>
                             <span className="text-right text-muted">{share.toFixed(0)}%</span>
                           </li>
                         );
@@ -480,6 +500,18 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                     <p className="card p-5 text-sm text-muted">{t("rep.noneBelow")}</p>
                   )}
                 </section>
+
+                <section aria-labelledby="rep-risky">
+                  <h2 id="rep-risky" className="mb-2.5 font-display text-xl font-bold">{t("rep.riskyTitle")}</h2>
+                  <p className="mb-2.5 text-[13.5px] text-muted">{t("rep.riskyHelp", { target, warn, rise: PRICE_RISE_PCT, shock: RISK_SHOCK_PCT })}</p>
+                  {risky.length > 0 ? (
+                    <div className="card p-5 max-[760px]:p-[15px]">
+                      {miniTable(groups.risky, true)}
+                    </div>
+                  ) : (
+                    <p className="card p-5 text-sm text-muted">{t("rep.emptyRisky")}.</p>
+                  )}
+                </section>
               </>
             )}
 
@@ -488,18 +520,22 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                 <h2 id="rep-recs" className="mb-2.5 font-display text-xl font-bold">{t("rep.recs")}</h2>
                 <div className="card p-5 max-[760px]:p-[15px]">
                   {recs.length > 0 ? (
+                    <>
+                    <p className="mb-2.5 text-[13.5px] text-muted">{t("rep.recsSub")}</p>
                     <ul className="flex flex-col gap-2.5 pl-1">
-                      {recs.map(({ c, top, to }) => (
+                      {recs.map(({ c, action, large }) => (
                         <li key={c.productId} className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
                           <PriorityPill priority={priorityOf(c, target, warn)} target={target} warn={warn} />
                           <span className="min-w-0 flex-1">
-                            {top && to > c.sellingPrice
-                              ? t("rep.recLine", { name: c.name, from: rm(c.sellingPrice), to: rm(to), ingredient: top, margin: pct(c.marginPct), target })
+                            {action
+                              ? t("rep.recLine", { name: c.name, action, margin: pct(c.marginPct), target })
                               : t("rep.recPlain", { name: c.name, margin: pct(c.marginPct), target })}
+                            {large && <span className="block font-semibold text-loss">{t("ai.large")}</span>}
                           </span>
                         </li>
                       ))}
                     </ul>
+                    </>
                   ) : (
                     <p className="text-sm text-muted">{t("rep.noRecs")}</p>
                   )}
@@ -511,7 +547,7 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
         )}
 
         <footer className="border-t border-line pt-3 text-xs text-muted">
-          <p>{t("rep.foot")}</p>
+          <p>{t("rep.foot")}{hasEstimates && ` ${t("rep.footEst")}`}</p>
           <p className="mt-0.5">{t("rep.saved")}</p>
           <p className="mt-0.5">{t("rep.footMarket", { source: markets.length > 0 ? marketSource : t("pc.notAvailable") })}</p>
         </footer>

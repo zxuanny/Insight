@@ -21,6 +21,10 @@ export function profitText(n: number, t: Translate, cap = false): string {
 export const rmOrLoss = (n: number, t: Translate) =>
   Math.round(n * 100) < 0 ? `${capital(t("money.loss"))} ${rm(-n)}` : rm(n);
 
+/** Sen with thousands separators: "RM 3,201.29". Used throughout the report. */
+export const rmFull = (n: number) =>
+  `RM ${round2(n).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 /** Whole ringgit with thousands separators: "RM 1,234". */
 export const rm0 = (n: number) => `RM ${Math.round(n).toLocaleString("en-MY")}`;
 
