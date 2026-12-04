@@ -11,6 +11,7 @@ export default function ReportsPage() {
   const { refs, source } = loadMarketRefs(data);
   const row = (kind: MarketRow["kind"]) => (i: (typeof data.ingredients)[number]): MarketRow => ({
     kind,
+    group: kind === "ingredient" ? ((i as { group?: string }).group ?? null) : null,
     name: i.name,
     unit: i.unit,
     price: i.latest_price,

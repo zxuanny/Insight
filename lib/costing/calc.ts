@@ -283,6 +283,82 @@ export function priorityOf(c: ProductCosting, targetPct: number, warnPts: number
   return targetPct - m > warnPts ? "high" : "medium";
 }
 
+// ---------------------------------------------------------------------------
+// Risky: on target today, but with a warning sign
+// ---------------------------------------------------------------------------
+
+/** A weekly market price rise above this (%) is worth a warning. */
+export const PRICE_RISE_PCT = 5;
+/** Rise tried on a product's most expensive ingredient. */
+export const RISK_SHOCK_PCT = 10;
+
+export type RiskReason =
+  /** Margin is no more than the Settings warning threshold above the target. */
+  | { kind: "near"; points: number }
+  /** A RISK_SHOCK_PCT rise in the most expensive ingredient (packaging
+   *  excluded) would put the margin below the target. */
+  | { kind: "shock"; ingredientId: string; ingredient: string; marginAfter: number }
+  /** An ingredient's market price rose more than PRICE_RISE_PCT this week. */
+  | { kind: "market"; ingredientId: string; ingredient: string; risePct: number };
+
+/** Why a product at or above the target is risky; empty if it is not. Products
+ *  below the target, or without a believable margin, are never risky. */
+export function riskReasons(
+  c: ProductCosting,
+  ingredientsById: Map<string, Ingredient>,
+  marketByGroup: Map<string, MarketRef>,
+  targetPct: number,
+  warnPts: number,
+): RiskReason[] {
+  if (priorityOf(c, targetPct, warnPts) !== "good") return [];
+  const reasons: RiskReason[] = [];
+  const points = (c.marginPct as number) - targetPct;
+  if (points <= warnPts + 1e-9) reasons.push({ kind: "near", points });
+
+  // Cost per ingredient (an ingredient used on two lines counts once).
+  const costs = new Map<string, { name: string; cost: number; packaging: boolean }>();
+  for (const l of c.lines) {
+    const x = costs.get(l.ingredientId) ?? { name: l.ingredientName, cost: 0, packaging: l.isPackaging };
+    x.cost += l.cost ?? 0;
+    costs.set(l.ingredientId, x);
+  }
+  const top = [...costs.entries()].filter(([, x]) => !x.packaging && x.cost > 0).sort((a, b) => b[1].cost - a[1].cost)[0];
+  if (top) {
+    const after = marginPct(c.sellingPrice, c.costPerItem + (top[1].cost / c.batchYield) * (RISK_SHOCK_PCT / 100));
+    if (after !== null && after < targetPct) {
+      reasons.push({ kind: "shock", ingredientId: top[0], ingredient: top[1].name, marginAfter: after });
+    }
+  }
+
+  const rises: Extract<RiskReason, { kind: "market" }>[] = [];
+  for (const [id, x] of costs) {
+    const group = ingredientsById.get(id)?.marketGroup;
+    const rise = group ? marketByGroup.get(group)?.changePct : null;
+    if (typeof rise === "number" && rise > PRICE_RISE_PCT) {
+      rises.push({ kind: "market", ingredientId: id, ingredient: x.name, risePct: rise });
+    }
+  }
+  return [...reasons, ...rises.sort((a, b) => b.risePct - a.risePct)];
+}
+
+export type RiskyProduct = { costing: ProductCosting; reasons: RiskReason[] };
+
+/** Every risky product, lowest margin first. */
+export function riskyProducts(
+  state: CostingState,
+  costings: ProductCosting[],
+  markets: MarketRef[],
+  warnPts: number,
+): RiskyProduct[] {
+  const byId = indexIngredients(state.ingredients);
+  const marketByGroup = new Map(markets.map((m) => [m.group, m]));
+  const target = marginTarget(state);
+  return costings
+    .map((costing) => ({ costing, reasons: riskReasons(costing, byId, marketByGroup, target, warnPts) }))
+    .filter((r) => r.reasons.length > 0)
+    .sort((a, b) => (a.costing.marginPct as number) - (b.costing.marginPct as number));
+}
+
 /** Products with a margin, lowest margin first, at most `n`. Same rule the
  *  advice route uses to pick its 3 weakest products. */
 export function lowestMargins(costings: ProductCosting[], n: number): ProductCosting[] {
