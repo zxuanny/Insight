@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { isUnit } from "./calc";
-import { demoState, franchiseDemoState } from "./demo";
+import { demoState, firstRestaurantSample, franchiseDemoState } from "./demo";
 import { isRoundingStep, isValidWarn, settingsOf } from "./settings";
 import { CATEGORIES, LEGACY_CATEGORIES, type CostingState } from "./types";
 
@@ -58,10 +58,24 @@ const OLD_DEMO_PRODUCT_IDS = new Set([
   "fr-p-chicken", "fr-p-eggmayo", "fr-p-cheesetoast", "fr-p-kayatoast", "fr-p-latte", "fr-p-icedwhite",
 ]);
 
+/** JSON with object keys in a fixed order, for comparing saved rows. */
+const canonical = (x: unknown): string =>
+  JSON.stringify(x, (_, v) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
+  );
+
+/** True only if every ingredient and product is exactly as in `sample`: any
+ *  edit, addition or deletion makes it the owner's data. */
+function sameRows(s: CostingState, sample: CostingState): boolean {
+  return canonical([s.ingredients, s.products]) === canonical([sample.ingredients, sample.products]);
+}
+
 /** Brings data saved by earlier versions up to date, and saves it once:
  *  - the old coffee/bakery sample, still untouched (every row demo), becomes
  *    the Malaysian restaurant sample of the same kind; settings are kept and
  *    nothing the owner added is ever replaced;
+ *  - the first restaurant sample, still exactly as released, gets the current
+ *    sample's ingredients and products; settings are kept;
  *  - products in the retired "bakery" category move to "other". */
 function migrate(s: CostingState): CostingState {
   let next = s;
@@ -75,6 +89,9 @@ function migrate(s: CostingState): CostingState {
     next = franchise
       ? { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" }
       : { ...demoState(), ...settingsOf(s) };
+  } else if (sameRows(s, firstRestaurantSample())) {
+    const { ingredients, products } = demoState();
+    next = { ...s, ingredients, products };
   }
   if (next.products.some((p) => (p.category as string) === "bakery")) {
     next = {

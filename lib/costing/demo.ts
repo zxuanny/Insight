@@ -7,8 +7,9 @@ import type { CostingState, Ingredient, Product } from "./types";
  *
  * Ingredients linked to a market group start at the PriceCatcher national
  * median and pack size (late Nov 2026), so the Ingredients tab shows them as
- * "Using market price"; the user's own prices never get overwritten by later
- * market data. Unlinked prices (house sambal, tea dust, rose syrup, tauhu,
+ * "Using market price" (the sweetened creamer keeps its supplier price of
+ * RM 4.30, above the median); the user's own prices never get overwritten by
+ * later market data. Unlinked prices (house sambal, tea dust, rose syrup, tauhu,
  * tempe...) are illustrative supplier prices, NOT verified market prices.
  *
  * Recipes are per serving (batchYield 1). Selling prices and weekly sales are
@@ -27,7 +28,7 @@ const ingredients: Ingredient[] = [
   { id: "ing-anchovies", name: "Anchovies (Ikan Bilis)", purchasePrice: 30.0, packSize: 1, packUnit: "kg" },
   { id: "ing-tofu", name: "Tofu (tauhu keras)", purchasePrice: 8.0, packSize: 10, packUnit: "pcs" },
   { id: "ing-tempe", name: "Tempe", purchasePrice: 2.5, packSize: 250, packUnit: "g" },
-  { id: "ing-noodles", name: "Yellow noodles (mee kuning)", purchasePrice: 1.8, packSize: 450, packUnit: "g" },
+  { id: "ing-noodles", name: "Yellow noodles (mee kuning)", purchasePrice: 1.8, packSize: 450, packUnit: "g", marketGroup: "yellow_noodles" },
   { id: "ing-kueyteow", name: "Kuey teow (fresh)", purchasePrice: 2.0, packSize: 450, packUnit: "g" },
   // Santan, sambal, sauces and spices
   { id: "ing-santan", name: "Coconut milk (santan)", purchasePrice: 3.9, packSize: 200, packUnit: "ml", marketGroup: "coconut_milk" },
@@ -52,7 +53,7 @@ const ingredients: Ingredient[] = [
   { id: "ing-lime", name: "Lime (limau kasturi)", purchasePrice: 8.0, packSize: 1, packUnit: "kg", marketGroup: "lime" },
   // Drinks
   { id: "ing-tea", name: "Tea dust (teh serbuk)", purchasePrice: 14.0, packSize: 500, packUnit: "g" },
-  { id: "ing-condensed", name: "Condensed milk", purchasePrice: 4.3, packSize: 500, packUnit: "g" },
+  { id: "ing-condensed", name: "Sweetened creamer (krimer manis)", purchasePrice: 4.3, packSize: 500, packUnit: "g", marketGroup: "krimer_manis" },
   { id: "ing-evaporated", name: "Evaporated milk", purchasePrice: 3.9, packSize: 390, packUnit: "g" },
   { id: "ing-rose", name: "Rose syrup (sirap ros)", purchasePrice: 9.9, packSize: 2, packUnit: "l" },
   { id: "ing-milo", name: "Milo powder", purchasePrice: 20.4, packSize: 900, packUnit: "g", marketGroup: "milo" },
@@ -294,6 +295,22 @@ const products: Product[] = [
     ],
   },
 ];
+
+/** The restaurant sample as first released, before the yellow noodles and the
+ *  sweetened creamer were linked to market prices. lib/costing/store.ts uses it
+ *  to recognise saved data that is still that sample, untouched. */
+export function firstRestaurantSample(): CostingState {
+  const s = demoState();
+  return {
+    ...s,
+    ingredients: s.ingredients.map((i) => {
+      if (i.id !== "ing-noodles" && i.id !== "ing-condensed") return i;
+      const before = { ...i, name: i.id === "ing-condensed" ? "Condensed milk" : i.name };
+      delete before.marketGroup;
+      return before;
+    }),
+  };
+}
 
 export function demoState(): CostingState {
   return {
