@@ -18,7 +18,7 @@ Source: https://open.dosm.gov.my/data-catalogue/pricecatcher (DOSM / KPDN, CC BY
   (by_state_history), not just the latest.
   Nothing is estimated or filled in: groups without enough survey days are
   dropped and listed in the output.
-- Groups marked "cadence": "monthly" (fresh milk) use a 90-day window, need
+- Groups marked "cadence": "monthly" (tea, Milo) use a 90-day window, need
   only 1 nationwide survey day, and compare with the previous survey day.
 
 Writes data/market_prices.json.
@@ -95,47 +95,129 @@ MAX_HISTORY_DAYS = max(r["history_days"] for r in CADENCE_RULES.values())
 # median, so only pool brands of the same product and pack size.
 # ---------------------------------------------------------------------------
 INGREDIENT_GROUPS = [
-    {"group": "eggs", "variants": [
-        {"name": "Eggs (Grade A, 10)", "codes": [118]},     # TELUR AYAM GRED A, 10 biji
-        {"name": "Eggs (Grade A, tray)", "codes": [1109]},  # TELUR AYAM GRED A, 30 biji
-    ]},
+    # --- Protein --------------------------------------------------------------
     {"group": "chicken", "variants": [
         {"name": "Chicken (Standard)", "codes": [1]},       # AYAM BERSIH - STANDARD
         {"name": "Chicken Breast", "codes": [1551]},        # DADA AYAM (CHICKEN KEEL)
     ]},
-    {"group": "flour", "variants": [
-        # TEPUNG GANDUM GP / NGP CAP SAUH / NGP CAP MUHIBAH / NGP CAP FAIZA, 1kg
-        {"name": "Wheat Flour", "codes": [1593, 917, 1827, 1870]},
+    {"group": "eggs", "variants": [
+        {"name": "Eggs (Grade A, 10)", "codes": [118]},     # TELUR AYAM GRED A, 10 biji
+        {"name": "Eggs (Grade A, tray)", "codes": [1109]},  # TELUR AYAM GRED A, 30 biji
     ]},
-    {"group": "self_raising_flour", "variants": [
-        {"name": "Self-Raising Flour", "codes": [1849]},    # TEPUNG NAIK SENDIRI CAP 'BLUE KEY'
+    # Prawn sizes differ a lot in price, so each size is its own variant.
+    {"group": "prawns", "variants": [
+        {"name": "Prawns (Vannamei, 41-60/kg)", "codes": [1555]},  # UDANG PUTIH/VANNAMEI (TERNAK)
+        {"name": "Prawns (White, 41-60/kg)", "codes": [1391]},     # UDANG PUTIH BESAR 41-60
     ]},
-    {"group": "cornflour", "variants": [
-        {"name": "Cornflour", "codes": [1498]},             # TEPUNG JAGUNG
+    # Ikan bilis, tauhu, tempe, tauge, kuey teow, evaporated and condensed milk
+    # had no market rows in Sep-Nov 2026; they are listed so they appear as
+    # soon as KPDN surveys them again (until then they are only in
+    # dropped_ingredients).
+    {"group": "anchovies", "variants": [
+        {"name": "Anchovies (Ikan Bilis, Grade B)", "codes": [148]},  # IKAN BILIS GRED B (KOPEK)
+    ]},
+    {"group": "tofu", "variants": [
+        {"name": "Tofu (Firm)", "codes": [1945]},           # TAUHU (JENIS KERAS), sekeping
+    ]},
+    {"group": "tempe", "variants": [
+        {"name": "Tempe", "codes": [1946]},                 # TEMPE (BUNGKUSAN PLASTIK), sekeping
+    ]},
+    # --- Rice and noodles -----------------------------------------------------
+    # Single-brand variants: pooling brands made the median follow the brand
+    # mix in the sample. Checked 2026-12-03 over Nov 2026: the local SST5%
+    # packs (992, 1581, 1445) had under 3 nationwide survey days; these
+    # imported 10 kg packs had 5.
+    {"group": "rice", "variants": [
+        {"name": "White Rice (imported, 10 kg)", "codes": [2066]},  # BERAS PUTIH CAP FAIZA EMAS (IMPORT)
+        {"name": "White Rice (imported, 10 kg)", "codes": [904]},   # BERAS SUPER CAP RAMBUTAN 5% (IMPORT)
+        {"name": "White Rice (imported, 10 kg)", "codes": [1583]},  # BERAS SUPER CAP JATI TWR 5% (IMPORT)
+    ]},
+    {"group": "yellow_noodles", "variants": [
+        {"name": "Yellow Noodles (fresh)", "codes": [1483]},  # MEE KUNING BASAH, +-450g
+    ]},
+    {"group": "kuey_teow", "variants": [
+        {"name": "Kuey Teow (fresh)", "codes": [1484]},     # KUETIAU BASAH, +-450g
+    ]},
+    # --- Vegetables, aromatics and chilli -------------------------------------
+    {"group": "red_onion", "variants": [
+        {"name": "Shallots / Red Onion (India)", "codes": [1442]},    # BAWANG KECIL MERAH BIASA IMPORT (INDIA)
+        {"name": "Shallots / Red Onion (Thailand)", "codes": [132]},  # BAWANG KECIL MERAH IMPORT (THAILAND)
+    ]},
+    {"group": "onion", "variants": [
+        {"name": "Big Onion (India)", "codes": [1440]},     # BAWANG BESAR IMPORT (INDIA)
+    ]},
+    {"group": "garlic", "variants": [
+        {"name": "Garlic (China)", "codes": [1564]},        # BAWANG PUTIH IMPORT (CHINA)
+    ]},
+    {"group": "ginger", "variants": [
+        {"name": "Ginger (mature)", "codes": [95]},         # HALIA BASAH (TUA)
+    ]},
+    {"group": "red_chilli", "variants": [
+        {"name": "Red Chilli", "codes": [94]},              # CILI MERAH - MINYAK
+        {"name": "Red Chilli", "codes": [93]},              # CILI MERAH - KULAI
+    ]},
+    {"group": "dried_chilli", "variants": [
+        {"name": "Dried Chilli", "codes": [1899]},          # CILI KERING KERINTING
+        {"name": "Dried Chilli", "codes": [1900]},          # CILI KERING LEPER
+    ]},
+    {"group": "cucumber", "variants": [
+        {"name": "Cucumber", "codes": [113]},               # TIMUN
+    ]},
+    {"group": "bean_sprouts", "variants": [
+        {"name": "Bean Sprouts", "codes": [1561]},          # TAUGE KACANG HIJAU
+    ]},
+    {"group": "kangkung", "variants": [
+        {"name": "Kangkung (Water Spinach)", "codes": [1559]},  # KANGKUNG
+    ]},
+    {"group": "potato", "variants": [
+        {"name": "Potato (Holland)", "codes": [861]},       # UBI KENTANG HOLLAND
+        {"name": "Potato (China)", "codes": [1131]},        # UBI KENTANG IMPORT (CHINA)
+    ]},
+    {"group": "lime", "variants": [
+        {"name": "Calamansi Lime (Limau Kasturi)", "codes": [1928]},  # LIMAU KASTURI
+        {"name": "Lime (Limau Nipis)", "codes": [1132]},              # LIMAU NIPIS
+    ]},
+    {"group": "peanuts", "variants": [
+        {"name": "Peanuts (imported)", "codes": [368]},     # KACANG TANAH (IMPORT)
+    ]},
+    # --- Santan, sauces and spices --------------------------------------------
+    {"group": "coconut_milk", "variants": [
+        {"name": "Coconut Milk (fresh santan)", "codes": [103]},  # SANTAN KELAPA SEGAR (BIASA), 1kg
+        {"name": "Coconut Milk (Kara)", "codes": [1611]},         # SANTAN KELAPA KARA, 200 ml
+    ]},
+    {"group": "soy_sauce", "variants": [
+        {"name": "Sweet Soy Sauce (Kicap Manis)", "codes": [1135]},  # KICAP MANIS ADABI, 340ml
+        {"name": "Sweet Soy Sauce (Kicap Manis)", "codes": [1828]},  # KICAP SOYA PEKAT MANIS CAP AYAM, 330 ml
+    ]},
+    {"group": "curry_powder", "variants": [
+        {"name": "Meat Curry Powder", "codes": [1570]},     # SERBUK KARI AYAM DAN DAGING ADABI, 250 g
+        {"name": "Meat Curry Powder", "codes": [1572]},     # SERBUK KARI DAGING BABAS, 250 g
     ]},
     {"group": "sugar", "variants": [
         {"name": "White Sugar", "codes": [1589, 1590]},     # GULA PUTIH BERTAPIS KASAR / HALUS
     ]},
-    {"group": "castor_sugar", "variants": [
-        {"name": "Castor Sugar", "codes": [1587]},          # GULA HALUS CASTOR
+    # Cooking oil 1kg is split in two: subsidised polybag oil (918) costs about a
+    # third of bottled oil, so pooling it would distort the median.
+    {"group": "cooking_oil_bottled", "variants": [
+        # RED EAGLE, NEPTUNE, KNIFE, BURUH, SERI MURNI, VESAWIT, SAJI, ALIF, ADELA GOLD
+        {"name": "Cooking Oil (Bottled)",
+         "codes": [1091, 1092, 1093, 1094, 1100, 267, 1937, 1940, 1934]},
     ]},
-    {"group": "butter", "variants": [
-        {"name": "Butter (Salted)", "codes": [1609]},       # MENTEGA SCS (SALTED), 250 g
-        {"name": "Butter (Salted)", "codes": [1615]},       # MENTEGA ANCHOR (SALTED), 227g
+    {"group": "cooking_oil_polybag", "variants": [
+        {"name": "Cooking Oil (Subsidised Polybag)", "codes": [918]},  # MINYAK MASAK PAKET
     ]},
-    {"group": "margarine", "variants": [
-        {"name": "Margarine", "codes": [205, 206]},         # MARJERIN DAISY / PLANTA, 480 g
-        {"name": "Margarine", "codes": [1140, 1141]},       # MARJERIN PLANTA / DAISY, 240 g
+    # --- Drinks ---------------------------------------------------------------
+    # Tea and Milo are surveyed nationwide about once a month. Tea dust
+    # 1084/1647 and Milo 1636/1637 had no rows Aug-Nov 2026, so tea is Boh tea
+    # bags only and Milo 900 g is the variant usually picked. Single-brand:
+    # pooling Boh with Lipton made the median follow the brand mix.
+    {"group": "tea", "cadence": "monthly", "variants": [
+        {"name": "Tea Bags (Boh)", "codes": [180]},         # TEH BOH (UNCANG), 100 beg
     ]},
-    # Surveyed nationwide about once a month. 1852 (DESA FRESH MILK (KOTAK)) and
-    # 1959 (SUSU SEGAR FARM FRESH) are also 1 liter, but checked 2026-11-27 over
-    # Aug-Nov 2026: 1852 had 108 market rows and never 2+ states on one day,
-    # 1959 had none. Not pooled, so they cannot skew 224's median.
-    {"group": "fresh_milk", "cadence": "monthly", "variants": [
-        {"name": "Fresh Milk", "codes": [224]},             # SUSU SEGAR DUTCH LADY, 1 liter
-    ]},
-    {"group": "uht_milk", "variants": [
-        {"name": "UHT Full Cream Milk", "codes": [1506]},   # DUTCH LADY UHT FULL CREAM (KOTAK)
+    {"group": "milo", "cadence": "monthly", "variants": [
+        {"name": "Milo", "codes": [1636]},                  # 400 g
+        {"name": "Milo", "codes": [1637]},                  # 1kg
+        {"name": "Milo", "codes": [2114]},                  # 900 g
     ]},
     {"group": "evaporated", "variants": [
         # SUSU SEJAT IDEAL / KRIMER SEJAT CARNATION / SAJI / F&N, 390g
@@ -148,74 +230,27 @@ INGREDIENT_GROUPS = [
         # KRIMER MANIS CAP JUNJUNG / F&N / GOLD COIN / TEAPOT / SAJI, 500 g
         {"name": "Sweetened Creamer (Krimer Manis)", "codes": [388, 883, 884, 1873, 1953]},
     ]},
-    # Coffee: instant and ground coffee are different products, so not pooled.
-    # Instant coffee, tea and Milo are surveyed nationwide about once a month
-    # (checked 2026-11-27: 24 Aug, 21 Sep, 26 Oct, 23 Nov for 929, 2115, 180,
-    # 1650, 2114). Tea dust 1084/1647 and Milo 1636/1637 had no rows Aug-Nov
-    # 2026, so tea is Boh tea bags only and Milo 900 g is the variant picked.
-    # Coffee and tea are single-brand: pooling Nescafe (~RM 23.80) with
-    # Indocafe (~RM 19.50), or Boh with Lipton, made the median and its change
-    # follow the brand mix in the sample rather than real price moves.
-    {"group": "instant_coffee", "cadence": "monthly", "variants": [
-        {"name": "Instant Coffee (Nescafe Classic)", "codes": [929]},  # NESCAFE CLASSIC (PAKET), 200 g
-    ]},
-    {"group": "ground_coffee", "variants": [
-        {"name": "Ground Coffee", "codes": [1646, 1856]},   # HANG TUAH / KOPIMAS, 200 g
-        {"name": "Ground Coffee", "codes": [1645]},         # KAPAL API, 180 g
-    ]},
-    {"group": "tea", "cadence": "monthly", "variants": [
-        {"name": "Tea Bags (Boh)", "codes": [180]},         # TEH BOH (UNCANG), 100 beg
-    ]},
-    {"group": "milo", "cadence": "monthly", "variants": [
-        {"name": "Milo", "codes": [1636]},                  # 400 g
-        {"name": "Milo", "codes": [1637]},                  # 1kg
-        {"name": "Milo", "codes": [2114]},                  # 900 g
-    ]},
-    {"group": "coffee_mate", "variants": [
-        {"name": "Coffee-mate", "codes": [1635]},           # NESTLE COFFEE-MATE, 450 g
-    ]},
-    {"group": "baking_powder", "variants": [
-        {"name": "Baking Powder", "codes": [1080]},         # SERBUK PENAIK ROYAL (TIN), 226g
-        {"name": "Baking Powder", "codes": [1947]},         # SERBUK PENAIK ROYAL (TIN), 113g
-    ]},
-    {"group": "yeast", "variants": [
-        {"name": "Instant Yeast", "codes": [1616, 1950]},   # MAURIPAN / BUNGA RAYA, 11g
-    ]},
-    {"group": "cheese", "variants": [
-        # MAINLAND CHESDALE / KRAFT HI-CALCIUM SINGLES / KRAFT DAIRYLEA SINGLES, 250 g
-        {"name": "Cheese (Processed Slices)", "codes": [203, 204, 2013]},
-    ]},
-    {"group": "bread", "variants": [
-        {"name": "Bread", "codes": [272, 1949]},            # GARDENIA ORIGINAL CLASSIC / WHOLEMEAL, 400 g
-    ]},
-    {"group": "kaya", "variants": [
-        {"name": "Kaya", "codes": [202]},                   # SERI KAYA YEO'S, 480 g
-    ]},
-    # Cooking oil 1kg is split in two: subsidised polybag oil (918) costs about a
-    # third of bottled oil, so pooling it would distort the median.
-    {"group": "cooking_oil_bottled", "variants": [
-        # RED EAGLE, NEPTUNE, KNIFE, BURUH, SERI MURNI, VESAWIT, SAJI, ALIF, ADELA GOLD
-        {"name": "Cooking Oil (Bottled)",
-         "codes": [1091, 1092, 1093, 1094, 1100, 267, 1937, 1940, 1934]},
-    ]},
-    {"group": "cooking_oil_polybag", "variants": [
-        {"name": "Cooking Oil (Subsidised Polybag)", "codes": [918]},  # MINYAK MASAK PAKET
-    ]},
 ]
 
-# Ready drinks/food (item_group "MAKANAN SIAP MASAK"), restaurant premises only.
-# Each item is its own group.
+# Ready food and drinks (item_group "MAKANAN SIAP MASAK"), restaurant premises
+# only: what Malaysian restaurants charge for dishes like the ones on the
+# sample menu. Each item is its own group.
 SELLING_ITEMS = [
-    {"name": "Kopi Panas", "codes": [1309]},
-    {"name": "Kopi O Panas", "codes": [1359]},
-    {"name": "Teh Panas", "codes": [1312]},
+    {"name": "Nasi Lemak (Berbungkus)", "codes": [1159]},
+    {"name": "Nasi Lemak (Sepinggan)", "codes": [1160]},
+    {"name": "Nasi Goreng Kampung", "codes": [1167]},
+    {"name": "Nasi Goreng Cina", "codes": [1169]},
+    {"name": "Nasi + Sayur + Ayam", "codes": [1162]},
+    {"name": "Mi Goreng Mamak", "codes": [1731]},
+    {"name": "Kuetiau Goreng Biasa", "codes": [1739]},
+    {"name": "Ayam Goreng", "codes": [1198]},
+    {"name": "Telur Dadar", "codes": [1233]},
+    {"name": "Sayur Kangkung Goreng Belacan", "codes": [1216]},
     {"name": "Teh Tarik Panas", "codes": [1789]},
-    {"name": "Kopi Ais", "codes": [1791]},
     {"name": "Teh Ais", "codes": [1792]},
-    {"name": "Nescafe Panas", "codes": [1315]},
-    {"name": "Milo Panas", "codes": [1319]},
     {"name": "Milo Ais", "codes": [1865]},
-    {"name": "Roti Bakar", "codes": [1298]},
+    {"name": "Sirap Bandung Ais", "codes": [1869]},
+    {"name": "Limau Ais", "codes": [1794]},
 ]
 SELLING_ITEM_GROUP = "MAKANAN SIAP MASAK"
 

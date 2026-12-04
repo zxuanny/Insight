@@ -2,10 +2,10 @@
 
 import { useCostingState } from "@/lib/costing/store";
 
-const DEMO_SHOP = "Kedai Roti Kak Aina";
+const DEMO_SHOP = "Restoran Selera Kak Aina";
 
 /** Shop name chip (amber dot). The name from Settings wins; otherwise it is
- *  shown only while the demo bakery is loaded, so a real shop's data is
+ *  shown only while the sample restaurant is loaded, so a real shop's data is
  *  never labelled with the demo name. */
 export default function ShopName() {
   const { state } = useCostingState();

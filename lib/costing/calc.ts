@@ -577,9 +577,10 @@ export function applySellingPrice(state: CostingState, productId: string, price:
 // ---------------------------------------------------------------------------
 
 /** Parse a PriceCatcher unit label such as "227g", "1kg", "30 biji",
- *  "1 liter" into a pack size and unit. Null if not convertible. */
+ *  "1 liter" or "+-450g" (about 450 g) into a pack size and unit. Null if not
+ *  convertible. */
 export function parsePackLabel(label: string): { size: number; unit: Unit } | null {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*([a-z]+)\s*$/i.exec(label);
+  const m = /^\s*(?:\+-|±)?\s*(\d+(?:\.\d+)?)\s*([a-z]+)\s*$/i.exec(label);
   if (!m) return null;
   const size = Number(m[1]);
   const raw = m[2].toLowerCase();

@@ -15,8 +15,8 @@ import {
   usesHqPrice,
   type ProductCosting,
 } from "@/lib/costing/calc";
-import { franchiseDemoState } from "@/lib/costing/demo";
-import { notifyOn, pricingTarget, roundingStep, settingsOf, warnPoints } from "@/lib/costing/settings";
+import { withBusinessType } from "@/lib/costing/businessType";
+import { notifyOn, pricingTarget, roundingStep, warnPoints } from "@/lib/costing/settings";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType, Ingredient, MarketRef } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -160,14 +160,7 @@ export default function HomeDashboard({
   const allExample = n > 0 && state.products.every((p) => p.demo);
 
   function chooseType(bt: BusinessType) {
-    update((s) => {
-      // Still the untouched sample bakery and a franchise outlet chosen: show
-      // the sample outlet instead (nothing of the user's is replaced).
-      const untouchedBakery =
-        s.products.length > 0 && s.products.every((p) => p.demo) && s.ingredients.every((i) => i.demo) && !s.products.some((p) => p.id.startsWith("fr-"));
-      if (bt === "franchise" && untouchedBakery) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
-      return { ...s, businessType: bt };
-    });
+    update((s) => withBusinessType(s, bt));
   }
 
   // Estimated monthly figures come only from the owner's own "sold per week"
@@ -220,7 +213,7 @@ export default function HomeDashboard({
       {/* First visit: ask the business type / say the products are an example. */}
       <FirstVisitNote
         showExample={allExample}
-        exampleKind={state.products.some((p) => p.id.startsWith("fr-")) ? "franchise" : "bakery"}
+        exampleKind={state.products.some((p) => p.id.startsWith("fr-")) ? "franchise" : "restaurant"}
         businessType={state.businessType}
         onChooseType={chooseType}
       />

@@ -50,6 +50,7 @@ export default function ProductEditor({
   target,
   onSave,
   onCancel,
+  onDiscard,
   onCreateIngredient,
   franchise = false,
 }: {
@@ -62,7 +63,10 @@ export default function ProductEditor({
   /** Healthy margin target in % (marginTarget(state)). */
   target: number;
   onSave: (p: Omit<Product, "id"> & { id?: string }) => void;
-  onCancel: () => void;
+  /** Close without saving. `draftKept` is true when unsaved changes were kept as a draft. */
+  onCancel: (draftKept: boolean) => void;
+  /** Throw the unsaved changes away and close. */
+  onDiscard: () => void;
   /** Save a new ingredient (from the recipe picker) and return its id. */
   onCreateIngredient: (i: Omit<Ingredient, "id">) => string;
 }) {
@@ -174,9 +178,20 @@ export default function ProductEditor({
     setNewFor(null);
   }
 
+  // Unsaved changes differ from the saved product (or from an empty form).
+  const dirty = !sameDraft(
+    { productId: initial.fromProduct.productId, name, price, yieldStr, lines, nextKey, rrp, weekly, category },
+    initial.fromProduct,
+  );
+
+  /** Cancel keeps the draft (it is already saved as you type). */
   function cancel() {
+    onCancel(dirty);
+  }
+
+  function discard() {
     clearDraft();
-    onCancel();
+    onDiscard();
   }
 
   async function save() {
@@ -235,9 +250,9 @@ export default function ProductEditor({
         {product ? t("pe.edit", { name: product.name }) : t("pe.new")}
       </h2>
       <p className="mb-4 mt-1 text-[13.5px] text-muted">{t("mc.newSub")}</p>
-      {initial.restored && (
+      {(initial.restored || dirty) && (
         <p className="-mt-2 mb-4 text-xs text-muted" role="status">
-          {t("pe.restored")}
+          {initial.restored ? t("pe.restored") : t("mc.draftSavedShort")}
         </p>
       )}
 
@@ -427,7 +442,12 @@ export default function ProductEditor({
           </strong>
           {preview.lowMargin && <span className="text-loss"> {t("pe.below", { target })}</span>}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {dirty && (
+            <button type="button" onClick={discard} className="btn text-loss">
+              {t("mc.draftDiscard")}
+            </button>
+          )}
           <button type="button" onClick={cancel} className="btn">
             {t("common.cancel")}
           </button>

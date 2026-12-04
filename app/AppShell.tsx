@@ -7,6 +7,7 @@ import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, subscribeEmai
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import AlertWatcher from "./AlertWatcher";
+import TitleSync from "./TitleSync";
 import ShopName from "./ShopName";
 import Preferences from "./ui/Preferences";
 import Logo, { Wordmark } from "./ui/Logo";
@@ -236,9 +237,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (pathname === "/login") {
+  const titleSync = (
+    <Suspense fallback={null}>
+      <TitleSync />
+    </Suspense>
+  );
+
+  // Sign-in, prototype sign-up and the business scale step: no sidebar.
+  if (pathname === "/login" || pathname === "/signup" || pathname.startsWith("/signup/")) {
     return (
       <main id="main" className="grid min-h-screen w-full flex-1 place-items-center p-6">
+        {titleSync}
         {children}
       </main>
     );
@@ -247,6 +256,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1">
       <AlertWatcher />
+      {titleSync}
       {open && (
         <div
           aria-hidden="true"

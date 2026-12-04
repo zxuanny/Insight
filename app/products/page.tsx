@@ -3,8 +3,8 @@ import { loadMarketRefs } from "@/lib/market-data";
 import ProductsClient from "./ProductsClient";
 
 export const metadata = {
-  title: "Products & Costing — LakuLaba",
-  description: "Cost per item, gross margin and profit advice for your bakery menu",
+  title: "Menu Costing — LakuLaba",
+  description: "Cost per item, gross margin and profit advice for your restaurant menu",
 };
 
 export default function ProductsPage() {

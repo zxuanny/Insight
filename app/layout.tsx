@@ -23,7 +23,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "LakuLaba",
   description:
-    "LakuLaba: product costing, profit margins and ingredient market prices for small bakeries and cafés in Malaysia.",
+    "LakuLaba: product costing, profit margins and ingredient market prices for small Malaysian restaurants and kedai makan.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

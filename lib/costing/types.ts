@@ -28,9 +28,12 @@ export type RecipeLine = {
   unit: Unit;
 };
 
-/** Menu section a product belongs to (Menu Costing filters by it). */
-export const CATEGORIES = ["rice", "noodles", "sides", "drinks", "bakery", "other"] as const;
+/** Menu section a product belongs to (Menu Costing filters by it):
+ *  Rice Dishes, Noodles, Lauk & Sides, Drinks, Other. */
+export const CATEGORIES = ["rice", "noodles", "sides", "drinks", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
+/** Categories saved by earlier versions; mapped to "other" when loaded. */
+export const LEGACY_CATEGORIES = ["bakery"] as const;
 
 export type Product = {
   id: string;

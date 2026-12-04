@@ -5,7 +5,7 @@ import type { ProductCosting } from "@/lib/costing/calc";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { lineErrorText, rm } from "./format";
 
-// Ingredients in warm bakery tones, packaging in neutral greys. `fg` is the
+// Ingredients in warm brand tones, packaging in neutral greys. `fg` is the
 // label colour that stays readable on that fill.
 const FOOD = [
   { bg: "#8A4B23", fg: "#fff" },

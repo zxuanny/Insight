@@ -35,7 +35,7 @@ export type CostShare = { ingredient: string; costPerItem: number; sharePct: num
 
 export type MarketSignal = {
   ingredient: string;
-  /** + means the bakery pays more than the PriceCatcher median. */
+  /** + means the shop pays more than the PriceCatcher median. */
   youPayVsMarketPct: number;
   /** PriceCatcher change vs about a week earlier; null for items surveyed
    *  only monthly (no weekly change exists). */

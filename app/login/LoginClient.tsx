@@ -108,6 +108,13 @@ export default function LoginClient() {
         {t("login.demo")}
       </button>
 
+      <p className="mt-4 text-center text-sm text-muted">
+        {t("login.noAccount")}{" "}
+        <Link href="/signup" className="text-action text-sm">
+          {t("login.signUpLink")}
+        </Link>
+      </p>
+
       <p className="mt-4 text-[12.5px] text-muted">
         <span className="font-semibold text-ink">{t("login.note")}</span> {t("login.noteDetail")}
       </p>

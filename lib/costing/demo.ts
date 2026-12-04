@@ -1,134 +1,316 @@
 import type { CostingState, Ingredient, Product } from "./types";
 
 /**
- * Starting menu for a small Malaysian bakery-café.
+ * SAMPLE DATA: starting menu for a small Malaysian halal restaurant (kedai
+ * makan / mamak style). Every row is marked `demo: true` so it is never
+ * mistaken for the owner's own business data.
  *
  * Ingredients linked to a market group start at the PriceCatcher national
- * median and pack size (24 Nov 2026), so the Ingredients tab shows them as
- * "Using market price"; the user's own prices never get overwritten by later
- * market data. Unlinked prices are typical supplier/retail prices.
+ * median and pack size (late Nov 2026), so the Ingredients tab shows them as
+ * "Using market price" (the sweetened creamer keeps its supplier price of
+ * RM 4.30, above the median); the user's own prices never get overwritten by
+ * later market data. Unlinked prices (house sambal, tea dust, rose syrup, tauhu,
+ * tempe...) are illustrative supplier prices, NOT verified market prices.
  *
- * Portions are per batch and give realistic costs per item, e.g. kaya toast
- * ~RM 1.15, egg tart ~RM 0.90, cheese bun ~RM 1.30. With the default 65%
- * target, five products are healthy and two (Kaya Toast, Cheese Bun) sit a
- * little below it (~59-61%).
+ * Recipes are per serving (batchYield 1). Selling prices and weekly sales are
+ * illustrative too. Costs, gross profit and margins are never stored: every
+ * page works them out from these rows with lib/costing/calc.ts. With the
+ * default 65% target most dishes are healthy; a few protein-heavy ones (Nasi
+ * Lemak Ayam Goreng, Sambal Udang, Nasi Kandar Ayam, Nasi Lemak Biasa) sit
+ * below it, so the AI Profit Advisor and What-if Simulator have real work.
  */
 const ingredients: Ingredient[] = [
-  { id: "ing-flour", name: "Wheat flour", purchasePrice: 3.4, packSize: 1, packUnit: "kg", marketGroup: "flour" },
-  { id: "ing-sugar", name: "White sugar", purchasePrice: 2.85, packSize: 1, packUnit: "kg", marketGroup: "sugar" },
-  { id: "ing-butter", name: "Butter (salted)", purchasePrice: 15.6, packSize: 227, packUnit: "g", marketGroup: "butter" },
-  { id: "ing-margarine", name: "Margarine", purchasePrice: 9.9, packSize: 480, packUnit: "g", marketGroup: "margarine" },
-  { id: "ing-eggs", name: "Eggs (Grade A)", purchasePrice: 14.8, packSize: 30, packUnit: "biji", marketGroup: "eggs" },
-  { id: "ing-chicken", name: "Chicken (standard)", purchasePrice: 8.49, packSize: 1, packUnit: "kg", marketGroup: "chicken" },
-  { id: "ing-cheese", name: "Cheese slices", purchasePrice: 12.6, packSize: 250, packUnit: "g", marketGroup: "cheese" },
-  { id: "ing-krimer", name: "Krimer manis", purchasePrice: 3.6, packSize: 500, packUnit: "g", marketGroup: "krimer_manis" },
-  { id: "ing-bp", name: "Baking powder", purchasePrice: 6.6, packSize: 113, packUnit: "g", marketGroup: "baking_powder" },
+  // Rice, noodles and protein
+  { id: "ing-rice", name: "White rice", purchasePrice: 31.9, packSize: 10, packUnit: "kg", marketGroup: "rice" },
+  { id: "ing-chicken", name: "Chicken (standard, halal)", purchasePrice: 8.8, packSize: 1, packUnit: "kg", marketGroup: "chicken" },
+  { id: "ing-prawns", name: "Prawns (medium)", purchasePrice: 32.99, packSize: 1, packUnit: "kg", marketGroup: "prawns" },
+  { id: "ing-eggs", name: "Eggs (Grade A)", purchasePrice: 14.5, packSize: 30, packUnit: "biji", marketGroup: "eggs" },
+  { id: "ing-anchovies", name: "Anchovies (Ikan Bilis)", purchasePrice: 30.0, packSize: 1, packUnit: "kg" },
+  { id: "ing-tofu", name: "Tofu (tauhu keras)", purchasePrice: 8.0, packSize: 10, packUnit: "pcs" },
+  { id: "ing-tempe", name: "Tempe", purchasePrice: 2.5, packSize: 250, packUnit: "g" },
+  { id: "ing-noodles", name: "Yellow noodles (mee kuning)", purchasePrice: 1.8, packSize: 450, packUnit: "g", marketGroup: "yellow_noodles" },
+  { id: "ing-kueyteow", name: "Kuey teow (fresh)", purchasePrice: 2.0, packSize: 450, packUnit: "g" },
+  // Santan, sambal, sauces and spices
+  { id: "ing-santan", name: "Coconut milk (santan)", purchasePrice: 3.9, packSize: 200, packUnit: "ml", marketGroup: "coconut_milk" },
+  { id: "ing-sambal", name: "Sambal (house-made)", purchasePrice: 16.0, packSize: 1, packUnit: "kg" },
+  { id: "ing-chillipaste", name: "Chilli paste (cili boh)", purchasePrice: 12.0, packSize: 1, packUnit: "kg" },
+  { id: "ing-belacan", name: "Belacan", purchasePrice: 5.5, packSize: 250, packUnit: "g" },
+  { id: "ing-soy", name: "Sweet soy sauce (kicap manis)", purchasePrice: 5.2, packSize: 340, packUnit: "ml", marketGroup: "soy_sauce" },
+  { id: "ing-curry", name: "Curry powder", purchasePrice: 6.3, packSize: 250, packUnit: "g", marketGroup: "curry_powder" },
   { id: "ing-oil", name: "Cooking oil", purchasePrice: 6.9, packSize: 1, packUnit: "kg", marketGroup: "cooking_oil_bottled" },
-  { id: "ing-milk", name: "Fresh milk", purchasePrice: 8.5, packSize: 1, packUnit: "l", marketGroup: "fresh_milk" },
-  { id: "ing-yeast", name: "Instant yeast", purchasePrice: 11.0, packSize: 500, packUnit: "g" },
-  { id: "ing-cocoa", name: "Cocoa powder", purchasePrice: 12.0, packSize: 500, packUnit: "g" },
-  { id: "ing-chocchips", name: "Chocolate chips", purchasePrice: 22.0, packSize: 1, packUnit: "kg" },
-  { id: "ing-bread", name: "White bread loaf", purchasePrice: 4.8, packSize: 600, packUnit: "g" },
-  { id: "ing-kaya", name: "Kaya", purchasePrice: 8.5, packSize: 480, packUnit: "g" },
-  { id: "ing-curry", name: "Curry powder", purchasePrice: 5.0, packSize: 250, packUnit: "g" },
-  { id: "ing-onion", name: "Onion", purchasePrice: 5.0, packSize: 1, packUnit: "kg" },
-  { id: "ing-tea", name: "Tea dust", purchasePrice: 14.0, packSize: 500, packUnit: "g" },
+  { id: "ing-sugar", name: "White sugar", purchasePrice: 2.85, packSize: 1, packUnit: "kg", marketGroup: "sugar" },
+  // Vegetables and aromatics
+  { id: "ing-shallot", name: "Red onion (bawang merah)", purchasePrice: 4.59, packSize: 1, packUnit: "kg", marketGroup: "red_onion" },
+  { id: "ing-garlic", name: "Garlic", purchasePrice: 8.9, packSize: 1, packUnit: "kg", marketGroup: "garlic" },
+  { id: "ing-ginger", name: "Ginger", purchasePrice: 7.49, packSize: 1, packUnit: "kg", marketGroup: "ginger" },
+  { id: "ing-chilli", name: "Red chilli", purchasePrice: 12.9, packSize: 1, packUnit: "kg", marketGroup: "red_chilli" },
+  { id: "ing-cucumber", name: "Cucumber", purchasePrice: 4.99, packSize: 1, packUnit: "kg", marketGroup: "cucumber" },
+  { id: "ing-kangkung", name: "Kangkung", purchasePrice: 6.29, packSize: 1, packUnit: "kg", marketGroup: "kangkung" },
+  { id: "ing-sprouts", name: "Bean sprouts (taugeh)", purchasePrice: 4.0, packSize: 1, packUnit: "kg" },
+  { id: "ing-potato", name: "Potato", purchasePrice: 2.99, packSize: 1, packUnit: "kg", marketGroup: "potato" },
+  { id: "ing-peanuts", name: "Peanuts", purchasePrice: 9.0, packSize: 1, packUnit: "kg", marketGroup: "peanuts" },
+  { id: "ing-pandan", name: "Pandan leaves", purchasePrice: 1.5, packSize: 100, packUnit: "g" },
+  { id: "ing-lime", name: "Lime (limau kasturi)", purchasePrice: 8.0, packSize: 1, packUnit: "kg", marketGroup: "lime" },
+  // Drinks
+  { id: "ing-tea", name: "Tea dust (teh serbuk)", purchasePrice: 14.0, packSize: 500, packUnit: "g" },
+  { id: "ing-condensed", name: "Sweetened creamer (krimer manis)", purchasePrice: 4.3, packSize: 500, packUnit: "g", marketGroup: "krimer_manis" },
+  { id: "ing-evaporated", name: "Evaporated milk", purchasePrice: 3.9, packSize: 390, packUnit: "g" },
+  { id: "ing-rose", name: "Rose syrup (sirap ros)", purchasePrice: 9.9, packSize: 2, packUnit: "l" },
+  { id: "ing-milo", name: "Milo powder", purchasePrice: 20.4, packSize: 900, packUnit: "g", marketGroup: "milo" },
+  { id: "ing-water", name: "Filtered water", purchasePrice: 1.0, packSize: 20, packUnit: "l" },
+  { id: "ing-ice", name: "Ice", purchasePrice: 2.5, packSize: 3, packUnit: "kg" },
   // Packaging
-  { id: "pkg-bag", name: "Paper bag", purchasePrice: 10.0, packSize: 100, packUnit: "pcs", isPackaging: true },
-  { id: "pkg-box", name: "Pastry box (6 pcs)", purchasePrice: 45.0, packSize: 50, packUnit: "pcs", isPackaging: true },
-  { id: "pkg-foil", name: "Egg tart foil cup", purchasePrice: 15.0, packSize: 100, packUnit: "pcs", isPackaging: true },
-  { id: "pkg-muffin", name: "Muffin paper cup", purchasePrice: 8.0, packSize: 100, packUnit: "pcs", isPackaging: true },
-  { id: "pkg-cup", name: "Takeaway cup + lid", purchasePrice: 20.0, packSize: 50, packUnit: "pcs", isPackaging: true },
+  { id: "pkg-wrap", name: "Banana leaf + paper wrap", purchasePrice: 9.0, packSize: 100, packUnit: "pcs", isPackaging: true },
 ];
 
 const products: Product[] = [
+  // ---- Rice dishes ----------------------------------------------------------
   {
-    id: "prd-croissant", category: "bakery", name: "Butter Croissant", sellingPrice: 6.5, batchYield: 12,
+    // Wrapped (bungkus): santan rice, sambal, ikan bilis, kacang, timun, half an egg.
+    id: "prd-nlbiasa", category: "rice", name: "Nasi Lemak Biasa", sellingPrice: 4.5, batchYield: 1, weeklySales: 210,
     recipe: [
-      { ingredientId: "ing-flour", quantity: 500, unit: "g" },
-      { ingredientId: "ing-butter", quantity: 300, unit: "g" },
-      { ingredientId: "ing-sugar", quantity: 55, unit: "g" },
-      { ingredientId: "ing-yeast", quantity: 10, unit: "g" },
-      { ingredientId: "ing-milk", quantity: 150, unit: "ml" },
+      { ingredientId: "ing-rice", quantity: 120, unit: "g" },
+      { ingredientId: "ing-santan", quantity: 25, unit: "ml" },
+      { ingredientId: "ing-pandan", quantity: 2, unit: "g" },
+      { ingredientId: "ing-sambal", quantity: 30, unit: "g" },
+      { ingredientId: "ing-anchovies", quantity: 8, unit: "g" },
+      { ingredientId: "ing-peanuts", quantity: 8, unit: "g" },
+      { ingredientId: "ing-cucumber", quantity: 15, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 0.5, unit: "biji" },
+      { ingredientId: "pkg-wrap", quantity: 1, unit: "pcs" },
+    ],
+  },
+  {
+    id: "prd-nlayam", category: "rice", name: "Nasi Lemak Ayam Goreng", sellingPrice: 10.9, batchYield: 1, weeklySales: 140,
+    recipe: [
+      { ingredientId: "ing-rice", quantity: 150, unit: "g" },
+      { ingredientId: "ing-santan", quantity: 30, unit: "ml" },
+      { ingredientId: "ing-pandan", quantity: 2, unit: "g" },
+      { ingredientId: "ing-chicken", quantity: 220, unit: "g" },
+      { ingredientId: "ing-curry", quantity: 8, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 50, unit: "g" },
+      { ingredientId: "ing-sambal", quantity: 40, unit: "g" },
+      { ingredientId: "ing-anchovies", quantity: 10, unit: "g" },
+      { ingredientId: "ing-peanuts", quantity: 10, unit: "g" },
+      { ingredientId: "ing-cucumber", quantity: 20, unit: "g" },
       { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
-      { ingredientId: "pkg-bag", quantity: 12, unit: "pcs" },
     ],
   },
   {
-    // Shortcrust with margarine, as many kopitiam-style egg tarts are made.
-    id: "prd-eggtart", category: "bakery", name: "Egg Tart", sellingPrice: 3.0, batchYield: 12,
+    // Smashed fried chicken, sambal penyet, tauhu, tempe, timun.
+    id: "prd-penyet", category: "rice", name: "Nasi Ayam Penyet", sellingPrice: 13.9, batchYield: 1, weeklySales: 70,
     recipe: [
-      { ingredientId: "ing-flour", quantity: 200, unit: "g" },
-      { ingredientId: "ing-margarine", quantity: 120, unit: "g" },
-      { ingredientId: "ing-sugar", quantity: 90, unit: "g" },
-      { ingredientId: "ing-eggs", quantity: 5, unit: "biji" },
-      { ingredientId: "ing-milk", quantity: 150, unit: "ml" },
-      { ingredientId: "pkg-foil", quantity: 12, unit: "pcs" },
-      { ingredientId: "pkg-box", quantity: 2, unit: "pcs" },
+      { ingredientId: "ing-rice", quantity: 150, unit: "g" },
+      { ingredientId: "ing-chicken", quantity: 220, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-ginger", quantity: 5, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 50, unit: "g" },
+      { ingredientId: "ing-chilli", quantity: 25, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 10, unit: "g" },
+      { ingredientId: "ing-belacan", quantity: 3, unit: "g" },
+      { ingredientId: "ing-tofu", quantity: 0.5, unit: "pcs" },
+      { ingredientId: "ing-tempe", quantity: 30, unit: "g" },
+      { ingredientId: "ing-cucumber", quantity: 25, unit: "g" },
     ],
   },
   {
-    id: "prd-muffin", category: "bakery", name: "Chocolate Muffin", sellingPrice: 4.5, batchYield: 12,
+    id: "prd-ngkampung", category: "rice", name: "Nasi Goreng Kampung", sellingPrice: 9.5, batchYield: 1, weeklySales: 90,
     recipe: [
-      { ingredientId: "ing-flour", quantity: 250, unit: "g" },
-      { ingredientId: "ing-sugar", quantity: 150, unit: "g" },
-      { ingredientId: "ing-cocoa", quantity: 40, unit: "g" },
-      { ingredientId: "ing-chocchips", quantity: 100, unit: "g" },
-      { ingredientId: "ing-eggs", quantity: 2, unit: "biji" },
-      { ingredientId: "ing-oil", quantity: 110, unit: "g" },
-      { ingredientId: "ing-milk", quantity: 240, unit: "ml" },
-      { ingredientId: "ing-bp", quantity: 10, unit: "g" },
-      { ingredientId: "pkg-muffin", quantity: 12, unit: "pcs" },
-      { ingredientId: "pkg-bag", quantity: 12, unit: "pcs" },
+      { ingredientId: "ing-rice", quantity: 150, unit: "g" },
+      { ingredientId: "ing-anchovies", quantity: 15, unit: "g" },
+      { ingredientId: "ing-kangkung", quantity: 30, unit: "g" },
+      { ingredientId: "ing-chilli", quantity: 15, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 15, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-belacan", quantity: 3, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
     ],
   },
   {
-    // Two slices, a thin spread of kaya and a slab of butter.
-    id: "prd-kayatoast", category: "sides", name: "Kaya Toast", sellingPrice: 3.0, batchYield: 1,
+    id: "prd-ngcina", category: "rice", name: "Nasi Goreng Cina", sellingPrice: 8.5, batchYield: 1, weeklySales: 60,
     recipe: [
-      { ingredientId: "ing-bread", quantity: 50, unit: "g" },
-      { ingredientId: "ing-kaya", quantity: 18, unit: "g" },
-      { ingredientId: "ing-butter", quantity: 5, unit: "g" },
-      { ingredientId: "pkg-bag", quantity: 1, unit: "pcs" },
+      { ingredientId: "ing-rice", quantity: 150, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
+      { ingredientId: "ing-chicken", quantity: 40, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 10, unit: "g" },
+      { ingredientId: "ing-soy", quantity: 10, unit: "ml" },
+      { ingredientId: "ing-cucumber", quantity: 20, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
     ],
   },
   {
-    id: "prd-chickenpuff", category: "sides", name: "Chicken Puff", sellingPrice: 3.5, batchYield: 10,
+    // Rice with ayam kari, mixed curry gravy (kuah campur), egg and vegetables.
+    id: "prd-kandar", category: "rice", name: "Nasi Kandar Ayam", sellingPrice: 12.9, batchYield: 1, weeklySales: 55,
     recipe: [
-      { ingredientId: "ing-flour", quantity: 250, unit: "g" },
-      { ingredientId: "ing-margarine", quantity: 180, unit: "g" },
-      { ingredientId: "ing-chicken", quantity: 300, unit: "g" },
-      { ingredientId: "ing-onion", quantity: 100, unit: "g" },
+      { ingredientId: "ing-rice", quantity: 180, unit: "g" },
+      { ingredientId: "ing-chicken", quantity: 250, unit: "g" },
       { ingredientId: "ing-curry", quantity: 15, unit: "g" },
+      { ingredientId: "ing-santan", quantity: 50, unit: "ml" },
+      { ingredientId: "ing-shallot", quantity: 20, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-ginger", quantity: 5, unit: "g" },
+      { ingredientId: "ing-potato", quantity: 40, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
+      { ingredientId: "ing-cucumber", quantity: 20, unit: "g" },
       { ingredientId: "ing-oil", quantity: 30, unit: "g" },
-      { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
-      { ingredientId: "pkg-bag", quantity: 10, unit: "pcs" },
     ],
   },
+  // ---- Noodles --------------------------------------------------------------
   {
-    // Half a cheese slice (12.5 g) per bun.
-    id: "prd-cheesebun", category: "bakery", name: "Cheese Bun", sellingPrice: 3.2, batchYield: 10,
+    id: "prd-meegoreng", category: "noodles", name: "Mee Goreng Mamak", sellingPrice: 8.5, batchYield: 1, weeklySales: 85,
     recipe: [
-      { ingredientId: "ing-flour", quantity: 400, unit: "g" },
-      { ingredientId: "ing-sugar", quantity: 50, unit: "g" },
-      { ingredientId: "ing-yeast", quantity: 6, unit: "g" },
-      { ingredientId: "ing-butter", quantity: 30, unit: "g" },
+      { ingredientId: "ing-noodles", quantity: 200, unit: "g" },
       { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
-      { ingredientId: "ing-milk", quantity: 200, unit: "ml" },
-      { ingredientId: "ing-cheese", quantity: 125, unit: "g" },
-      { ingredientId: "pkg-bag", quantity: 10, unit: "pcs" },
+      { ingredientId: "ing-tofu", quantity: 0.5, unit: "pcs" },
+      { ingredientId: "ing-potato", quantity: 40, unit: "g" },
+      { ingredientId: "ing-sprouts", quantity: 40, unit: "g" },
+      { ingredientId: "ing-chillipaste", quantity: 25, unit: "g" },
+      { ingredientId: "ing-soy", quantity: 15, unit: "ml" },
+      { ingredientId: "ing-shallot", quantity: 10, unit: "g" },
+      { ingredientId: "ing-lime", quantity: 10, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
     ],
   },
   {
-    id: "prd-tehtarik", category: "drinks", name: "Teh Tarik", sellingPrice: 3.2, batchYield: 1,
+    // Sweet-spicy potato gravy over noodles, with egg, tauhu and taugeh.
+    id: "prd-meerebus", category: "noodles", name: "Mee Rebus", sellingPrice: 8.0, batchYield: 1, weeklySales: 40,
+    recipe: [
+      { ingredientId: "ing-noodles", quantity: 180, unit: "g" },
+      { ingredientId: "ing-potato", quantity: 80, unit: "g" },
+      { ingredientId: "ing-chillipaste", quantity: 20, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 15, unit: "g" },
+      { ingredientId: "ing-curry", quantity: 5, unit: "g" },
+      { ingredientId: "ing-sugar", quantity: 10, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 0.5, unit: "biji" },
+      { ingredientId: "ing-tofu", quantity: 0.5, unit: "pcs" },
+      { ingredientId: "ing-sprouts", quantity: 30, unit: "g" },
+      { ingredientId: "ing-lime", quantity: 10, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 10, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-kueyteow", category: "noodles", name: "Kuey Teow Goreng", sellingPrice: 9.5, batchYield: 1, weeklySales: 50,
+    recipe: [
+      { ingredientId: "ing-kueyteow", quantity: 220, unit: "g" },
+      { ingredientId: "ing-prawns", quantity: 30, unit: "g" },
+      { ingredientId: "ing-eggs", quantity: 1, unit: "biji" },
+      { ingredientId: "ing-sprouts", quantity: 40, unit: "g" },
+      { ingredientId: "ing-chillipaste", quantity: 20, unit: "g" },
+      { ingredientId: "ing-soy", quantity: 15, unit: "ml" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
+    ],
+  },
+  // ---- Lauk and sides -------------------------------------------------------
+  {
+    // One piece (about 180 g) marinated in spices and deep-fried.
+    id: "prd-ayamberempah", category: "sides", name: "Ayam Goreng Berempah", sellingPrice: 6.5, batchYield: 1, weeklySales: 120,
+    recipe: [
+      { ingredientId: "ing-chicken", quantity: 180, unit: "g" },
+      { ingredientId: "ing-curry", quantity: 8, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 10, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 5, unit: "g" },
+      { ingredientId: "ing-ginger", quantity: 5, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 45, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-sambaludang", category: "sides", name: "Sambal Udang", sellingPrice: 12.0, batchYield: 1, weeklySales: 35,
+    recipe: [
+      { ingredientId: "ing-prawns", quantity: 120, unit: "g" },
+      { ingredientId: "ing-sambal", quantity: 60, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 20, unit: "g" },
+      { ingredientId: "ing-sugar", quantity: 5, unit: "g" },
+      { ingredientId: "ing-lime", quantity: 5, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-telurdadar", category: "sides", name: "Telur Dadar", sellingPrice: 3.5, batchYield: 1, weeklySales: 110,
+    recipe: [
+      { ingredientId: "ing-eggs", quantity: 2, unit: "biji" },
+      { ingredientId: "ing-shallot", quantity: 10, unit: "g" },
+      { ingredientId: "ing-chilli", quantity: 5, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 10, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-kangkung", category: "sides", name: "Sayur Kangkung Belacan", sellingPrice: 7.0, batchYield: 1, weeklySales: 45,
+    recipe: [
+      { ingredientId: "ing-kangkung", quantity: 200, unit: "g" },
+      { ingredientId: "ing-belacan", quantity: 8, unit: "g" },
+      { ingredientId: "ing-chilli", quantity: 15, unit: "g" },
+      { ingredientId: "ing-garlic", quantity: 8, unit: "g" },
+      { ingredientId: "ing-shallot", quantity: 15, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 15, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-tempe", category: "sides", name: "Tempe Goreng", sellingPrice: 3.0, batchYield: 1, weeklySales: 60,
+    recipe: [
+      { ingredientId: "ing-tempe", quantity: 80, unit: "g" },
+      { ingredientId: "ing-curry", quantity: 2, unit: "g" },
+      { ingredientId: "ing-oil", quantity: 20, unit: "g" },
+    ],
+  },
+  // ---- Drinks ---------------------------------------------------------------
+  {
+    id: "prd-tehtarik", category: "drinks", name: "Teh Tarik", sellingPrice: 2.8, batchYield: 1, weeklySales: 380,
     recipe: [
       { ingredientId: "ing-tea", quantity: 8, unit: "g" },
-      { ingredientId: "ing-krimer", quantity: 45, unit: "g" },
-      { ingredientId: "ing-sugar", quantity: 5, unit: "g" },
-      { ingredientId: "pkg-cup", quantity: 1, unit: "pcs" },
+      { ingredientId: "ing-condensed", quantity: 30, unit: "g" },
+      { ingredientId: "ing-evaporated", quantity: 20, unit: "g" },
+      { ingredientId: "ing-water", quantity: 250, unit: "ml" },
+    ],
+  },
+  {
+    id: "prd-bandung", category: "drinks", name: "Sirap Bandung", sellingPrice: 3.0, batchYield: 1, weeklySales: 150,
+    recipe: [
+      { ingredientId: "ing-rose", quantity: 35, unit: "ml" },
+      { ingredientId: "ing-evaporated", quantity: 40, unit: "g" },
+      { ingredientId: "ing-condensed", quantity: 10, unit: "g" },
+      { ingredientId: "ing-water", quantity: 200, unit: "ml" },
+      { ingredientId: "ing-ice", quantity: 150, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-miloais", category: "drinks", name: "Milo Ais", sellingPrice: 4.5, batchYield: 1, weeklySales: 160,
+    recipe: [
+      { ingredientId: "ing-milo", quantity: 30, unit: "g" },
+      { ingredientId: "ing-condensed", quantity: 20, unit: "g" },
+      { ingredientId: "ing-evaporated", quantity: 15, unit: "g" },
+      { ingredientId: "ing-water", quantity: 200, unit: "ml" },
+      { ingredientId: "ing-ice", quantity: 150, unit: "g" },
+    ],
+  },
+  {
+    id: "prd-limauais", category: "drinks", name: "Limau Ais", sellingPrice: 2.8, batchYield: 1, weeklySales: 140,
+    recipe: [
+      { ingredientId: "ing-lime", quantity: 40, unit: "g" },
+      { ingredientId: "ing-sugar", quantity: 25, unit: "g" },
+      { ingredientId: "ing-water", quantity: 250, unit: "ml" },
+      { ingredientId: "ing-ice", quantity: 150, unit: "g" },
     ],
   },
 ];
+
+/** The restaurant sample as first released, before the yellow noodles and the
+ *  sweetened creamer were linked to market prices. lib/costing/store.ts uses it
+ *  to recognise saved data that is still that sample, untouched. */
+export function firstRestaurantSample(): CostingState {
+  const s = demoState();
+  return {
+    ...s,
+    ingredients: s.ingredients.map((i) => {
+      if (i.id !== "ing-noodles" && i.id !== "ing-condensed") return i;
+      const before = { ...i, name: i.id === "ing-condensed" ? "Condensed milk" : i.name };
+      delete before.marketGroup;
+      return before;
+    }),
+  };
+}
 
 export function demoState(): CostingState {
   return {
@@ -139,93 +321,102 @@ export function demoState(): CostingState {
 }
 
 /**
- * Starting menu for a franchise sandwich-and-coffee kiosk. HQ supply prices
- * are made up for the example: most are a little above the PriceCatcher
- * median (butter about +12%, fresh milk +8%), cheese slightly below. HQ
- * recommended prices are recommendations only. The six products cover every
- * "Can I raise my price?" result: no change, room to raise, raise carefully,
- * and talk to HQ about supply costs first. Egg Mayo Sandwich is priced above
- * HQ's recommendation.
+ * SAMPLE DATA: a franchise outlet of a halal ayam penyet / nasi lemak chain.
+ * HQ supply prices are made up for the example: marinated chicken is well
+ * above the PriceCatcher median (about +19%), rice, eggs and santan a little
+ * above it. HQ recommended prices are recommendations only. The six products
+ * cover every "Can I raise my price?" result: no change, room to raise, raise
+ * carefully, and talk to HQ about supply costs first. Tempe Penyet is priced
+ * above HQ's recommendation.
  */
 const franchiseIngredients: Ingredient[] = [
-  { id: "fr-bread", name: "Sandwich bread", purchasePrice: 6.5, hqSupplyPrice: 7.2, packSize: 600, packUnit: "g" },
-  { id: "fr-butter", name: "Butter (salted)", purchasePrice: 15.6, hqSupplyPrice: 17.5, packSize: 227, packUnit: "g", marketGroup: "butter" },
-  { id: "fr-eggs", name: "Eggs (Grade A)", purchasePrice: 14.6, hqSupplyPrice: 15.9, packSize: 30, packUnit: "biji", marketGroup: "eggs" },
-  { id: "fr-chicken", name: "Chicken (standard)", purchasePrice: 8.8, hqSupplyPrice: 10.2, packSize: 1, packUnit: "kg", marketGroup: "chicken" },
-  { id: "fr-cheese", name: "Cheese slices", purchasePrice: 12.6, hqSupplyPrice: 12.2, packSize: 250, packUnit: "g", marketGroup: "cheese" },
-  { id: "fr-milk", name: "Fresh milk", purchasePrice: 8.5, hqSupplyPrice: 9.2, packSize: 1, packUnit: "l", marketGroup: "fresh_milk" },
-  { id: "fr-coffee", name: "Coffee beans (HQ blend)", purchasePrice: 78, hqSupplyPrice: 78, packSize: 1, packUnit: "kg" },
-  { id: "fr-kaya", name: "Kaya", purchasePrice: 8.5, hqSupplyPrice: 9.5, packSize: 480, packUnit: "g" },
+  { id: "fr-chicken", name: "Marinated chicken (HQ)", purchasePrice: 8.8, hqSupplyPrice: 10.5, packSize: 1, packUnit: "kg", marketGroup: "chicken" },
+  { id: "fr-rice", name: "White rice", purchasePrice: 31.9, hqSupplyPrice: 33.5, packSize: 10, packUnit: "kg", marketGroup: "rice" },
+  { id: "fr-eggs", name: "Eggs (Grade A)", purchasePrice: 14.5, hqSupplyPrice: 15.9, packSize: 30, packUnit: "biji", marketGroup: "eggs" },
+  { id: "fr-santan", name: "Coconut milk (santan)", purchasePrice: 3.9, hqSupplyPrice: 4.2, packSize: 200, packUnit: "ml", marketGroup: "coconut_milk" },
+  { id: "fr-sambal", name: "Sambal penyet (HQ)", purchasePrice: 16.0, hqSupplyPrice: 22.0, packSize: 1, packUnit: "kg" },
+  { id: "fr-tea", name: "Teh tarik premix (HQ)", purchasePrice: 18.0, hqSupplyPrice: 18.0, packSize: 1, packUnit: "kg" },
   // Bought locally (no HQ price): the outlet pays its own purchase price.
-  { id: "fr-sugar", name: "White sugar", purchasePrice: 2.85, packSize: 1, packUnit: "kg", marketGroup: "sugar" },
-  { id: "fr-mayo", name: "Mayonnaise", purchasePrice: 12.0, packSize: 1, packUnit: "kg" },
-  { id: "fr-lettuce", name: "Lettuce", purchasePrice: 8.0, packSize: 1, packUnit: "kg" },
+  { id: "fr-oil", name: "Cooking oil", purchasePrice: 6.9, packSize: 1, packUnit: "kg", marketGroup: "cooking_oil_bottled" },
+  { id: "fr-tempe", name: "Tempe", purchasePrice: 2.5, packSize: 250, packUnit: "g" },
+  { id: "fr-tofu", name: "Tofu (tauhu keras)", purchasePrice: 8.0, packSize: 10, packUnit: "pcs" },
+  { id: "fr-cucumber", name: "Cucumber", purchasePrice: 4.99, packSize: 1, packUnit: "kg", marketGroup: "cucumber" },
+  { id: "fr-anchovies", name: "Anchovies (Ikan Bilis)", purchasePrice: 30.0, packSize: 1, packUnit: "kg" },
+  { id: "fr-peanuts", name: "Peanuts", purchasePrice: 9.0, packSize: 1, packUnit: "kg", marketGroup: "peanuts" },
   // Packaging
-  { id: "fr-box", name: "Sandwich box", purchasePrice: 30.0, hqSupplyPrice: 35.0, packSize: 100, packUnit: "pcs", isPackaging: true },
-  { id: "fr-cup", name: "Coffee cup + lid", purchasePrice: 22.0, hqSupplyPrice: 25.0, packSize: 50, packUnit: "pcs", isPackaging: true },
+  { id: "fr-box", name: "Takeaway box", purchasePrice: 30.0, hqSupplyPrice: 35.0, packSize: 100, packUnit: "pcs", isPackaging: true },
+  { id: "fr-cup", name: "Drink cup + lid", purchasePrice: 22.0, hqSupplyPrice: 25.0, packSize: 50, packUnit: "pcs", isPackaging: true },
 ];
 
 const franchiseProducts: Product[] = [
   {
-    id: "fr-p-chicken", category: "sides", name: "Chicken Sandwich", sellingPrice: 9.9, hqRecommendedPrice: 9.9, batchYield: 1,
+    id: "fr-p-penyet", category: "rice", name: "Nasi Ayam Penyet", sellingPrice: 14.9, hqRecommendedPrice: 14.9, batchYield: 1,
     recipe: [
-      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
-      { ingredientId: "fr-chicken", quantity: 90, unit: "g" },
-      { ingredientId: "fr-mayo", quantity: 15, unit: "g" },
-      { ingredientId: "fr-lettuce", quantity: 15, unit: "g" },
-      { ingredientId: "fr-cheese", quantity: 12.5, unit: "g" },
+      { ingredientId: "fr-rice", quantity: 150, unit: "g" },
+      { ingredientId: "fr-chicken", quantity: 200, unit: "g" },
+      { ingredientId: "fr-oil", quantity: 40, unit: "g" },
+      { ingredientId: "fr-sambal", quantity: 40, unit: "g" },
+      { ingredientId: "fr-tofu", quantity: 0.5, unit: "pcs" },
+      { ingredientId: "fr-tempe", quantity: 30, unit: "g" },
+      { ingredientId: "fr-cucumber", quantity: 25, unit: "g" },
       { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
     ],
   },
   {
-    id: "fr-p-eggmayo", category: "sides", name: "Egg Mayo Sandwich", sellingPrice: 7.5, hqRecommendedPrice: 6.9, batchYield: 1,
+    id: "fr-p-nlayam", category: "rice", name: "Nasi Lemak Ayam Goreng", sellingPrice: 12.9, hqRecommendedPrice: 14.9, batchYield: 1,
     recipe: [
-      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
-      { ingredientId: "fr-eggs", quantity: 2, unit: "biji" },
-      { ingredientId: "fr-mayo", quantity: 25, unit: "g" },
-      { ingredientId: "fr-lettuce", quantity: 10, unit: "g" },
-      { ingredientId: "fr-butter", quantity: 8, unit: "g" },
+      { ingredientId: "fr-rice", quantity: 150, unit: "g" },
+      { ingredientId: "fr-santan", quantity: 30, unit: "ml" },
+      { ingredientId: "fr-chicken", quantity: 160, unit: "g" },
+      { ingredientId: "fr-oil", quantity: 30, unit: "g" },
+      { ingredientId: "fr-sambal", quantity: 30, unit: "g" },
+      { ingredientId: "fr-anchovies", quantity: 10, unit: "g" },
+      { ingredientId: "fr-peanuts", quantity: 10, unit: "g" },
+      { ingredientId: "fr-cucumber", quantity: 20, unit: "g" },
+      { ingredientId: "fr-eggs", quantity: 1, unit: "biji" },
       { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
     ],
   },
   {
-    id: "fr-p-cheesetoast", category: "sides", name: "Cheese Toast", sellingPrice: 5.9, hqRecommendedPrice: 5.9, batchYield: 1,
+    id: "fr-p-nlbiasa", category: "rice", name: "Nasi Lemak Biasa", sellingPrice: 4.9, hqRecommendedPrice: 4.9, batchYield: 1,
     recipe: [
-      { ingredientId: "fr-bread", quantity: 80, unit: "g" },
-      { ingredientId: "fr-cheese", quantity: 20, unit: "g" },
-      { ingredientId: "fr-butter", quantity: 10, unit: "g" },
+      { ingredientId: "fr-rice", quantity: 120, unit: "g" },
+      { ingredientId: "fr-santan", quantity: 30, unit: "ml" },
+      { ingredientId: "fr-sambal", quantity: 30, unit: "g" },
+      { ingredientId: "fr-anchovies", quantity: 8, unit: "g" },
+      { ingredientId: "fr-peanuts", quantity: 8, unit: "g" },
+      { ingredientId: "fr-cucumber", quantity: 15, unit: "g" },
+      { ingredientId: "fr-eggs", quantity: 1, unit: "biji" },
+    ],
+  },
+  {
+    id: "fr-p-ayam", category: "sides", name: "Ayam Penyet (ala carte)", sellingPrice: 9.9, hqRecommendedPrice: 9.9, batchYield: 1,
+    recipe: [
+      { ingredientId: "fr-chicken", quantity: 250, unit: "g" },
+      { ingredientId: "fr-oil", quantity: 45, unit: "g" },
+      { ingredientId: "fr-sambal", quantity: 30, unit: "g" },
       { ingredientId: "fr-box", quantity: 1, unit: "pcs" },
     ],
   },
   {
-    id: "fr-p-kayatoast", category: "sides", name: "Kaya Butter Toast", sellingPrice: 4.5, hqRecommendedPrice: 5.2, batchYield: 1,
+    id: "fr-p-tempe", category: "sides", name: "Tempe Penyet", sellingPrice: 4.5, hqRecommendedPrice: 3.9, batchYield: 1,
     recipe: [
-      { ingredientId: "fr-bread", quantity: 60, unit: "g" },
-      { ingredientId: "fr-kaya", quantity: 20, unit: "g" },
-      { ingredientId: "fr-butter", quantity: 8, unit: "g" },
+      { ingredientId: "fr-tempe", quantity: 60, unit: "g" },
+      { ingredientId: "fr-tofu", quantity: 0.5, unit: "pcs" },
+      { ingredientId: "fr-sambal", quantity: 20, unit: "g" },
+      { ingredientId: "fr-oil", quantity: 15, unit: "g" },
     ],
   },
   {
-    id: "fr-p-latte", category: "drinks", name: "Latte", sellingPrice: 9.5, hqRecommendedPrice: 9.5, batchYield: 1,
+    id: "fr-p-tehtarik", category: "drinks", name: "Teh Tarik", sellingPrice: 3.5, hqRecommendedPrice: 3.5, batchYield: 1,
     recipe: [
-      { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
-      { ingredientId: "fr-milk", quantity: 200, unit: "ml" },
-      { ingredientId: "fr-sugar", quantity: 5, unit: "g" },
-      { ingredientId: "fr-cup", quantity: 1, unit: "pcs" },
-    ],
-  },
-  {
-    id: "fr-p-icedwhite", category: "drinks", name: "Iced White Coffee", sellingPrice: 7.5, hqRecommendedPrice: 8.9, batchYield: 1,
-    recipe: [
-      { ingredientId: "fr-coffee", quantity: 18, unit: "g" },
-      { ingredientId: "fr-milk", quantity: 120, unit: "ml" },
-      { ingredientId: "fr-sugar", quantity: 15, unit: "g" },
+      { ingredientId: "fr-tea", quantity: 40, unit: "g" },
       { ingredientId: "fr-cup", quantity: 1, unit: "pcs" },
     ],
   },
 ];
 
-/** Sample franchise outlet (sandwich-and-coffee kiosk), business type set. */
+/** Sample franchise outlet (halal ayam penyet / nasi lemak chain), business type set. */
 export function franchiseDemoState(): CostingState {
   return {
     version: 1,

@@ -23,11 +23,13 @@ import CostBar from "../ui/CostBar";
 import Kpi from "../ui/Kpi";
 import MarginPill from "../ui/MarginPill";
 import Modal from "../ui/Modal";
+import { useToast } from "../ui/Toast";
 import PriorityPill from "../ui/PriorityPill";
 import ProductIcon from "../ui/ProductIcon";
 import { useDataActions } from "../ui/useDataActions";
 import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel from "./IngredientsPanel";
+import MenuImport from "./MenuImport";
 import PriceChangeAlert, { priceChangeFor, type PriceChange } from "./PriceChangeAlert";
 import ProductEditor from "./ProductEditor";
 import { clearDraft, loadDraft } from "./productDraft";
@@ -61,10 +63,15 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   const [cat, setCat] = useState<"all" | Category>("all");
   const [selId, setSelId] = useState<string | null>(null);
   // Product being edited in the dialog: undefined = closed, null = new product.
-  // Reopens by itself when unsaved changes were left (see productDraft.ts).
-  const [editingId, setEditingId] = useState<string | null | undefined>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1" ? null : loadDraft()?.productId,
+  // Unsaved changes are kept as a draft (see productDraft.ts); a banner offers
+  // to continue or discard it, so the form never reopens by itself.
+  const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
+  // "Add product" (and /products?add=1) first asks how: read a menu with AI,
+  // or type one in.
+  const [adding, setAdding] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1",
   );
+  const toast = useToast();
   // Last ingredient price change and its effect on margins (until dismissed).
   const [priceChange, setPriceChange] = useState<PriceChange | null>(null);
 
@@ -128,6 +135,26 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     return id;
   }
 
+  /** Add the items read from a menu. New ingredients arrive with temporary
+   *  ids ("new:...") that the products' recipes refer to. */
+  function importMenu(newIngredients: Ingredient[], products: Omit<Product, "id">[]) {
+    const ids = new Map(newIngredients.map((i) => [i.id, newId("ing")]));
+    const added = products.map((p) => ({
+      ...p,
+      id: newId("prd"),
+      recipe: p.recipe.map((l) => ({ ...l, ingredientId: ids.get(l.ingredientId) ?? l.ingredientId })),
+    }));
+    update((s) => ({
+      ...s,
+      ingredients: [...s.ingredients, ...newIngredients.map((i) => ({ ...i, id: ids.get(i.id)! }))],
+      products: [...s.products, ...added],
+    }));
+    setCat("all");
+    setQ("");
+    if (added[0]) setSelId(added[0].id);
+    setAdding(false);
+  }
+
   async function deleteProduct(p: Product) {
     const ok = await ask({
       title: t("pc.delTitle", { name: p.name }),
@@ -147,6 +174,23 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     }
   }
 
+  // A draft left behind by Cancel / Escape / closing the tab. Ignored if its
+  // product has since been deleted.
+  const draft = editing === undefined ? loadDraft() : null;
+  const draftProduct = draft && draft.productId !== null ? state.products.find((p) => p.id === draft.productId) : undefined;
+  const showDraft = !!draft && (draft.productId === null || !!draftProduct);
+
+  /** Close the form. Unsaved changes stay as a draft, and a message says so. */
+  function closeEditor(draftKept: boolean) {
+    setEditing(undefined);
+    if (draftKept) toast(t("mc.draftSaved"));
+  }
+  function discardDraft() {
+    clearDraft();
+    setEditing(undefined);
+    toast(t("mc.draftDiscarded"));
+  }
+
   const catTabs: ("all" | Category)[] = ["all", ...CATEGORIES];
   const count = (c: "all" | Category) => (c === "all" ? state.products.length : state.products.filter((p) => catOf(p) === c).length);
 
@@ -156,7 +200,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         <h1 className="page-title">{t("nav.costing")}</h1>
         <p className="mt-1.5 text-[15.5px] text-muted">{t("mc.sub")}</p>
         <div className="mt-3.5 flex flex-wrap gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             {t("dash.addProduct")}
           </button>
         </div>
@@ -178,15 +222,39 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         />
       )}
 
+      {showDraft && draft && (
+        <div className="notice notice-info flex flex-wrap items-center justify-between gap-x-4 gap-y-2" role="status">
+          <span>
+            {t("mc.draftBanner", { name: draft.name.trim() || draftProduct?.name || t("mc.draftUnnamed") })}
+          </span>
+          <span className="flex gap-3">
+            <button type="button" className="text-action" onClick={() => setEditing(draft.productId === null ? null : draftProduct)}>
+              {t("mc.draftContinue")}
+            </button>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                clearDraft();
+                toast(t("mc.draftDiscarded"));
+                setEditing(undefined);
+              }}
+            >
+              {t("mc.draftDiscard")}
+            </button>
+          </span>
+        </div>
+      )}
+
       {state.products.length === 0 ? (
         <div className="card p-7 text-center text-muted">
           <p>{t("mc.noProducts")}</p>
           <p className="mt-1 text-sm">{t("mc.emptyHelp")}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
               {t("dash.addProduct")}
             </button>
-            <button type="button" className="btn" onClick={() => loadSample(franchise ? "franchise" : "bakery")}>
+            <button type="button" className="btn" onClick={() => loadSample(franchise ? "franchise" : "restaurant")}>
               {t("pc.loadSample")}
             </button>
           </div>
@@ -434,14 +502,27 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         </p>
       </footer>
 
+      {adding && (
+        <Modal labelledBy="product-dialog-title" wide onClose={() => setAdding(false)}>
+          <MenuImport
+            ingredients={costIngredients}
+            markets={markets}
+            marketSource={marketSource}
+            target={target}
+            onManual={() => {
+              setAdding(false);
+              setEditing(null);
+            }}
+            onAdd={importMenu}
+            onCancel={() => setAdding(false)}
+          />
+        </Modal>
+      )}
       {editing !== undefined && (
         <Modal
           labelledBy="product-dialog-title"
           wide
-          onClose={() => {
-            clearDraft();
-            setEditing(undefined);
-          }}
+          onClose={() => closeEditor(!!loadDraft())}
         >
           <ProductEditor
             key={editing?.id ?? "new"}
@@ -450,7 +531,8 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
             franchise={franchise}
             target={target}
             onSave={saveProduct}
-            onCancel={() => setEditing(undefined)}
+            onCancel={closeEditor}
+            onDiscard={discardDraft}
             onCreateIngredient={(i) => saveIngredient(i)}
           />
         </Modal>
