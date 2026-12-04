@@ -23,8 +23,9 @@ export const MARKET_SEARCH_WORDS: Record<string, string[]> = {
   potato: ["Ubi kentang"],
   lime: ["Limau kasturi"],
   peanuts: ["Kacang tanah"],
-  // "susu" / "milk" also find santan and krimer manis, as cooks often ask for them that way.
-  coconut_milk: ["Santan", "Susu kelapa"],
+  // No "susu" here: in BM it means dairy-type milk, not santan. English "milk"
+  // still finds santan through its name, Coconut Milk.
+  coconut_milk: ["Santan"],
   soy_sauce: ["Kicap manis", "Soya"],
   curry_powder: ["Serbuk kari"],
   sugar: ["Gula putih"],
