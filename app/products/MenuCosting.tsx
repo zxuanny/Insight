@@ -29,6 +29,7 @@ import ProductIcon from "../ui/ProductIcon";
 import { useDataActions } from "../ui/useDataActions";
 import CostBreakdown from "./CostBreakdown";
 import IngredientsPanel from "./IngredientsPanel";
+import MenuImport from "./MenuImport";
 import PriceChangeAlert, { priceChangeFor, type PriceChange } from "./PriceChangeAlert";
 import ProductEditor from "./ProductEditor";
 import { clearDraft, loadDraft } from "./productDraft";
@@ -64,8 +65,11 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   // Product being edited in the dialog: undefined = closed, null = new product.
   // Unsaved changes are kept as a draft (see productDraft.ts); a banner offers
   // to continue or discard it, so the form never reopens by itself.
-  const [editingId, setEditingId] = useState<string | null | undefined>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1" ? null : undefined,
+  const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
+  // "Add product" (and /products?add=1) first asks how: read a menu with AI,
+  // or type one in.
+  const [adding, setAdding] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1",
   );
   const toast = useToast();
   // Last ingredient price change and its effect on margins (until dismissed).
@@ -131,6 +135,26 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     return id;
   }
 
+  /** Add the items read from a menu. New ingredients arrive with temporary
+   *  ids ("new:...") that the products' recipes refer to. */
+  function importMenu(newIngredients: Ingredient[], products: Omit<Product, "id">[]) {
+    const ids = new Map(newIngredients.map((i) => [i.id, newId("ing")]));
+    const added = products.map((p) => ({
+      ...p,
+      id: newId("prd"),
+      recipe: p.recipe.map((l) => ({ ...l, ingredientId: ids.get(l.ingredientId) ?? l.ingredientId })),
+    }));
+    update((s) => ({
+      ...s,
+      ingredients: [...s.ingredients, ...newIngredients.map((i) => ({ ...i, id: ids.get(i.id)! }))],
+      products: [...s.products, ...added],
+    }));
+    setCat("all");
+    setQ("");
+    if (added[0]) setSelId(added[0].id);
+    setAdding(false);
+  }
+
   async function deleteProduct(p: Product) {
     const ok = await ask({
       title: t("pc.delTitle", { name: p.name }),
@@ -176,7 +200,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         <h1 className="page-title">{t("nav.costing")}</h1>
         <p className="mt-1.5 text-[15.5px] text-muted">{t("mc.sub")}</p>
         <div className="mt-3.5 flex flex-wrap gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             {t("dash.addProduct")}
           </button>
         </div>
@@ -227,7 +251,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
           <p>{t("mc.noProducts")}</p>
           <p className="mt-1 text-sm">{t("mc.emptyHelp")}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>
+            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
               {t("dash.addProduct")}
             </button>
             <button type="button" className="btn" onClick={() => loadSample(franchise ? "franchise" : "restaurant")}>
@@ -478,6 +502,22 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
         </p>
       </footer>
 
+      {adding && (
+        <Modal labelledBy="product-dialog-title" wide onClose={() => setAdding(false)}>
+          <MenuImport
+            ingredients={costIngredients}
+            markets={markets}
+            marketSource={marketSource}
+            target={target}
+            onManual={() => {
+              setAdding(false);
+              setEditing(null);
+            }}
+            onAdd={importMenu}
+            onCancel={() => setAdding(false)}
+          />
+        </Modal>
+      )}
       {editing !== undefined && (
         <Modal
           labelledBy="product-dialog-title"
