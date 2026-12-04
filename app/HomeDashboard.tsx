@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
+  PRICE_RISE_PCT,
+  riskyProducts,
   WEEKS_PER_MONTH,
   costAll,
   hqVsMarket,
@@ -28,6 +30,7 @@ import FirstVisitNote from "./ui/FirstVisitNote";
 import Kpi from "./ui/Kpi";
 import MarginPill from "./ui/MarginPill";
 import PriorityPill from "./ui/PriorityPill";
+import RiskyPill from "./ui/RiskyPill";
 import ProductIcon from "./ui/ProductIcon";
 import Sparkline from "./ui/Sparkline";
 import { dayLabel } from "./ui/dates";
@@ -42,8 +45,6 @@ export type MarketMove = {
 
 const SHOW_PRICES = 6;
 const SHOW_ATTENTION = 5;
-/** A weekly price rise above this (%) gets a banner, like the Market Prices page. */
-const PRICE_RISE_PCT = 5;
 
 /** Extra profit if every low-margin product were priced to reach exactly
  *  the target margin, for 100 of each sold. */
@@ -191,6 +192,7 @@ export default function HomeDashboard({
     : [...rows].sort((a, b) => (b.c.marginPct ?? -Infinity) - (a.c.marginPct ?? -Infinity));
 
   const attention = lowSorted.slice(0, SHOW_ATTENTION);
+  const riskyCount = riskyProducts(state, costings, markets, warn).length;
   const uplift = upliftPer100(low, target);
   const lowList = lowSorted.slice(0, 3).map((c) => c.name).join(", ") + (low.length > 3 ? ` +${low.length - 3}` : "");
 
@@ -511,6 +513,15 @@ export default function HomeDashboard({
               </ul>
             ) : (
               <p className="mt-3.5 text-sm text-muted">{t("dash.attnNone")}</p>
+            )}
+            {fullyCosted > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 border-t border-line pt-2.5">
+                <RiskyPill />
+                <span className="min-w-0 flex-1 text-[13.5px]">
+                  {riskyCount === 0 ? t("rep.emptyRisky") : t(riskyCount === 1 ? "dash.risky.one" : "dash.risky.other", { n: riskyCount })}
+                </span>
+                <Link href="/reports?show=risky" className="text-action">{t("dash.riskyLink")} →</Link>
+              </div>
             )}
           </section>
 
