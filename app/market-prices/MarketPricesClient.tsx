@@ -177,7 +177,7 @@ function FromUrl({ data, markets }: { data: MarketPricesData; markets: MarketRef
 }
 
 function MarketPrices({ data, markets, query }: { data: MarketPricesData; markets: MarketRef[]; query: string }) {
-  const { t, lang, rich } = useI18n();
+  const { t, lang } = useI18n();
   const fmtDay = (d: string) => dayLabel(d, lang);
   const states = statesOf(data);
 
@@ -254,9 +254,7 @@ function MarketPrices({ data, markets, query }: { data: MarketPricesData; market
       {isSampleData && (
         <p className="mb-6 rounded-lg border border-butter bg-butter-soft px-4 py-3 text-sm">
           <strong className="font-semibold">{t("mp.sampleBold")}</strong>{" "}
-          {rich("mp.sampleRun", {
-            cmd: <code className="rounded bg-surface px-1 text-xs">python scripts/update_prices.py</code>,
-          })}
+          {t("mp.sampleRun")}
         </p>
       )}
 

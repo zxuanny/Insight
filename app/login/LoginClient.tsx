@@ -3,26 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { endDemoSession, looksLikeEmail, safeNext, startDemoSession } from "@/lib/auth/demo";
+import { looksLikeEmail, safeNext } from "@/lib/auth/account";
 import { AUTH_ERR, authErrorKind, loadAccount, type AuthErrorKind } from "@/lib/costing/cloud";
-import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import Preferences from "../ui/Preferences";
 import Logo, { Wordmark } from "../ui/Logo";
-import { useStartDemo } from "../ui/useStartDemo";
 
-/**
- * Sign-in: a real Supabase account when configured, otherwise the demo.
- * Demo sign-in. Any email that looks like an email and any non-empty
- * password is accepted. The password is read from the form only to check it
- * is not empty: it is never put in state, stored, logged or sent anywhere
- * (the form has no action and no request is made). Only the demo session
- * cookie and the email (for display) are saved.
- */
+/** Sign-in with a Supabase account (email + password). */
 export default function LoginClient() {
   const { t } = useI18n();
   const router = useRouter();
-  const startDemo = useStartDemo();
   const [email, setEmail] = useState("");
   const [tried, setTried] = useState(false);
   const [passwordMissing, setPasswordMissing] = useState(false);
@@ -37,11 +28,6 @@ export default function LoginClient() {
 
   const emailBad = !looksLikeEmail(email);
 
-  function enter(addr: string) {
-    startDemoSession(addr);
-    router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
-  }
-
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTried(true);
@@ -50,11 +36,7 @@ export default function LoginClient() {
     const missing = password === "";
     setPasswordMissing(missing);
     if (emailBad || missing || busy) return;
-    if (!supabaseConfigured) {
-      enter(email);
-      return;
-    }
-    // Real account: the password goes only to Supabase Auth, never into state or storage.
+    // The password goes only to Supabase Auth, never into state or storage.
     setBusy(true);
     try {
       const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password });
@@ -63,7 +45,6 @@ export default function LoginClient() {
         return;
       }
       if (passRef.current) passRef.current.value = "";
-      endDemoSession();
       await loadAccount();
       router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
     } catch (err) {
@@ -137,19 +118,11 @@ export default function LoginClient() {
         </button>
       </form>
 
-      <button type="button" onClick={async () => { await startDemo(); router.replace(safeNext(new URLSearchParams(window.location.search).get("next"))); }} className="btn mt-2.5 w-full">
-        {t("login.demo")}
-      </button>
-
       <p className="mt-4 text-center text-sm text-muted">
         {t("login.noAccount")}{" "}
         <Link href="/signup" className="text-action text-sm">
           {t("login.signUpLink")}
         </Link>
-      </p>
-
-      <p className="mt-4 text-[12.5px] text-muted">
-        <span className="font-semibold text-ink">{t("login.note")}</span> {t("login.noteDetail")}
       </p>
     </div>
   );

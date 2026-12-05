@@ -2,11 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
-import { finishOnboarding, getPrototypeSignup, getPrototypeSignupServer, subscribeEmail } from "@/lib/auth/demo";
-import { freshStart } from "@/lib/costing/businessType";
+import { getSignup, getSignupServer, subscribeEmail } from "@/lib/auth/account";
 import { finishAccountSetup } from "@/lib/costing/cloud";
-import { supabaseConfigured } from "@/lib/supabase/client";
-import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionary";
@@ -52,45 +49,32 @@ function OutletsIcon() {
 }
 
 /**
- * Step 2 of the prototype sign-up: SME or franchise. The choice is saved as
- * the costing state's businessType (the same value Settings > Business edits
- * and the franchise features read). Choosing franchise while the sample data
- * is untouched shows the sample outlet (see withBusinessType); the owner's own
- * data and settings are never replaced. Continue stays disabled until an
- * option is picked.
+ * Step 2 of sign-up: SME or franchise (fixed for the account), then how to
+ * start: the example menu for that type, or an empty menu. Saved to the
+ * account by finishAccountSetup.
  */
 export default function BusinessScaleClient() {
   const { t } = useI18n();
   const router = useRouter();
-  const { update } = useCostingState();
-  const signup = useSyncExternalStore(subscribeEmail, getPrototypeSignup, getPrototypeSignupServer);
+  const signup = useSyncExternalStore(subscribeEmail, getSignup, getSignupServer);
   const [choice, setChoice] = useState<BusinessType | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"example" | "empty" | null>(null);
   const [saveErr, setSaveErr] = useState(false);
   const titleId = useId();
   const hintId = useId();
+  const startId = useId();
 
-  async function onContinue() {
+  async function start(kind: "example" | "empty") {
     if (!choice || busy) return;
     setSaveErr(false);
-    setBusy(true);
-    const r = await finishAccountSetup(choice, signup?.restaurantName).catch(() => "error" as const);
-    setBusy(false);
+    setBusy(kind);
+    const r = await finishAccountSetup(choice, kind, signup?.restaurantName).catch(() => "error" as const);
+    setBusy(null);
     if (r === "error") {
       setSaveErr(true);
       return;
     }
-    if (r === "ok") {
-      clearDraft();
-      router.replace("/");
-      return;
-    }
-    // No account session: the local demo sign-up.
-    // A new person: fresh matching sample and default settings; only the name
-    // and profile they just typed on the sign-up form are kept.
-    update((s) => freshStart(choice, { shopName: s.shopName, profile: s.profile }));
     clearDraft();
-    finishOnboarding();
     router.replace("/");
   }
 
@@ -161,19 +145,32 @@ export default function BusinessScaleClient() {
         </div>
       </fieldset>
 
-      <div className="mt-6 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p id={hintId} className="text-[13px] text-muted">
-          {choice ? t(supabaseConfigured ? "bs.fixedLater" : "bs.changeLater") : t("bs.pickFirst")}
-        </p>
-        {saveErr && (
-          <p role="alert" className="text-sm text-loss">
-            {t("auth.errSave")}
-          </p>
-        )}
-        <button type="button" className="btn btn-primary sm:min-w-[160px]" disabled={!choice || busy} aria-busy={busy} onClick={onContinue}>
-          {busy ? t("auth.busy") : t("bs.continue")}
-        </button>
-      </div>
+      <p id={hintId} className="mt-4 text-[13px] text-muted">
+        {choice ? t("bs.fixedLater") : t("bs.pickFirst")}
+      </p>
+
+      {choice && (
+        <section className="mt-6 border-t border-line pt-5" aria-labelledby={startId}>
+          <h2 id={startId} className="text-lg font-semibold">
+            {t("bs.startTitle")}
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button type="button" className="btn btn-primary min-h-12 w-full flex-col !items-start gap-0.5 py-3 text-left" disabled={!!busy} aria-busy={busy === "example"} onClick={() => start("example")}>
+              <span>{busy === "example" ? t("auth.busy") : t("bs.startExample")}</span>
+              <span className="text-xs font-normal opacity-90">{t(choice === "franchise" ? "bs.startExampleFr" : "bs.startExampleSme")}</span>
+            </button>
+            <button type="button" className="btn min-h-12 w-full flex-col !items-start gap-0.5 py-3 text-left" disabled={!!busy} aria-busy={busy === "empty"} onClick={() => start("empty")}>
+              <span>{busy === "empty" ? t("auth.busy") : t("bs.startEmpty")}</span>
+              <span className="text-xs font-normal text-muted">{t("bs.startEmptyDesc")}</span>
+            </button>
+          </div>
+          {saveErr && (
+            <p role="alert" className="mt-3 text-sm text-loss">
+              {t("auth.errSave")}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

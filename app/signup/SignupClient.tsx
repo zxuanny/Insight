@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { MIN_PASSWORD, SCALE_PATH, endDemoSession, looksLikeEmail, rememberSignup, startPrototypeSignup } from "@/lib/auth/demo";
+import { MIN_PASSWORD, SCALE_PATH, looksLikeEmail, rememberSignup } from "@/lib/auth/account";
 import { AUTH_ERR, authErrorKind, type AuthErrorKind } from "@/lib/costing/cloud";
-import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
-import { useCostingState } from "@/lib/costing/store";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import Preferences from "../ui/Preferences";
@@ -19,16 +18,12 @@ const ORDER: FieldId[] = ["name", "restaurant", "email", "password", "confirm"];
 const MIN_NAME = 2;
 
 /**
- * Prototype demo sign-up. No account is created and nothing is sent anywhere.
- * Name, restaurant name and email are kept in this browser only. The two
- * password inputs are uncontrolled and have no name: their values are read
- * only to check length and that they match, then cleared. They are never put
- * in state, stored, logged or sent.
+ * Sign-up with a Supabase account. The two password inputs are uncontrolled
+ * and have no name: the value is sent only to Supabase Auth, then cleared.
  */
 export default function SignupClient() {
   const { t } = useI18n();
   const router = useRouter();
-  const { update } = useCostingState();
   const [fullName, setFullName] = useState("");
   const [restaurant, setRestaurant] = useState("");
   const [email, setEmail] = useState("");
@@ -93,53 +88,34 @@ export default function SignupClient() {
       return;
     }
 
-    if (supabaseConfigured) {
-      // Real account: the password goes only to Supabase Auth.
-      setBusy(true);
-      try {
-        const { data, error } = await supabaseBrowser().auth.signUp({
-          email: email.trim(),
-          password: pass,
-          options: {
-            data: { full_name: fullName.trim(), shop_name: restaurant.trim() },
-            emailRedirectTo: `${window.location.origin}/login`,
-          },
-        });
-        if (error) {
-          setAuthErr(authErrorKind(error));
-          return;
-        }
-        if (passRef.current) passRef.current.value = "";
-        if (confirmRef.current) confirmRef.current.value = "";
-        rememberSignup({ fullName, restaurantName: restaurant, email });
-        // Email confirmation on: sign in after confirming (the business type step follows).
-        if (!data.session) {
-          setSentTo(email.trim());
-          return;
-        }
-        endDemoSession();
-        router.replace(SCALE_PATH);
-      } catch (err) {
-        setAuthErr(authErrorKind(err as Error));
-      } finally {
-        setBusy(false);
+    setBusy(true);
+    try {
+      const { data, error } = await supabaseBrowser().auth.signUp({
+        email: email.trim(),
+        password: pass,
+        options: {
+          data: { full_name: fullName.trim(), shop_name: restaurant.trim() },
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
+      });
+      if (error) {
+        setAuthErr(authErrorKind(error));
+        return;
       }
-      return;
+      if (passRef.current) passRef.current.value = "";
+      if (confirmRef.current) confirmRef.current.value = "";
+      rememberSignup({ fullName, restaurantName: restaurant, email });
+      // Email confirmation on: sign in after confirming (the business type step follows).
+      if (!data.session) {
+        setSentTo(email.trim());
+        return;
+      }
+      router.replace(SCALE_PATH);
+    } catch (err) {
+      setAuthErr(authErrorKind(err as Error));
+    } finally {
+      setBusy(false);
     }
-
-    // Valid: clear the password inputs before doing anything else.
-    if (passRef.current) passRef.current.value = "";
-    if (confirmRef.current) confirmRef.current.value = "";
-
-    // Shown in the sidebar (shop chip) and Settings. Only these fields
-    // change; products, ingredients and other settings are kept.
-    update((s) => ({
-      ...s,
-      shopName: restaurant.trim(),
-      profile: { name: fullName.trim(), email: email.trim(), title: s.profile?.title ?? "", phone: s.profile?.phone ?? "" },
-    }));
-    startPrototypeSignup({ fullName, restaurantName: restaurant, email });
-    router.replace(SCALE_PATH);
   }
 
   const errCount = ORDER.filter((f) => errors[f]).length;
@@ -159,10 +135,6 @@ export default function SignupClient() {
       <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{t("su.step")}</p>
       <h1 className="mt-1 font-display text-[1.625rem] font-bold leading-tight tracking-tight">{t("su.title")}</h1>
       <p className="mt-1.5 text-muted">{t("su.subtitle")}</p>
-
-      <p className="notice notice-info mt-4 text-[13px]" role="note">
-        <span className="font-semibold">{t("su.prototype")}</span> {t("su.prototypeDetail")}
-      </p>
 
       {tried && errCount > 0 && (
         <p role="alert" className="mt-4 text-sm font-medium text-loss">
