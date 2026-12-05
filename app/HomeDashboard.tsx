@@ -501,7 +501,7 @@ export default function HomeDashboard({
                     >
                       <ProductIcon productId={c.productId} size={36} />
                       <div className="min-w-0">
-                        <p className="truncate font-semibold" title={c.name}>{c.name}</p>
+                        <p className="break-words font-semibold [overflow-wrap:anywhere]" title={c.name}>{c.name}</p>
                         <p className="text-[12.5px] text-muted">
                           {suggested !== null ? t("dash.attnTry", { price: rm(Math.max(c.sellingPrice, suggested)) }) : pct(c.marginPct)}
                         </p>

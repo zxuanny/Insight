@@ -53,9 +53,12 @@ export default function ProductEditor({
   onDiscard,
   onCreateIngredient,
   franchise = false,
+  otherNames = [],
 }: {
   /** Null to create a new product. */
   product: Product | null;
+  /** Names of the other saved products, to refuse a duplicate name. */
+  otherNames?: string[];
   /** At the price used for costing (HQ supply price where it applies). */
   ingredients: Ingredient[];
   /** Franchise outlet: also asks for HQ's recommended price (optional). */
@@ -90,6 +93,9 @@ export default function ProductEditor({
   );
   // Line whose "+ New ingredient" form is open.
   const [newFor, setNewFor] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  // Per recipe line: text typed to narrow the ingredient list.
+  const [pickQ, setPickQ] = useState<Record<number, string>>({});
 
   // Keep unsaved changes; drop the draft once it matches the saved product again.
   useEffect(() => {
@@ -113,7 +119,9 @@ export default function ProductEditor({
   // Why Save is disabled. Shown once the form has been edited, or straight
   // away when editing an existing product.
   const problems: string[] = [];
+  const dupName = otherNames.find((n) => n.trim().toLowerCase() === name.trim().toLowerCase());
   if (name.trim() === "") problems.push(t("pe.enterName"));
+  else if (dupName) problems.push(t("pe.dupProduct", { name: dupName }));
   if (priceProblem) problems.push(priceProblem);
   if (yieldProblem) problems.push(yieldProblem);
   // Optional; when typed it must be a price above 0.
@@ -195,7 +203,8 @@ export default function ProductEditor({
   }
 
   async function save() {
-    if (!valid) return;
+    if (!valid || saving) return;
+    setSaving(true);
     // Probable unit mistakes: ask before saving, never block.
     const bigLines = preview.lines.filter((l) => l.cost !== null && l.cost > SUSPICIOUS_LINE_RM);
     const costOverPrice = preview.hasRecipe && priceN !== null && preview.costPerItem > priceN;
@@ -221,7 +230,7 @@ export default function ProductEditor({
         confirmLabel: t("pe.saveAnyway"),
         cancelLabel: t("pe.goBack"),
       });
-      if (!ok) return;
+      if (!ok) { setSaving(false); return; }
     }
     clearDraft();
     onSave({
@@ -347,9 +356,25 @@ export default function ProductEditor({
             const ing = byId.get(l.ingredientId);
             const units = ing ? compatibleUnits(ing.packUnit) : [l.unit];
             const lc = preview.lines[idx];
+            const pq = (pickQ[l.key] ?? "").trim().toLowerCase();
+            const match = (i: Ingredient) => !pq || i.id === l.ingredientId || i.name.toLowerCase().includes(pq);
             return (
               <div key={l.key} className="border-b border-line pb-2">
                 <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    aria-label={t("pe.searchIng")}
+                    placeholder={t("pe.searchIng")}
+                    autoComplete="off"
+                    className="field w-36"
+                    value={pickQ[l.key] ?? ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setPickQ((m) => ({ ...m, [l.key]: v }));
+                      const hits = ingredients.filter((i) => v.trim() && i.name.toLowerCase().includes(v.trim().toLowerCase()));
+                      if (hits.length === 1) setLine(l.key, { ingredientId: hits[0].id });
+                    }}
+                  />
                   <select
                     aria-label={t("pe.ingredient")}
                     className="field min-w-0 flex-1 basis-48"
@@ -366,11 +391,11 @@ export default function ProductEditor({
                     {l.ingredientId !== "" && !ing && <option value={l.ingredientId}>{t("line.deleted")}</option>}
                     <option value={NEW_INGREDIENT}>{t("pe.newIng")}</option>
                     <optgroup label={t("pe.groupIng")}>
-                      {foods.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                      {foods.filter(match).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                     </optgroup>
-                    {packaging.length > 0 && (
+                    {packaging.some(match) && (
                       <optgroup label={t("pe.groupPack")}>
-                        {packaging.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                        {packaging.filter(match).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                       </optgroup>
                     )}
                   </select>
@@ -451,7 +476,7 @@ export default function ProductEditor({
           <button type="button" onClick={cancel} className="btn">
             {t("common.cancel")}
           </button>
-          <button type="button" onClick={save} disabled={!valid} className="btn btn-primary">
+          <button type="button" onClick={save} disabled={!valid || saving} className="btn btn-primary">
             {t("pe.save")}
           </button>
         </div>

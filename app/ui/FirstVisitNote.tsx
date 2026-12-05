@@ -5,6 +5,8 @@ import { useState } from "react";
 import type { BusinessType } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { BusinessTypePicker } from "./BusinessType";
+import { useConfirm } from "./ConfirmDialog";
+import { useDataActions } from "./useDataActions";
 
 const KEY = "lakulaba.firstVisitNote.dismissed";
 
@@ -38,6 +40,8 @@ export default function FirstVisitNote({
   onChooseType: (t: BusinessType) => void;
 }) {
   const { t } = useI18n();
+  const { ask, dialog } = useConfirm();
+  const { resetAll } = useDataActions(ask);
   const [dismissed, setDismissed] = useState(wasDismissed);
   const askType = businessType === undefined;
   const example = showExample && !dismissed;
@@ -70,16 +74,22 @@ export default function FirstVisitNote({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p>
             {t(exampleKind === "franchise" ? "first.exampleFranchise" : "first.exampleRestaurant")} {t("first.clearPre")}{" "}
-            <Link href="/products" className="text-action text-sm">
+            <Link href="/settings" className="text-action text-sm">
               {t("first.clearLink")}
             </Link>{" "}
             {t("first.clearPost")}
           </p>
-          <button type="button" onClick={dismiss} className="btn btn-sm">
-            {t("first.gotIt")}
-          </button>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => resetAll(dismiss)} className="btn btn-sm btn-danger">
+              {t("first.startEmpty")}
+            </button>
+            <button type="button" onClick={dismiss} className="btn btn-sm">
+              {t("first.gotIt")}
+            </button>
+          </div>
         </div>
       )}
+      {dialog}
     </aside>
   );
 }

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { compareWithMarket, convert, effectiveIngredient, hqVsMarket, usesHqPrice } from "@/lib/costing/calc";
 import { UNITS, type Ingredient, type MarketRef, type Unit } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import { useConfirm } from "../ui/ConfirmDialog";
 import { packLabel, parseNum, positiveProblem, rm, shortDate, unitPriceLabel } from "./format";
 
 type Draft = {
@@ -228,7 +229,9 @@ export default function IngredientsPanel({
   franchise?: boolean;
 }) {
   const { t } = useI18n();
+  const { ask, dialog } = useConfirm();
   const [editing, setEditing] = useState<Draft | null>(null);
+  const [q, setQ] = useState("");
   // Ingredient whose Delete was tapped while it is still used in recipes.
   const [blocked, setBlocked] = useState<string | null>(null);
   const marketByGroup = new Map(markets.map((m) => [m.group, m]));
@@ -245,12 +248,20 @@ export default function IngredientsPanel({
     savedHq: i.hqSupplyPrice,
   });
 
-  function applyMarketPrice(ing: Ingredient, m: MarketRef) {
+  async function applyMarketPrice(ing: Ingredient, m: MarketRef) {
     if (m.packSize === null || m.packUnit === null) return;
+    const ok = await ask({
+      title: t("ing.useMarket"),
+      body: t("ing.useMarketConfirm", { name: ing.name, current: rm(ing.purchasePrice), market: rm(m.price) }),
+      confirmLabel: t("ing.useMarket"),
+      cancelLabel: t("common.cancel"),
+    });
+    if (!ok) return;
     onSave({ ...ing, purchasePrice: m.price, packSize: m.packSize, packUnit: m.packUnit });
   }
 
-  const sorted = [...ingredients].sort(
+  const needle = q.trim().toLowerCase();
+  const sorted = ingredients.filter((i) => !needle || i.name.toLowerCase().includes(needle)).sort(
     (a, b) => Number(!!a.isPackaging) - Number(!!b.isPackaging) || a.name.localeCompare(b.name),
   );
 
@@ -269,6 +280,17 @@ export default function IngredientsPanel({
           {t("ing.add")}
         </button>
       </div>
+      <label className="field-label max-w-sm text-[13.5px]">
+        {t("ing.search")}
+        <input
+          className="field"
+          type="search"
+          value={q}
+          placeholder={t("ing.searchPh")}
+          autoComplete="off"
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </label>
 
       {editing && (
         <IngredientForm
@@ -379,6 +401,7 @@ export default function IngredientsPanel({
           </tbody>
         </table>
       </div>
+      {dialog}
     </div>
   );
 }

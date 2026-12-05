@@ -10,7 +10,9 @@ const listeners = new Set<() => void>();
 function readLang(): Lang {
   try {
     const v = window.localStorage.getItem(STORAGE_KEY);
-    return isLang(v) ? v : DEFAULT_LANG;
+    if (isLang(v)) return v;
+    if (typeof navigator !== "undefined" && navigator.language.startsWith("ms")) return "ms";
+    return DEFAULT_LANG;
   } catch {
     return DEFAULT_LANG;
   }

@@ -61,6 +61,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   const { loadSample } = useDataActions(ask);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<"all" | Category>("all");
+  const [sortBy, setSortBy] = useState<"margin" | "name" | "price">("margin");
   const [selId, setSelId] = useState<string | null>(null);
   // Product being edited in the dialog: undefined = closed, null = new product.
   // Unsaved changes are kept as a draft (see productDraft.ts); a banner offers
@@ -99,7 +100,11 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   // since they need attention.
   const shown = [...state.products]
     .filter((p) => (cat === "all" || catOf(p) === cat) && (!needle || p.name.toLowerCase().includes(needle)))
-    .sort((a, b) => (costingById.get(a.id)?.marginPct ?? -Infinity) - (costingById.get(b.id)?.marginPct ?? -Infinity));
+    .sort((a, b) => {
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "price") return (b.sellingPrice ?? 0) - (a.sellingPrice ?? 0);
+      return (costingById.get(a.id)?.marginPct ?? -Infinity) - (costingById.get(b.id)?.marginPct ?? -Infinity);
+    });
   const selected = shown.find((p) => p.id === selId) ?? shown[0];
   const sc = selected ? costingById.get(selected.id) : undefined;
 
@@ -121,6 +126,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     }));
     setSelId(id);
     setEditing(undefined);
+    toast(t("mc.productSaved"));
   }
 
   /** Save an ingredient; returns its id (a new one for a new ingredient). */
@@ -274,6 +280,14 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                 onChange={(e) => setQ(e.target.value)}
               />
             </label>
+            <label className="field-label mt-2 text-[13.5px]">
+              {t("mc.sortLabel")}
+              <select className="field" value={sortBy} onChange={(e) => setSortBy(e.target.value as "margin" | "name" | "price")}>
+                <option value="margin">{t("mc.sortMargin")}</option>
+                <option value="name">{t("mc.sortName")}</option>
+                <option value="price">{t("mc.sortPrice")}</option>
+              </select>
+            </label>
             <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("mc.catLabel")}>
               {catTabs.map((c) => (
                 <button key={c} type="button" className="tab" aria-pressed={cat === c} onClick={() => setCat(c)}>
@@ -299,7 +313,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                       <ProductIcon productId={p.id} size={36} />
                       <span className="min-w-0">
                         <span className="flex items-center justify-between gap-2 font-semibold">
-                          <span className="min-w-0 truncate">
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                             {p.name}
                             <span className="block text-xs font-normal text-muted">{t(`cat.${catOf(p)}` as "cat.rice")}</span>
                           </span>
@@ -362,7 +376,6 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                     <tr>
                       <th scope="col">{t("mc.colIng")}</th>
                       <th scope="col">{t("mc.colUsed")}</th>
-                      <th scope="col" className="num">{t("mc.colBatch")}</th>
                       <th scope="col" className="num">{t("mc.colItem")}</th>
                       <th scope="col" className="num">{t("mc.colShare")}</th>
                     </tr>
@@ -382,14 +395,13 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                         <Td label={t("mc.colUsed")}>
                           {l.quantity} {l.unit}
                         </Td>
-                        <Td label={t("mc.colBatch")} className="num">
+                        <Td label={t("mc.colItem")} className="num">
                           {l.cost === null ? (
                             <span className="pill pill-bad">{l.error && lineErrorText(l.error, t)}</span>
                           ) : (
-                            rm(l.cost)
+                            rm(l.cost / sc.batchYield)
                           )}
                         </Td>
-                        <Td label={t("mc.colItem")} className="num">{l.cost === null ? "—" : rm(l.cost / sc.batchYield)}</Td>
                         <Td label={t("mc.colShare")} className="num">
                           {l.cost === null || sc.batchCost <= 0 ? "—" : `${((l.cost / sc.batchCost) * 100).toFixed(1)}%`}
                         </Td>
@@ -527,6 +539,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
           <ProductEditor
             key={editing?.id ?? "new"}
             product={editing}
+            otherNames={state.products.filter((p) => p.id !== editing?.id).map((p) => p.name)}
             ingredients={costIngredients}
             franchise={franchise}
             target={target}

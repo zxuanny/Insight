@@ -459,7 +459,7 @@ function Reports({ markets, marketSource, marketRows, show }: Props & { show: Sh
                         const share = ingTotal > 0 ? (cost / ingTotal) * 100 : 0;
                         return (
                           <li key={name} className="grid grid-cols-[minmax(110px,1.2fr)_minmax(0,2fr)_116px_52px] items-center gap-2.5 py-1.5 max-[760px]:grid-cols-[minmax(0,1fr)_auto_44px]">
-                            <span className="truncate" title={name}>{name}</span>
+                            <span className="break-words [overflow-wrap:anywhere]" title={name}>{name}</span>
                             <span className="relative h-2.5 rounded-[5px] bg-cream max-[760px]:hidden" aria-hidden="true">
                               <span className="block h-full rounded-[5px] bg-crust" style={{ width: `${share}%` }} />
                             </span>
