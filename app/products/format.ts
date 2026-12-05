@@ -64,7 +64,7 @@ export function shortDate(isoDay: string | null, lang: "en" | "ms" = "en"): stri
 /** Parse a user-typed number; null if empty or invalid. */
 export function parseNum(s: string): number | null {
   if (s.trim() === "") return null;
-  const n = Number(s);
+  const n = Number(/^[^,.]*,[^,.]*$/.test(s) ? s.replace(",", ".") : s);
   return Number.isFinite(n) ? n : null;
 }
 

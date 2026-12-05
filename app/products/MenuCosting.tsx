@@ -313,7 +313,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                       <ProductIcon productId={p.id} size={36} />
                       <span className="min-w-0">
                         <span className="flex items-center justify-between gap-2 font-semibold">
-                          <span className="min-w-0 truncate">
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                             {p.name}
                             <span className="block text-xs font-normal text-muted">{t(`cat.${catOf(p)}` as "cat.rice")}</span>
                           </span>
@@ -376,7 +376,6 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                     <tr>
                       <th scope="col">{t("mc.colIng")}</th>
                       <th scope="col">{t("mc.colUsed")}</th>
-                      <th scope="col" className="num">{t("mc.colBatch")}</th>
                       <th scope="col" className="num">{t("mc.colItem")}</th>
                       <th scope="col" className="num">{t("mc.colShare")}</th>
                     </tr>
@@ -396,14 +395,13 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                         <Td label={t("mc.colUsed")}>
                           {l.quantity} {l.unit}
                         </Td>
-                        <Td label={t("mc.colBatch")} className="num">
+                        <Td label={t("mc.colItem")} className="num">
                           {l.cost === null ? (
                             <span className="pill pill-bad">{l.error && lineErrorText(l.error, t)}</span>
                           ) : (
-                            rm(l.cost)
+                            rm(l.cost / sc.batchYield)
                           )}
                         </Td>
-                        <Td label={t("mc.colItem")} className="num">{l.cost === null ? "—" : rm(l.cost / sc.batchYield)}</Td>
                         <Td label={t("mc.colShare")} className="num">
                           {l.cost === null || sc.batchCost <= 0 ? "—" : `${((l.cost / sc.batchCost) * 100).toFixed(1)}%`}
                         </Td>
@@ -541,6 +539,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
           <ProductEditor
             key={editing?.id ?? "new"}
             product={editing}
+            otherNames={state.products.filter((p) => p.id !== editing?.id).map((p) => p.name)}
             ingredients={costIngredients}
             franchise={franchise}
             target={target}

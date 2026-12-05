@@ -290,6 +290,8 @@ const en = {
   "pe.newIngTitle": "New ingredient: what you pay per pack",
   "pe.newIngAria": "New ingredient",
   "pe.dup": "{name} is already in the list. Choose it instead.",
+  "pe.dupProduct": "A product called {name} already exists. Use a different name.",
+  "pe.searchIng": "Search ingredients",
   "pe.namePhSantan": "e.g. Santan",
   "pe.addIngredient": "Add ingredient",
 
@@ -1478,6 +1480,8 @@ const ms: Record<MessageKey, string> = {
   "pe.newIngTitle": "Bahan baharu: harga yang anda bayar setiap pek",
   "pe.newIngAria": "Bahan baharu",
   "pe.dup": "{name} sudah ada dalam senarai. Pilih yang itu.",
+  "pe.dupProduct": "Produk bernama {name} sudah wujud. Guna nama lain.",
+  "pe.searchIng": "Cari bahan",
   "pe.namePhSantan": "cth. Santan",
   "pe.addIngredient": "Tambah bahan",
 
