@@ -146,7 +146,13 @@ function subscribe(listener: () => void) {
   };
 }
 
-function save(next: CostingState) {
+/** Set while signed in with a real account: every saved change is also sent here. */
+let remoteSaver: ((s: CostingState) => void) | null = null;
+export function setRemoteSaver(fn: ((s: CostingState) => void) | null) {
+  remoteSaver = fn;
+}
+
+function save(next: CostingState, remote = true) {
   // Last line of defence: never store NaN, Infinity or a malformed state.
   if (!isValidState(next)) {
     console.error("Refused to save invalid costing data.");
@@ -158,6 +164,27 @@ function save(next: CostingState) {
   } catch {
     // Quota or privacy mode: keep working in memory for this session.
   }
+  listeners.forEach((l) => l());
+  if (remote) remoteSaver?.(next);
+}
+
+/** Data loaded from the account: shown and cached locally, not sent back. */
+export function replaceState(next: unknown): boolean {
+  if (!isValidState(next)) return false;
+  save(migrate(next), false);
+  return true;
+}
+
+/** Sign-out of a real account: forget the local copy (the next visitor
+ *  starts from the sample again). */
+export function clearLocalState() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+  current = null;
   listeners.forEach((l) => l());
 }
 
