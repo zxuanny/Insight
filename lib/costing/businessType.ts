@@ -1,4 +1,4 @@
-import { franchiseDemoState } from "./demo";
+import { demoState, franchiseDemoState } from "./demo";
 import { settingsOf } from "./settings";
 import type { BusinessType, CostingState } from "./types";
 
@@ -11,8 +11,10 @@ export function withBusinessType(s: CostingState, bt: BusinessType): CostingStat
   const untouchedSample =
     s.products.length > 0 &&
     s.products.every((p) => p.demo) &&
-    s.ingredients.every((i) => i.demo) &&
-    !s.products.some((p) => p.id.startsWith("fr-"));
-  if (bt === "franchise" && untouchedSample) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
+    s.ingredients.every((i) => i.demo);
+  const frSample = s.products.some((p) => p.id.startsWith("fr-"));
+  if (bt === "franchise" && untouchedSample && !frSample) return { ...franchiseDemoState(), ...settingsOf(s), businessType: "franchise" };
+  // Back to SME: swap the sample outlet (HQ prices) for the SME sample restaurant.
+  if (bt === "sme" && untouchedSample && frSample) return { ...demoState(), ...settingsOf(s), businessType: "sme" };
   return { ...s, businessType: bt };
 }

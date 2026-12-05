@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/demo";
+import { withBusinessType } from "@/lib/costing/businessType";
 import { costAll, marginTarget, priceForTargetMargin } from "@/lib/costing/calc";
 import {
   TEXT_MAX,
@@ -235,9 +236,9 @@ function BusinessTab({ state, update }: { state: CostingState; update: Update })
     setErrs(e);
     if (e.length) return;
     update((s) => ({
-      ...s,
+      // Swaps in the matching sample (HQ prices or not) while the sample is untouched.
+      ...withBusinessType(s, draft.type),
       shopName: draft.name.trim() || undefined,
-      businessType: draft.type,
       address: draft.address.trim() || undefined,
       phone: draft.phone.trim() || undefined,
       bizHours: draft.hours,
