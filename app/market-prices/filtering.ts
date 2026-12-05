@@ -38,7 +38,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /** Every typed word must appear in the English name, the BM / everyday words
  *  or a PriceCatcher item name. */
-export function matchesSearch(ing: Ingredient, q: string): boolean {
+function matchesSearch(ing: Ingredient, q: string): boolean {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const text = fold([ing.name, ...(MARKET_SEARCH_WORDS[ing.group ?? ""] ?? []), ...(ing.pricecatcher_items ?? [])].join(" | "));

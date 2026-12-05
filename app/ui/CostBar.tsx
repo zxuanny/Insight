@@ -100,23 +100,3 @@ export default function CostBar({
     </div>
   );
 }
-
-export function CostBarLegend({ target }: { target: number }) {
-  const { t } = useI18n();
-  return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-label={t("legend.label")}>
-      <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-tan ring-1 ring-inset ring-black/10" /> {t("bar.cost")}
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gain" /> {t("bar.profit")}
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rise" /> {t("legend.below", { target })}
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className="inline-block h-3 w-0.5 rounded bg-ink/70" /> {t("legend.mark", { target })}
-      </li>
-    </ul>
-  );
-}

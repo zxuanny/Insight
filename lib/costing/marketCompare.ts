@@ -14,7 +14,7 @@ export const MARKET_SAME_BAND_PCT = 2;
 
 export type Verdict = "above" | "same" | "below";
 
-export function verdictOf(pct: number): Verdict {
+function verdictOf(pct: number): Verdict {
   return pct > MARKET_SAME_BAND_PCT ? "above" : pct < -MARKET_SAME_BAND_PCT ? "below" : "same";
 }
 

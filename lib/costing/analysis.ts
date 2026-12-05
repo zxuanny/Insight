@@ -31,9 +31,9 @@ export function formatRmInText(text: string): string {
   });
 }
 
-export type CostShare = { ingredient: string; costPerItem: number; sharePct: number };
+type CostShare = { ingredient: string; costPerItem: number; sharePct: number };
 
-export type MarketSignal = {
+type MarketSignal = {
   ingredient: string;
   /** + means the shop pays more than the PriceCatcher median. */
   youPayVsMarketPct: number;

@@ -3,7 +3,7 @@
  *  text next to it carries the name. A light-line version is swapped in for
  *  the dark theme (see .logo-on-light / .logo-on-dark in globals.css). The
  *  favicon is app/icon.png. */
-export const LOGO_RATIO = 1462 / 1003;
+const LOGO_RATIO = 1462 / 1003;
 
 export default function Logo({ size = 34 }: { size?: number }) {
   const w = Math.round(size * LOGO_RATIO);

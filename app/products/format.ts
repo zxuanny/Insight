@@ -17,10 +17,6 @@ export function profitText(n: number, t: Translate, cap = false): string {
   return `${cap ? capital(word) : word} ${rm(Math.abs(n))}`;
 }
 
-/** Money cell: "RM 1.88", or "Loss RM 0.40" for a negative amount. */
-export const rmOrLoss = (n: number, t: Translate) =>
-  Math.round(n * 100) < 0 ? `${capital(t("money.loss"))} ${rm(-n)}` : rm(n);
-
 /** Sen with thousands separators: "RM 3,201.29". Used throughout the report. */
 export const rmFull = (n: number) =>
   `RM ${round2(n).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -69,7 +65,7 @@ export function parseNum(s: string): number | null {
 }
 
 /** Largest price, pack size, quantity or yield a form accepts. */
-export const MAX_INPUT = 1_000_000;
+const MAX_INPUT = 1_000_000;
 
 /** Warning for a field that must be a number above 0, or null if it is fine.
  *  `label` starts the sentence, e.g. "Selling price". */
