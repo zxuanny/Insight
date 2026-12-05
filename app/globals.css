@@ -53,6 +53,7 @@
 @theme inline {
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-brand: var(--font-fredoka), "Trebuchet MS", ui-rounded, system-ui, sans-serif;
 }
 
 :root {
@@ -646,5 +647,28 @@ body,
     padding-bottom: 0.5625rem !important;
     border-bottom: 1px solid var(--color-line) !important;
     text-align: left;
+  }
+}
+
+/* ---- Logo: dark-line cup on light surfaces, light-line cup in dark theme --- */
+.logo-on-dark {
+  display: none;
+}
+@media screen {
+  :root[data-theme="dark"] .logo-on-light {
+    display: none;
+  }
+  :root[data-theme="dark"] .logo-on-dark {
+    display: block;
+  }
+}
+
+/* ---- Landing page ----------------------------------------------------- */
+html:has(.landing-page) {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing-page) {
+    scroll-behavior: auto;
   }
 }

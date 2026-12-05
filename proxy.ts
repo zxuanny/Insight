@@ -3,7 +3,8 @@ import { ONBOARDING_COOKIE, ONBOARDING_PENDING, SCALE_PATH, SESSION_COOKIE, SESS
 
 /**
  * Demo sign-in gate (Next.js 16 "proxy", formerly middleware).
- * Pages need the demo session cookie, otherwise they redirect to /login.
+ * Pages need the demo session cookie, otherwise they redirect to /login
+ * (or, for the site root "/", to the public landing page /welcome).
  * After the prototype sign-up, the business scale step must be finished
  * first: while the onboarding cookie is set, every app page redirects to it.
  * /api routes, /login, /signup and static files are not matched, so they keep
@@ -19,6 +20,11 @@ export function proxy(request: NextRequest) {
   url.search = "";
 
   if (!signedIn) {
+    // A first visit to the site opens the public landing page.
+    if (path === "/") {
+      url.pathname = "/welcome";
+      return NextResponse.redirect(url);
+    }
     url.pathname = "/login";
     if (from !== "/" && path !== SCALE_PATH) url.searchParams.set("next", from);
     return NextResponse.redirect(url);

@@ -77,7 +77,7 @@ export default function BusinessScaleClient() {
       {/* On narrow phones the buttons drop to their own line instead of widening the page. */}
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-[11px]">
-          <Logo size={44} cup />
+          <Logo size={44} />
           <Wordmark by={t("brand.by")} size={22} />
         </span>
         <span className="ml-auto">

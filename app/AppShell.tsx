@@ -243,6 +243,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
     </Suspense>
   );
 
+  // Public landing page: its own header and footer, no sidebar.
+  if (pathname === "/welcome") {
+    return (
+      <>
+        {titleSync}
+        {children}
+      </>
+    );
+  }
+
   // Sign-in, prototype sign-up and the business scale step: no sidebar.
   if (pathname === "/login" || pathname === "/signup" || pathname.startsWith("/signup/")) {
     return (

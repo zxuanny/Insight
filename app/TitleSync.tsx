@@ -11,6 +11,8 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
  *  page change. */
 function titleKey(path: string, tab: string | null): MessageKey | null {
   switch (path) {
+    case "/welcome":
+      return "title.welcome";
     case "/login":
       return "title.login";
     case "/signup":

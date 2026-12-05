@@ -110,7 +110,7 @@ export default function SignupClient() {
         <Preferences />
       </div>
       <Link href="/login" aria-label={t("app.name")} className="flex items-center gap-[11px] rounded-md">
-        <Logo size={52} cup />
+        <Logo size={52} />
         <Wordmark by={t("brand.by")} size={26} />
       </Link>
       <p className="mb-5 mt-1.5 text-sm text-muted">{t("app.tagline")}</p>

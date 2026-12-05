@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Sans } from "next/font/google";
+import { Fraunces, Fredoka, IBM_Plex_Sans } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import AppShell from "./AppShell";
@@ -11,6 +11,13 @@ const plexSans = IBM_Plex_Sans({
   variable: "--font-plex-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+// Rounded brand face: the "LakuLaba" name and the landing page headings.
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 // Display face, page titles only.
@@ -31,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plexSans.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${plexSans.variable} ${fraunces.variable} ${fredoka.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

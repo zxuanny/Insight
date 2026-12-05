@@ -14,7 +14,12 @@ import {
 import { CATEGORIES, type Category, type Ingredient, type MarketRef, type Product } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import MarginPill from "../ui/MarginPill";
+import { useIsPhone } from "../ui/useIsPhone";
 import { rm } from "./format";
+
+function fileSize(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 /** Photos are shrunk to this many pixels on the long side before upload:
  *  plenty for reading a menu, and well under the 4 MB limit. */
@@ -50,7 +55,8 @@ const SHOWN_ERRORS: MenuScanErrorCode[] = ["missing_key", "too_large", "unsuppor
 type Phase ={ step: "choose"; error?: MenuScanErrorCode } | { step: "reading" } | { step: "review"; model: string };
 
 /**
- * "Add product" dialog: type one product in, or upload / photograph a menu.
+ * "Add product" dialog: drag and drop (or browse for) a menu file and press
+ * Upload, take a photo on a phone, or type one product in yourself.
  * A read menu becomes a review list: each item with its price, its guessed
  * ingredients and what they cost (owner's price, KPDN price or AI estimate),
  * and the margin. Ticked items are added with their ingredients.
@@ -79,6 +85,29 @@ export default function MenuImport({
   const [items, setItems] = useState<ReviewItem[]>([]);
   const uploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  /** The file chosen by Browse or drag-and-drop, sent when Upload is pressed. */
+  const [picked, setPicked] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  /** dragenter/dragleave also fire for child elements; count them so the
+   *  highlight doesn't flicker while the pointer moves over the icon. */
+  const dragDepth = useRef(0);
+  const isPhone = useIsPhone();
+
+  /** Checks a chosen or dropped file before it is kept for upload. Pictures
+   *  are shrunk before sending, so only a PDF can be refused for size here. */
+  function pick(file: File | undefined) {
+    if (!file) return;
+    if (!MENU_SCAN_TYPES.includes(file.type)) {
+      setPicked(null);
+      return setPhase({ step: "choose", error: "unsupported" });
+    }
+    if (!/^image\//.test(file.type) && file.size > MENU_SCAN_MAX_BYTES) {
+      setPicked(null);
+      return setPhase({ step: "choose", error: "too_large" });
+    }
+    setPhase({ step: "choose" });
+    setPicked(file);
+  }
 
   async function read(file: File | undefined) {
     if (!file) return;
@@ -98,6 +127,7 @@ export default function MenuImport({
       return setPhase({ step: "choose", error: "network" });
     }
     if (!res.ok) return setPhase({ step: "choose", error: res.error });
+    setPicked(null);
     setItems(res.items.map((i) => ({ ...i, include: true, priceText: i.sellingPrice === null ? "" : i.sellingPrice.toFixed(2) })));
     setPhase({ step: "review", model: res.modelName });
   }
@@ -114,7 +144,7 @@ export default function MenuImport({
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
-          void read(e.target.files?.[0]);
+          pick(e.target.files?.[0]);
           e.target.value = "";
         }}
       />
@@ -149,15 +179,7 @@ export default function MenuImport({
   }
 
   if (phase.step === "choose") {
-    const choices = [
-      { kind: "upload", label: t("mscan.upload"), sub: t("mscan.uploadSub") },
-      { kind: "photo", label: t("mscan.photo"), sub: t("mscan.photoSub") },
-      { kind: "manual", label: t("mscan.manual"), sub: t("mscan.manualSub") },
-    ] as const;
-    const choose = (kind: (typeof choices)[number]["kind"]) => {
-      if (kind === "manual") onManual();
-      else (kind === "upload" ? uploadRef : cameraRef).current?.click();
-    };
+    const pickedIsImage = picked ? /^image\//.test(picked.type) : false;
     return (
       <div>
         {fileInputs}
@@ -170,20 +192,119 @@ export default function MenuImport({
             {t(`mscan.err.${SHOWN_ERRORS.includes(phase.error) ? phase.error : "other"}` as "mscan.err.other")}
           </p>
         )}
-        <ul className="mt-4 flex flex-col gap-2.5">
-          {choices.map((c) => (
-            <li key={c.kind}>
+
+        <section aria-labelledby="mscan-upload-title" className="mt-4">
+          <h3 id="mscan-upload-title" className="text-[15px] font-semibold">
+            {t("mscan.upload")}
+          </h3>
+          {/* The whole zone opens the file picker; dropping a file on it works too. */}
+          <button
+            type="button"
+            onClick={() => uploadRef.current?.click()}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              dragDepth.current += 1;
+              setDragging(true);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+            }}
+            onDragLeave={() => {
+              dragDepth.current = Math.max(0, dragDepth.current - 1);
+              if (dragDepth.current === 0) setDragging(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              dragDepth.current = 0;
+              setDragging(false);
+              pick(e.dataTransfer.files?.[0]);
+            }}
+            aria-describedby="mscan-upload-rules"
+            className={`mt-2.5 flex min-h-[168px] w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors motion-reduce:transition-none ${
+              dragging ? "border-crust bg-crust-soft" : "border-field/70 bg-cream/40 hover:border-crust hover:bg-hover"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-crust">
+              <path d="M7 18.5h-.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.6 4.5 4.5 0 0 1 17.5 18.5H17" />
+              <path d="M12 12.5v8M8.8 15.5 12 12.3l3.2 3.2" />
+            </svg>
+            <span className="text-[14.5px]">
+              {dragging ? (
+                t("mscan.dropHere")
+              ) : (
+                <>
+                  {t("mscan.drop")} <span className="font-semibold text-link underline underline-offset-2">{t("mscan.browse")}</span>
+                </>
+              )}
+            </span>
+          </button>
+          <p id="mscan-upload-rules" className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[12.5px] text-muted">
+            <span>{t("mscan.formats")}</span>
+            <span>{t("mscan.maxSize")}</span>
+          </p>
+
+          {picked && (
+            <div className="mt-3 flex items-center gap-3 rounded-[10px] border border-line bg-surface p-3" aria-live="polite">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-crust-soft text-[11px] font-bold uppercase text-accent" aria-hidden="true">
+                {pickedIsImage ? "IMG" : "PDF"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold" title={picked.name}>
+                  {picked.name || t("mscan.untitled")}
+                </span>
+                <span className="block text-[12.5px] text-muted">
+                  {fileSize(picked.size)} · {t("mscan.ready")}
+                </span>
+              </span>
               <button
                 type="button"
-                onClick={() => choose(c.kind)}
-                className="w-full rounded-[10px] border border-line p-3.5 text-left hover:border-tan hover:bg-hover"
+                onClick={() => setPicked(null)}
+                aria-label={t("mscan.remove", { name: picked.name || t("mscan.untitled") })}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
               >
-                <span className="block font-semibold">{c.label}</span>
-                <span className="mt-0.5 block text-[13.5px] text-muted">{c.sub}</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            {isPhone ? (
+              <button type="button" className="text-action text-[14px]" onClick={() => cameraRef.current?.click()}>
+                {t("mscan.photo")}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="btn btn-primary" disabled={!picked} onClick={() => void read(picked ?? undefined)}>
+              {t("mscan.uploadBtn")}
+            </button>
+          </div>
+        </section>
+
+        <p className="my-4 flex items-center gap-3 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-muted" aria-hidden="true">
+          <span className="h-px flex-1 bg-line" />
+          {t("mscan.or")}
+          <span className="h-px flex-1 bg-line" />
+        </p>
+
+        <button
+          type="button"
+          onClick={onManual}
+          className="flex w-full items-center gap-3 rounded-[10px] border border-line p-3.5 text-left hover:border-tan hover:bg-hover"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-crust">
+            <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+            <path d="M13.5 6.5l4 4" />
+          </svg>
+          <span>
+            <span className="block font-semibold">{t("mscan.manual")}</span>
+            <span className="mt-0.5 block text-[13.5px] text-muted">{t("mscan.manualSub")}</span>
+          </span>
+        </button>
+
         <div className="mt-5 flex justify-end">
           <button type="button" className="btn" onClick={onCancel}>
             {t("common.cancel")}
