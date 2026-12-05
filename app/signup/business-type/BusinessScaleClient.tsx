@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { finishOnboarding, getPrototypeSignup, getPrototypeSignupServer, subscribeEmail } from "@/lib/auth/demo";
 import { freshStart } from "@/lib/costing/businessType";
+import { finishAccountSetup } from "@/lib/costing/cloud";
+import { supabaseConfigured } from "@/lib/supabase/client";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -63,11 +65,27 @@ export default function BusinessScaleClient() {
   const { update } = useCostingState();
   const signup = useSyncExternalStore(subscribeEmail, getPrototypeSignup, getPrototypeSignupServer);
   const [choice, setChoice] = useState<BusinessType | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saveErr, setSaveErr] = useState(false);
   const titleId = useId();
   const hintId = useId();
 
-  function onContinue() {
-    if (!choice) return;
+  async function onContinue() {
+    if (!choice || busy) return;
+    setSaveErr(false);
+    setBusy(true);
+    const r = await finishAccountSetup(choice, signup?.restaurantName).catch(() => "error" as const);
+    setBusy(false);
+    if (r === "error") {
+      setSaveErr(true);
+      return;
+    }
+    if (r === "ok") {
+      clearDraft();
+      router.replace("/");
+      return;
+    }
+    // No account session: the local demo sign-up.
     // A new person: fresh matching sample and default settings; only the name
     // and profile they just typed on the sign-up form are kept.
     update((s) => freshStart(choice, { shopName: s.shopName, profile: s.profile }));
@@ -145,10 +163,15 @@ export default function BusinessScaleClient() {
 
       <div className="mt-6 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p id={hintId} className="text-[13px] text-muted">
-          {choice ? t("bs.changeLater") : t("bs.pickFirst")}
+          {choice ? t(supabaseConfigured ? "bs.fixedLater" : "bs.changeLater") : t("bs.pickFirst")}
         </p>
-        <button type="button" className="btn btn-primary sm:min-w-[160px]" disabled={!choice} onClick={onContinue}>
-          {t("bs.continue")}
+        {saveErr && (
+          <p role="alert" className="text-sm text-loss">
+            {t("auth.errSave")}
+          </p>
+        )}
+        <button type="button" className="btn btn-primary sm:min-w-[160px]" disabled={!choice || busy} aria-busy={busy} onClick={onContinue}>
+          {busy ? t("auth.busy") : t("bs.continue")}
         </button>
       </div>
     </div>

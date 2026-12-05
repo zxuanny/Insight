@@ -5,6 +5,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import AppShell from "./AppShell";
 import { ToastProvider } from "./ui/Toast";
 import SkipLink from "./SkipLink";
+import AccountSync from "./ui/AccountSync";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <I18nProvider>
           <SkipLink />
+          <AccountSync />
           <ToastProvider>
             <AppShell>{children}</AppShell>
           </ToastProvider>

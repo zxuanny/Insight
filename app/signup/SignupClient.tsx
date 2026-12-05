@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { MIN_PASSWORD, SCALE_PATH, looksLikeEmail, startPrototypeSignup } from "@/lib/auth/demo";
+import { MIN_PASSWORD, SCALE_PATH, endDemoSession, looksLikeEmail, rememberSignup, startPrototypeSignup } from "@/lib/auth/demo";
+import { AUTH_ERR, authErrorKind, type AuthErrorKind } from "@/lib/costing/cloud";
+import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 import { useCostingState } from "@/lib/costing/store";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionary";
@@ -32,6 +34,9 @@ export default function SignupClient() {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [tried, setTried] = useState(false);
+  const [authErr, setAuthErr] = useState<AuthErrorKind | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const passRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
   const refs: Record<FieldId, RefObject<HTMLInputElement | null>> = {
@@ -67,9 +72,11 @@ export default function SignupClient() {
     }
   }
 
-  function onSubmit(ev: FormEvent<HTMLFormElement>) {
+  async function onSubmit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
+    if (busy) return;
     setTried(true);
+    setAuthErr(null);
     const e = textErrors({ fullName, restaurant, email });
     // Read once, compare, never keep.
     const pass = passRef.current?.value ?? "";
@@ -83,6 +90,40 @@ export default function SignupClient() {
     const firstBad = ORDER.find((f) => e[f]);
     if (firstBad) {
       refs[firstBad].current?.focus();
+      return;
+    }
+
+    if (supabaseConfigured) {
+      // Real account: the password goes only to Supabase Auth.
+      setBusy(true);
+      try {
+        const { data, error } = await supabaseBrowser().auth.signUp({
+          email: email.trim(),
+          password: pass,
+          options: {
+            data: { full_name: fullName.trim(), shop_name: restaurant.trim() },
+            emailRedirectTo: `${window.location.origin}/login`,
+          },
+        });
+        if (error) {
+          setAuthErr(authErrorKind(error));
+          return;
+        }
+        if (passRef.current) passRef.current.value = "";
+        if (confirmRef.current) confirmRef.current.value = "";
+        rememberSignup({ fullName, restaurantName: restaurant, email });
+        // Email confirmation on: sign in after confirming (the business type step follows).
+        if (!data.session) {
+          setSentTo(email.trim());
+          return;
+        }
+        endDemoSession();
+        router.replace(SCALE_PATH);
+      } catch (err) {
+        setAuthErr(authErrorKind(err as Error));
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
@@ -209,8 +250,18 @@ export default function SignupClient() {
             />
           )}
         </Field>
-        <button type="submit" className="btn btn-primary mt-1 w-full">
-          {t("su.create")}
+        {authErr && (
+          <p role="alert" className="text-sm text-loss">
+            {t(AUTH_ERR[authErr])}
+          </p>
+        )}
+        {sentTo && (
+          <p role="status" className="notice notice-info !mb-0 text-sm">
+            {t("auth.checkEmail", { email: sentTo })}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary mt-1 w-full" disabled={busy} aria-busy={busy}>
+          {busy ? t("auth.busy") : t("su.create")}
         </button>
       </form>
 

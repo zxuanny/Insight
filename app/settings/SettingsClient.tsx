@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/demo";
+import { getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/demo";
 import { withBusinessType } from "@/lib/costing/businessType";
+import { getAccount, getAccountServer, signOutAll, subscribeAccount } from "@/lib/costing/cloud";
 import { costAll, marginTarget, priceForTargetMargin } from "@/lib/costing/calc";
 import {
   TEXT_MAX,
@@ -220,6 +221,8 @@ function BusinessTab({ state, update }: { state: CostingState; update: Update })
   const [errs, setErrs] = useState<MessageKey[]>([]);
   const d = editing ? draft : saved;
   const typeId = useId();
+  // Real accounts: the business type was fixed at sign-up.
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getAccountServer);
 
   function validate(x: BizDraft): MessageKey[] {
     const e: MessageKey[] = [];
@@ -277,11 +280,12 @@ function BusinessTab({ state, update }: { state: CostingState; update: Update })
         </label>
         <div className="field-label text-[13.5px]">
           <span id={typeId}>{t("set.bizType")}</span>
-          {editing ? (
+          {editing && !account ? (
             <BusinessTypePicker value={d.type} onChange={(b) => setDraft({ ...draft, type: b })} labelledBy={typeId} />
           ) : (
-            <input className={`field ${ro}`} readOnly aria-labelledby={typeId} value={t(d.type === "sme" ? "biz.sme" : "biz.franchise")} />
+            <input className={`field ${account ? "!border-transparent !bg-cream" : ro}`} readOnly aria-labelledby={typeId} value={t(d.type === "sme" ? "biz.sme" : "biz.franchise")} />
           )}
+          {account && <span className="text-xs font-normal text-muted">{t("set.bizTypeFixed")}</span>}
         </div>
         <label className="field-label col-span-full text-[13.5px]">
           {t("set.address")}
@@ -705,8 +709,8 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                endDemoSession();
+              onClick={async () => {
+                await signOutAll();
                 router.replace("/login");
               }}
             >

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { endDemoSession, getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/demo";
+import { getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/demo";
+import { signOutAll } from "@/lib/costing/cloud";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import AlertWatcher from "./AlertWatcher";
@@ -177,9 +178,9 @@ function Footer({ onNavigate }: { onNavigate: () => void }) {
   const email = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
   const railHide = "min-[761px]:max-[1024px]:hidden";
 
-  function signOut() {
+  async function signOut() {
     onNavigate();
-    endDemoSession();
+    await signOutAll();
     router.replace("/login");
   }
 

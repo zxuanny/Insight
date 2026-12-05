@@ -48,6 +48,13 @@ export type PrototypeSignup = { fullName: string; restaurantName: string; email:
 /** Prototype sign-up: starts the demo session, saves the details above and
  *  marks the business scale step as pending. No account is created anywhere. */
 export function startPrototypeSignup(info: { fullName: string; restaurantName: string; email: string }) {
+  rememberSignup(info);
+  document.cookie = `${ONBOARDING_COOKIE}=${ONBOARDING_PENDING}; path=/; max-age=${THIRTY_DAYS}; SameSite=Lax`;
+  startDemoSession(info.email);
+}
+
+/** Keeps the sign-up names for the business type step's greeting. */
+export function rememberSignup(info: { fullName: string; restaurantName: string; email: string }) {
   const record: PrototypeSignup = {
     fullName: info.fullName.trim(),
     restaurantName: info.restaurantName.trim(),
@@ -59,8 +66,6 @@ export function startPrototypeSignup(info: { fullName: string; restaurantName: s
   } catch {
     // Storage blocked: the flow still works for this visit.
   }
-  document.cookie = `${ONBOARDING_COOKIE}=${ONBOARDING_PENDING}; path=/; max-age=${THIRTY_DAYS}; SameSite=Lax`;
-  startDemoSession(record.email);
 }
 
 /** The business scale has been chosen: app pages open normally again. */
@@ -98,6 +103,11 @@ export const getPrototypeSignupServer = (): PrototypeSignup | null => null;
 
 export function startDemoSession(email: string) {
   document.cookie = `${SESSION_COOKIE}=${SESSION_VALUE}; path=/; max-age=${THIRTY_DAYS}; SameSite=Lax`;
+  rememberEmail(email);
+}
+
+/** The signed-in email shown in the top bar and Settings (demo or account). */
+export function rememberEmail(email: string) {
   try {
     window.localStorage.setItem(EMAIL_KEY, email.trim());
     window.localStorage.setItem(SESSION_AT_KEY, new Date().toISOString());
