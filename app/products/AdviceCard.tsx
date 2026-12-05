@@ -13,7 +13,7 @@ import type { AnalyzedProduct } from "@/lib/costing/analysis";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import PriorityPill from "../ui/PriorityPill";
 import ProductIcon from "../ui/ProductIcon";
-import { pct, rm, signedRm0 } from "./format";
+import { pct, rm, round2, signedRm0 } from "./format";
 
 /** Share of the cut applied in the "price + saving" column. */
 export const SAVING_PCT = 10;
@@ -40,10 +40,11 @@ export function numbersFor(c: ProductCosting, target: number, step: number, pric
     price,
     cost,
     profit: price - cost,
-    margin: marginPct(price, cost),
+    margin: marginPct(price, round2(cost)),
   });
-  const sp = reach(c.costPerItem);
-  const sp2 = reach(c.costPerItem - saving);
+  // Rounded to the sen, exactly as shown and as "Apply" saves it.
+  const sp = round2(reach(c.costPerItem));
+  const sp2 = round2(reach(c.costPerItem - saving));
   return {
     below,
     top,
@@ -141,6 +142,7 @@ export default function AdviceCard({
   loading,
   stale,
   collapsible,
+  belowCount,
   onApply,
 }: {
   c: ProductCosting;
@@ -161,6 +163,8 @@ export default function AdviceCard({
   stale: boolean;
   /** Phone layout: only a short summary is shown until the card is tapped. */
   collapsible: boolean;
+  /** Products below the target, for the "run the AI" note. */
+  belowCount: number;
   onApply: (price: number) => void;
 }) {
   const { t } = useI18n();
@@ -173,7 +177,8 @@ export default function AdviceCard({
   // Cut of the biggest ingredient needed to reach the target at today's
   // price (the same cost option the AI route uses).
   const costOpt = n.below ? pricingOptionsFor(c, target, step)?.cost ?? null : null;
-  const potential = n.both.margin;
+  // What "Apply" actually delivers (price only), so the promise matches the result.
+  const potential = n.cmpPrice.margin;
   const potentialOk = potential !== null && potential >= target;
   const improvement = potential === null ? 0 : potential - margin;
   const bigRise = n.rise > 0 && n.risePct > 15;
@@ -295,7 +300,7 @@ export default function AdviceCard({
               </ul>
             </div>
           ) : (
-            priority !== "good" && !loading && <p className="mt-2 text-xs text-muted">{t("adv.aiPending")}</p>
+            priority !== "good" && !loading && <p className="mt-2 text-xs text-muted">{t("adv.aiPending", { n: belowCount })}</p>
           )}
         </section>
 

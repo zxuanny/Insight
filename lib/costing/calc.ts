@@ -149,6 +149,8 @@ export function lineCost(line: RecipeLine, ing: Ingredient | undefined): LineCos
   return { ...base, cost: qtyBase * perBase };
 }
 
+const toSen = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
 export function marginPct(sellingPrice: number, cost: number): number | null {
   return sellingPrice > 0 ? ((sellingPrice - cost) / sellingPrice) * 100 : null;
 }
@@ -164,7 +166,8 @@ export function costProduct(
   const yieldN = product.batchYield > 0 ? product.batchYield : 1;
   const costPerItem = batchCost / yieldN;
   // No recipe: the cost is unknown, so there is no margin (not 100%).
-  const margin = hasRecipe ? marginPct(product.sellingPrice, costPerItem) : null;
+  // From the sen-rounded price and cost, so the margin matches the RM figures shown beside it.
+  const margin = hasRecipe ? marginPct(toSen(product.sellingPrice), toSen(costPerItem)) : null;
   return {
     productId: product.id,
     name: product.name,

@@ -46,10 +46,13 @@ export type MarketMove = {
 const SHOW_PRICES = 6;
 const SHOW_ATTENTION = 5;
 
-/** Extra profit if every low-margin product were priced to reach exactly
- *  the target margin, for 100 of each sold. */
-function upliftPer100(low: ProductCosting[], target: number): number {
-  return low.reduce((sum, c) => sum + (c.costPerItem / (1 - target / 100) - c.sellingPrice) * 100, 0);
+/** Extra profit if every low-margin product moved to its suggested (rounded,
+ *  displayed) price, for 100 of each sold. */
+function upliftPer100(low: ProductCosting[], target: number, step: number): number {
+  return low.reduce((sum, c) => {
+    const p = priceForTargetMargin(c.costPerItem, target, step);
+    return p === null ? sum : sum + (Math.max(c.sellingPrice, p) - c.sellingPrice) * 100;
+  }, 0);
 }
 
 /** Table cell that stacks into a labelled row on phones (see .rt in globals.css). */
@@ -193,7 +196,7 @@ export default function HomeDashboard({
 
   const attention = lowSorted.slice(0, SHOW_ATTENTION);
   const riskyCount = riskyProducts(state, costings, markets, warn).length;
-  const uplift = upliftPer100(low, target);
+  const uplift = upliftPer100(low, pTarget, step);
   const lowList = lowSorted.slice(0, 3).map((c) => c.name).join(", ") + (low.length > 3 ? ` +${low.length - 3}` : "");
 
   return (

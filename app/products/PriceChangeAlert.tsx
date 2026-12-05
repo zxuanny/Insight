@@ -14,6 +14,8 @@ import type { CostingState, Ingredient } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { packLabel, pct, rm } from "./format";
 
+const MAX_ROWS = 5;
+
 export type PriceChange = {
   ingredient: string;
   /** Pack price and size before and after, for the first line. */
@@ -93,6 +95,10 @@ export default function PriceChangeAlert({
   const { ingredient, from, to, direction, target, rows } = change;
   const fell = rows.filter((r) => r.crossedBelow);
   const rose = rows.filter((r) => r.crossedAbove);
+  // Dishes that crossed the target first, so they are never hidden by the cap.
+  const shown = [...rows]
+    .sort((a, b) => Number(b.crossedBelow || b.crossedAbove) - Number(a.crossedBelow || a.crossedAbove))
+    .slice(0, MAX_ROWS);
   const ref = useRef<HTMLElement>(null);
   // On a phone, "Use market price" is tapped far down the list: bring the
   // message into view whenever a new change arrives.
@@ -128,7 +134,7 @@ export default function PriceChangeAlert({
         <p className="mt-2 text-muted">{t("alert.unused")}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-1">
-          {rows.map((r) => (
+          {shown.map((r) => (
             <li
               key={r.productId}
               className={r.crossedBelow ? "font-semibold text-loss" : r.crossedAbove ? "font-semibold text-gain-strong" : ""}
@@ -138,6 +144,7 @@ export default function PriceChangeAlert({
               {r.crossedAbove && <> {t("alert.nowAbove", { target })}</>}
             </li>
           ))}
+          {rows.length > MAX_ROWS && <li className="text-muted">{t("alert.more", { n: rows.length - MAX_ROWS })}</li>}
         </ul>
       )}
 
