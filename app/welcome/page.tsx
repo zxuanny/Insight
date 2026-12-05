@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, SESSION_VALUE } from "@/lib/auth/demo";
+import { supabaseServer } from "@/lib/supabase/server";
 import Landing from "./Landing";
 
 export const metadata = {
@@ -13,8 +14,19 @@ export const metadata = {
  *  (Cache Components): the signed-out page is the prerendered shell and this
  *  streams in with the right buttons for the visitor. */
 async function LandingForVisitor() {
-  const signedIn = (await cookies()).get(SESSION_COOKIE)?.value === SESSION_VALUE;
-  return <Landing signedIn={signedIn} />;
+  const demo = (await cookies()).get(SESSION_COOKIE)?.value === SESSION_VALUE;
+  return <Landing signedIn={demo || (await hasAccountUser())} />;
+}
+
+/** A real Supabase account is signed in (checked with Supabase Auth). */
+async function hasAccountUser(): Promise<boolean> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return false;
+  try {
+    const { data } = await (await supabaseServer()).auth.getUser();
+    return !!data.user;
+  } catch {
+    return false;
+  }
 }
 
 /** Public landing page. Signed-out visits to "/" are redirected here by

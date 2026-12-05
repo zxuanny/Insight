@@ -139,6 +139,21 @@ export async function finishAccountSetup(bt: BusinessType, localShopName?: strin
   return "ok";
 }
 
+/** Before the demo starts: cut the account off WITHOUT saving anything to it,
+ *  end its session and drop its local copy, so demo data never reaches it. */
+export async function detachAccount() {
+  setRemoteSaver(null);
+  clearTimeout(timer);
+  pending = null;
+  if (supabaseConfigured) {
+    const sb = supabaseBrowser();
+    const { data } = await sb.auth.getSession();
+    if (data.session) await sb.auth.signOut().catch(() => {});
+  }
+  clearLocalState();
+  setAccount(null);
+}
+
 /** Sign out of the account (if any) and the demo. An account's local copy is
  *  removed so the next person on this browser doesn't see it. */
 export async function signOutAll() {

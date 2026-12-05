@@ -533,8 +533,8 @@ function Hero({ signedIn }: { signedIn: boolean }) {
   const [hold, setHold] = useState(false);
   const [index, setIndex] = useCarousel(SLIDES.length, hold || reduced);
 
-  function tryDemo() {
-    startDemo();
+  async function tryDemo() {
+    await startDemo();
     router.push(safeNext(null));
   }
 

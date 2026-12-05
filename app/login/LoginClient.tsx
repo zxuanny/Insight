@@ -137,7 +137,7 @@ export default function LoginClient() {
         </button>
       </form>
 
-      <button type="button" onClick={() => { startDemo(); router.replace(safeNext(new URLSearchParams(window.location.search).get("next"))); }} className="btn mt-2.5 w-full">
+      <button type="button" onClick={async () => { await startDemo(); router.replace(safeNext(new URLSearchParams(window.location.search).get("next"))); }} className="btn mt-2.5 w-full">
         {t("login.demo")}
       </button>
 
