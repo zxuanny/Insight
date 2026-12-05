@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { safeNext, startDemoSession } from "@/lib/auth/demo";
+import { safeNext } from "@/lib/auth/demo";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import Preferences from "../ui/Preferences";
 import Logo from "../ui/Logo";
 import { useReducedMotion } from "../ui/useReducedMotion";
+import { useStartDemo } from "../ui/useStartDemo";
 
 /*
  * Public landing page: the first screen a visitor sees (signed-out visits to
@@ -527,12 +528,13 @@ function FeatureCard({ title, sub, crop, href }: { title: string; sub: string; c
 function Hero({ signedIn }: { signedIn: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
+  const startDemo = useStartDemo();
   const reduced = useReducedMotion();
   const [hold, setHold] = useState(false);
   const [index, setIndex] = useCarousel(SLIDES.length, hold || reduced);
 
   function tryDemo() {
-    startDemoSession(t("login.demoEmail"));
+    startDemo();
     router.push(safeNext(null));
   }
 

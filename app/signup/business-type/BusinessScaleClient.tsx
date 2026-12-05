@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { finishOnboarding, getPrototypeSignup, getPrototypeSignupServer, subscribeEmail } from "@/lib/auth/demo";
-import { withBusinessType } from "@/lib/costing/businessType";
+import { freshStart } from "@/lib/costing/businessType";
 import { useCostingState } from "@/lib/costing/store";
 import type { BusinessType } from "@/lib/costing/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import Logo, { Wordmark } from "../../ui/Logo";
 import Preferences from "../../ui/Preferences";
+import { clearDraft } from "../../products/productDraft";
 
 const OPTIONS: { value: BusinessType; title: MessageKey; label: MessageKey; desc: MessageKey }[] = [
   { value: "sme", title: "bs.smeTitle", label: "bs.smeLabel", desc: "bs.smeDesc" },
@@ -67,7 +68,10 @@ export default function BusinessScaleClient() {
 
   function onContinue() {
     if (!choice) return;
-    update((s) => withBusinessType(s, choice));
+    // A new person: fresh matching sample and default settings; only the name
+    // and profile they just typed on the sign-up form are kept.
+    update((s) => freshStart(choice, { shopName: s.shopName, profile: s.profile }));
+    clearDraft();
     finishOnboarding();
     router.replace("/");
   }
