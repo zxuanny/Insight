@@ -54,7 +54,7 @@ export type Translate = (key: MessageKey, vars?: Vars) => string;
 
 /** Like t(), but `{name}` placeholders listed in `nodes` become React nodes
  *  (e.g. a highlighted number inside a sentence). */
-export type Rich = (key: MessageKey, nodes: Record<string, ReactNode>, vars?: Vars) => ReactNode;
+type Rich = (key: MessageKey, nodes: Record<string, ReactNode>, vars?: Vars) => ReactNode;
 
 type I18n = { lang: Lang; setLang: (l: Lang) => void; t: Translate; rich: Rich };
 

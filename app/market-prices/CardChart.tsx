@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 import { dayLabel } from "../ui/dates";
 import { useReducedMotion } from "../ui/useReducedMotion";
 
-export type ChartPoint = { date: string; price: number };
+type ChartPoint = { date: string; price: number };
 type Row = { t: number; date: string; price: number };
 
 const toMs = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);

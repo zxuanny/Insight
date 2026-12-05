@@ -13,7 +13,7 @@ import type { Category, Ingredient, MarketRef, Product, Unit } from "./types";
  */
 
 /** The AI's guess of a typical retail pack, used when no better price exists. */
-export type PackEstimate = { price: number; packSize: number; packUnit: Unit };
+type PackEstimate = { price: number; packSize: number; packUnit: Unit };
 
 export type ScannedLine = {
   name: string;
@@ -58,9 +58,9 @@ export type PriceSource = "yours" | "kpdn" | "estimate" | "none";
 /** An item as the owner left it on the review screen. */
 export type ReviewItem = ScannedItem & { include: boolean; priceText: string };
 
-export type PlannedLine = { line: ScannedLine; source: PriceSource; ingredientId: string | null };
+type PlannedLine = { line: ScannedLine; source: PriceSource; ingredientId: string | null };
 
-export type ImportPlan = {
+type ImportPlan = {
   /** New ingredients to create, with temporary ids ("new:...") until saved. */
   newIngredients: Ingredient[];
   items: { item: ReviewItem; lines: PlannedLine[]; product: Omit<Product, "id">; costing: ProductCosting }[];

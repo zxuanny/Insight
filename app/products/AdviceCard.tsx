@@ -16,13 +16,13 @@ import ProductIcon from "../ui/ProductIcon";
 import { pct, rm, round2, signedRm0 } from "./format";
 
 /** Share of the cut applied in the "price + saving" column. */
-export const SAVING_PCT = 10;
+const SAVING_PCT = 10;
 
 type Money = { price: number; cost: number; profit: number; margin: number | null };
 
 /** Everything a product card shows as numbers. All of it is plain arithmetic
  *  on the saved costing (calc.ts); the AI only adds words around it. */
-export function numbersFor(c: ProductCosting, target: number, step: number, priceTarget: number) {
+function numbersFor(c: ProductCosting, target: number, step: number, priceTarget: number) {
   const cur: Money = { price: c.sellingPrice, cost: c.costPerItem, profit: c.grossProfit, margin: c.marginPct };
   const below = c.marginPct !== null && c.marginPct < target;
   // Ingredients (packaging left out) by cost per item, biggest first.

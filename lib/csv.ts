@@ -10,12 +10,12 @@ export type Cell = string | number | null | undefined;
 const FORMULA_START = /^[\s]*[=+\-@\t\r]/;
 
 /** Make one text cell safe against formula injection. */
-export function protectText(s: string): string {
+function protectText(s: string): string {
   return FORMULA_START.test(s) ? `'${s}` : s;
 }
 
 /** One CSV field: guarded, then quoted if it holds a comma, quote or newline. */
-export function csvCell(v: Cell): string {
+function csvCell(v: Cell): string {
   if (v === null || v === undefined) return "";
   const text = typeof v === "number" ? (Number.isFinite(v) ? String(v) : "") : protectText(v);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;

@@ -5,9 +5,9 @@ import { useCallback, useSyncExternalStore } from "react";
 /** Light or dark, saved in localStorage and applied as <html data-theme>.
  *  An inline script in the layout sets it before the first paint, so there is
  *  no flash. Printing always uses the light theme (see globals.css). */
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
-export const THEME_KEY = "lakulaba.theme";
+const THEME_KEY = "lakulaba.theme";
 
 /** Runs in <head> before the page paints. */
 export const THEME_INIT_SCRIPT = `try{if(localStorage.getItem("${THEME_KEY}")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}`;

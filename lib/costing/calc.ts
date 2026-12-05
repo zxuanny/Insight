@@ -17,7 +17,7 @@ import type {
 /** Default healthy margin target. Products below the target are highlighted.
  *  The user can change it on /products ("Healthy margin target"); read the
  *  current value with marginTarget(state), never this constant directly. */
-export const LOW_MARGIN_PCT = 65;
+const LOW_MARGIN_PCT = 65;
 
 /** Allowed range for the healthy margin target (the advice route needs < 95). */
 export const TARGET_MIN_PCT = 1;
@@ -49,8 +49,6 @@ const UNIT_INFO: Record<Unit, { dim: Dimension; toBase: number }> = {
   pcs: { dim: "count", toBase: 1 },
 };
 
-const BASE_UNIT: Record<Dimension, string> = { mass: "g", volume: "ml", count: "pc" };
-
 export function isUnit(u: unknown): u is Unit {
   return typeof u === "string" && u in UNIT_INFO;
 }
@@ -75,10 +73,6 @@ export function pricePerBaseUnit(ing: Pick<Ingredient, "purchasePrice" | "packSi
   return ing.purchasePrice / (ing.packSize * UNIT_INFO[ing.packUnit].toBase);
 }
 
-export function baseUnitLabel(unit: Unit): string {
-  return BASE_UNIT[UNIT_INFO[unit].dim];
-}
-
 /** Smallest unit a recipe line should start in for an ingredient bought in
  *  `packUnit`: g for mass, ml for volume, and the ingredient's own count unit
  *  (biji or pcs). Never kg or l, so "100" can't silently mean 100 kg. */
@@ -91,7 +85,7 @@ export function recipeUnitFor(packUnit: Unit): Unit {
 // Product costing
 // ---------------------------------------------------------------------------
 
-export type LineCosting = {
+type LineCosting = {
   ingredientId: string;
   ingredientName: string;
   quantity: number;
@@ -219,7 +213,7 @@ export function costAll(state: CostingState): ProductCosting[] {
   return state.products.map((p) => costProduct(p, byId, target));
 }
 
-export type MarginSummary = {
+type MarginSummary = {
   /** Fully costed products with a believable margin, the only ones counted below. */
   counted: ProductCosting[];
   /** Products left out (no recipe, a line that can't be costed, or no price).
@@ -237,7 +231,7 @@ export type MarginSummary = {
 
 /** Margins below -100% (cost more than twice the price) or above 100% are
  *  treated as probable data mistakes, not real results. */
-export const OUTLIER_MARGIN_PCT = 100;
+const OUTLIER_MARGIN_PCT = 100;
 
 export function isOutlier(c: ProductCosting): boolean {
   return isFullyCosted(c) && Math.abs(c.marginPct as number) > OUTLIER_MARGIN_PCT;
@@ -260,7 +254,7 @@ export function marginSummary(costings: ProductCosting[]): MarginSummary {
 
 /** True when the product has at least one recipe line, every line could be
  *  costed and it has a selling price, so its margin can be trusted. */
-export function isFullyCosted(c: ProductCosting): boolean {
+function isFullyCosted(c: ProductCosting): boolean {
   return c.lines.length > 0 && c.complete && c.marginPct !== null;
 }
 
@@ -306,7 +300,7 @@ export type RiskReason =
 
 /** Why a product at or above the target is risky; empty if it is not. Products
  *  below the target, or without a believable margin, are never risky. */
-export function riskReasons(
+function riskReasons(
   c: ProductCosting,
   ingredientsById: Map<string, Ingredient>,
   marketByGroup: Map<string, MarketRef>,
@@ -344,7 +338,7 @@ export function riskReasons(
   return [...reasons, ...rises.sort((a, b) => b.risePct - a.risePct)];
 }
 
-export type RiskyProduct = { costing: ProductCosting; reasons: RiskReason[] };
+type RiskyProduct = { costing: ProductCosting; reasons: RiskReason[] };
 
 /** Every risky product, lowest margin first. */
 export function riskyProducts(
@@ -362,62 +356,14 @@ export function riskyProducts(
     .sort((a, b) => (a.costing.marginPct as number) - (b.costing.marginPct as number));
 }
 
-/** Products with a margin, lowest margin first, at most `n`. Same rule the
- *  advice route uses to pick its 3 weakest products. */
-export function lowestMargins(costings: ProductCosting[], n: number): ProductCosting[] {
-  return costings
-    .filter((c) => c.marginPct !== null)
-    .sort((a, b) => (a.marginPct as number) - (b.marginPct as number))
-    .slice(0, n);
-}
-
-/** Product with the highest margin, or null if no product has one. */
-export function highestMargin(costings: ProductCosting[]): ProductCosting | null {
-  return costings.reduce<ProductCosting | null>(
-    (best, c) => (c.marginPct !== null && (best === null || c.marginPct > (best.marginPct as number)) ? c : best),
-    null,
-  );
-}
-
-export type CostCut = {
-  ingredientName: string;
-  cutPct: number;
-  /** RM saved per item. */
-  savingPerItem: number;
-  costPerItemAfter: number;
-  marginPctAfter: number | null;
-};
-
-/** Cost-cut scenario used on the advice tab and sent to the AI prompt. */
-export const COST_CUT_PCT = 10;
-
-/** What happens if the product's most expensive ingredient (packaging
- *  excluded) is cut by `cutPct` percent. Null if no ingredient line can be
- *  costed. */
-export function costCut(c: ProductCosting, cutPct = COST_CUT_PCT): CostCut | null {
-  const top = c.lines
-    .filter((l) => !l.isPackaging && l.cost !== null && (l.cost as number) > 0)
-    .sort((a, b) => (b.cost as number) - (a.cost as number))[0];
-  if (!top) return null;
-  const savingPerItem = ((top.cost as number) / c.batchYield) * (cutPct / 100);
-  const costPerItemAfter = c.costPerItem - savingPerItem;
-  return {
-    ingredientName: top.ingredientName,
-    cutPct,
-    savingPerItem,
-    costPerItemAfter,
-    marginPctAfter: marginPct(c.sellingPrice, costPerItemAfter),
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Two-way pricing advice (price option / cost option / combined)
 // ---------------------------------------------------------------------------
 
 /** A price rise above this is flagged "Large increase - customers may notice". */
-export const LARGE_INCREASE_PCT = 15;
+const LARGE_INCREASE_PCT = 15;
 /** The combined option raises the price by at most this much. */
-export const COMBINED_MAX_INCREASE_PCT = 10;
+const COMBINED_MAX_INCREASE_PCT = 10;
 /** Cutting the biggest ingredient by more than this is not counted as a
  *  reasonable cost option on its own. */
 export const REASONABLE_CUT_PCT = 15;
@@ -432,7 +378,7 @@ export function biggestIngredient(c: ProductCosting): BiggestIngredient | null {
   return top ? { name: top.ingredientName, costPerItem: (top.cost as number) / c.batchYield } : null;
 }
 
-export type PriceOption = {
+type PriceOption = {
   newPrice: number;
   increasePct: number;
   marginPctAfter: number | null;
@@ -440,7 +386,7 @@ export type PriceOption = {
   large: boolean;
 };
 
-export type CostOption = {
+type CostOption = {
   ingredient: string;
   /** Whole percent to cut the ingredient by (rounded up so the target is reached). */
   cutPct: number;
@@ -452,7 +398,7 @@ export type CostOption = {
   reasonable: boolean;
 };
 
-export type CombinedOption = {
+type CombinedOption = {
   newPrice: number;
   increasePct: number;
   ingredient: string;
@@ -577,7 +523,7 @@ export function priceForTargetMargin(costPerItem: number, targetPct: number, ste
 // What-if
 // ---------------------------------------------------------------------------
 
-export type WhatIfRow = {
+type WhatIfRow = {
   productId: string;
   name: string;
   before: ProductCosting;
@@ -701,7 +647,7 @@ export function hqVsMarket(ing: Ingredient, market: MarketRef | undefined): numb
 
 /** HQ supplies costing this much more than the market (cost-weighted, %)
  *  count as "expensive": worth raising with HQ before raising prices. */
-export const HQ_SUPPLY_HIGH_PCT = 10;
+const HQ_SUPPLY_HIGH_PCT = 10;
 
 export type RaiseVerdict = "no_change" | "room_to_raise" | "raise_carefully" | "talk_to_hq";
 

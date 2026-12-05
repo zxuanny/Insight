@@ -43,7 +43,7 @@ export const MIN_PASSWORD = 8;
 
 /** What the prototype sign-up keeps in this browser. There is deliberately
  *  no password field: passwords are never stored or sent. */
-export type PrototypeSignup = { fullName: string; restaurantName: string; email: string; createdAt: string };
+type PrototypeSignup = { fullName: string; restaurantName: string; email: string; createdAt: string };
 
 /** Prototype sign-up: starts the demo session, saves the details above and
  *  marks the business scale step as pending. No account is created anywhere. */

@@ -407,6 +407,6 @@ export default function IngredientsPanel({
 }
 
 /** Plain tag. "red" is only for problems that cost money (e.g. recipe can't be costed). */
-export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "red" }) {
+function Badge({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "red" }) {
   return <span className={`tag ${tone === "red" ? "tag-loss" : ""}`}>{children}</span>;
 }

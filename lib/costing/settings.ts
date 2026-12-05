@@ -2,11 +2,10 @@ import type { CostingState, NotifyPrefs, PricingStrategy, RoundingStep } from ".
 
 /** Settings-page values that belong to the shop, not to its products: they
  *  survive "Reset all data" and "Load sample data". */
-export const DEFAULT_WARN_POINTS = 5;
+const DEFAULT_WARN_POINTS = 5;
 export const WARN_MIN = 1;
 export const WARN_MAX = 30;
-export const DEFAULT_ROUNDING: RoundingStep = 0.1;
-export const ROUNDING_STEPS: readonly RoundingStep[] = [0.1, 0.5];
+const DEFAULT_ROUNDING: RoundingStep = 0.1;
 export const TEXT_MAX = 200;
 
 export const isValidWarn = (n: unknown): n is number =>
@@ -26,7 +25,7 @@ export const roundingStep = (s: Pick<CostingState, "pricingStrategy" | "rounding
   pricingStrategy(s) === "round" ? 0.5 : DEFAULT_ROUNDING;
 
 /** Points added to the margin target when working out a suggested price. */
-export const CUSHION_PTS = 5;
+const CUSHION_PTS = 5;
 
 /** The margin a suggested price should reach: the target, plus the cushion
  *  when that strategy is chosen (never above the allowed maximum). */
