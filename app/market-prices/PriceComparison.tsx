@@ -147,6 +147,7 @@ function FranchiseTable({ rows, t }: { rows: ComparisonRow[]; t: Translate }) {
             <th scope="col" className="num">{t("mpc.colHq")}</th>
             <th scope="col" className="num">{t("mpc.colKpdn")}</th>
             <th scope="col" className="num">{t("mpc.colOwnOutlet")}</th>
+            <th scope="col" className="num">{t("mpc.colOutletVsHq")}</th>
             <th scope="col" className="num">{t("mpc.colDiffHq")}</th>
             <th scope="col">{t("mpc.colCompare")}</th>
           </tr>
@@ -163,6 +164,16 @@ function FranchiseTable({ rows, t }: { rows: ComparisonRow[]; t: Translate }) {
               </td>
               <td className="num" data-label={t("mpc.colOwnOutlet")}>
                 <Price value={r.own.price} pack={r.market.unitLabel} />
+              </td>
+              <td className="num" data-label={t("mpc.colOutletVsHq")}>
+                {r.hq && r.hq.price > 0 ? (
+                  <span className={r.own.price > r.hq.price ? "text-loss" : r.own.price < r.hq.price ? "text-gain" : "text-muted"}>
+                    <span className="font-semibold">{signedRm(r.own.price - r.hq.price)}</span>{" "}
+                    <span className="text-xs">({signedPct(((r.own.price - r.hq.price) / r.hq.price) * 100)})</span>
+                  </span>
+                ) : (
+                  <span className="text-muted">—</span>
+                )}
               </td>
               <td className="num" data-label={t("mpc.colDiffHq")}>
                 {r.hq ? <DiffText d={r.hq} /> : <span className="text-muted">—</span>}

@@ -109,7 +109,7 @@ export default function SignupClient() {
       <div className="mb-3.5 flex justify-end">
         <Preferences />
       </div>
-      <Link href="/login" aria-label={t("app.name")} className="flex items-center gap-[11px] rounded-md">
+      <Link href="/welcome" aria-label={t("app.name")} className="flex items-center gap-[11px] rounded-md">
         <Logo size={52} />
         <Wordmark by={t("brand.by")} size={26} />
       </Link>
