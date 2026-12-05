@@ -61,6 +61,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   const { loadSample } = useDataActions(ask);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<"all" | Category>("all");
+  const [sortBy, setSortBy] = useState<"margin" | "name" | "price">("margin");
   const [selId, setSelId] = useState<string | null>(null);
   // Product being edited in the dialog: undefined = closed, null = new product.
   // Unsaved changes are kept as a draft (see productDraft.ts); a banner offers
@@ -99,7 +100,11 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
   // since they need attention.
   const shown = [...state.products]
     .filter((p) => (cat === "all" || catOf(p) === cat) && (!needle || p.name.toLowerCase().includes(needle)))
-    .sort((a, b) => (costingById.get(a.id)?.marginPct ?? -Infinity) - (costingById.get(b.id)?.marginPct ?? -Infinity));
+    .sort((a, b) => {
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "price") return (b.sellingPrice ?? 0) - (a.sellingPrice ?? 0);
+      return (costingById.get(a.id)?.marginPct ?? -Infinity) - (costingById.get(b.id)?.marginPct ?? -Infinity);
+    });
   const selected = shown.find((p) => p.id === selId) ?? shown[0];
   const sc = selected ? costingById.get(selected.id) : undefined;
 
@@ -121,6 +126,7 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
     }));
     setSelId(id);
     setEditing(undefined);
+    toast(t("mc.productSaved"));
   }
 
   /** Save an ingredient; returns its id (a new one for a new ingredient). */
@@ -273,6 +279,14 @@ export default function MenuCosting({ markets, marketSource }: { markets: Market
                 autoComplete="off"
                 onChange={(e) => setQ(e.target.value)}
               />
+            </label>
+            <label className="field-label mt-2 text-[13.5px]">
+              {t("mc.sortLabel")}
+              <select className="field" value={sortBy} onChange={(e) => setSortBy(e.target.value as "margin" | "name" | "price")}>
+                <option value="margin">{t("mc.sortMargin")}</option>
+                <option value="name">{t("mc.sortName")}</option>
+                <option value="price">{t("mc.sortPrice")}</option>
+              </select>
             </label>
             <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("mc.catLabel")}>
               {catTabs.map((c) => (

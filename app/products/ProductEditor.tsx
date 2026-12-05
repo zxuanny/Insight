@@ -90,6 +90,7 @@ export default function ProductEditor({
   );
   // Line whose "+ New ingredient" form is open.
   const [newFor, setNewFor] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Keep unsaved changes; drop the draft once it matches the saved product again.
   useEffect(() => {
@@ -195,7 +196,8 @@ export default function ProductEditor({
   }
 
   async function save() {
-    if (!valid) return;
+    if (!valid || saving) return;
+    setSaving(true);
     // Probable unit mistakes: ask before saving, never block.
     const bigLines = preview.lines.filter((l) => l.cost !== null && l.cost > SUSPICIOUS_LINE_RM);
     const costOverPrice = preview.hasRecipe && priceN !== null && preview.costPerItem > priceN;
@@ -221,7 +223,7 @@ export default function ProductEditor({
         confirmLabel: t("pe.saveAnyway"),
         cancelLabel: t("pe.goBack"),
       });
-      if (!ok) return;
+      if (!ok) { setSaving(false); return; }
     }
     clearDraft();
     onSave({
@@ -451,7 +453,7 @@ export default function ProductEditor({
           <button type="button" onClick={cancel} className="btn">
             {t("common.cancel")}
           </button>
-          <button type="button" onClick={save} disabled={!valid} className="btn btn-primary">
+          <button type="button" onClick={save} disabled={!valid || saving} className="btn btn-primary">
             {t("pe.save")}
           </button>
         </div>
