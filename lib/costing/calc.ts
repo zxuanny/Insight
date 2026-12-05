@@ -536,7 +536,7 @@ export function pricingOptions(
         cutPct: c2.cutPct,
         savingPerItem: c2.saving,
         marginPctAfter: marginPct(np, cost - c2.saving),
-        possible: c2.possible,
+        possible: c2.possible && c2.cutPct <= REASONABLE_CUT_PCT,
       };
     }
   }
