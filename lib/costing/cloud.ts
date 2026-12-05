@@ -1,6 +1,6 @@
 "use client";
 
-import { endDemoSession, rememberEmail } from "@/lib/auth/demo";
+import { forgetEmail, rememberEmail } from "@/lib/auth/account";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 import { freshStart } from "./businessType";
@@ -10,11 +10,11 @@ import type { BusinessType, CostingState } from "./types";
 /**
  * Real accounts (Supabase). The costing data is one JSON row per user in
  * costing_state; the business type lives in profiles and is fixed at sign-up.
- * localStorage stays as the cache / offline copy. The demo never comes here.
+ * localStorage stays as the cache / offline copy.
  */
 export type Account = { userId: string; email: string; businessType: BusinessType | null };
 
-/** undefined = not checked yet, null = no account (demo or signed out). */
+/** undefined = not checked yet, null = signed out. */
 let account: Account | null | undefined;
 const listeners = new Set<() => void>();
 function setAccount(a: Account | null) {
@@ -114,20 +114,18 @@ export async function loadAccount(): Promise<Account | null> {
   return a;
 }
 
-/** Business type step for a real account: saves the profile and the fresh
- *  matching sample. "none" = no Supabase session (demo sign-up path). */
-export async function finishAccountSetup(bt: BusinessType, localShopName?: string): Promise<"ok" | "error" | "none"> {
-  if (!supabaseConfigured) return "none";
+/** Business type step: saves the profile and the starting data, either the
+ *  example menu for that type or an empty menu. */
+export async function finishAccountSetup(bt: BusinessType, start: "example" | "empty", localShopName?: string): Promise<"ok" | "error"> {
   const sb = supabaseBrowser();
   const { data } = await sb.auth.getUser();
   const user = data.user;
-  if (!user) return "none";
+  if (!user) return "error";
   const meta = user.user_metadata as { full_name?: string; shop_name?: string };
   const shopName = (meta.shop_name ?? localShopName ?? "").trim() || undefined;
-  const fresh = freshStart(bt, {
-    shopName,
-    profile: { name: meta.full_name ?? "", email: user.email ?? "", title: "", phone: "" },
-  });
+  const keep = { shopName, profile: { name: meta.full_name ?? "", email: user.email ?? "", title: "", phone: "" } };
+  const fresh: CostingState =
+    start === "example" ? freshStart(bt, keep) : { version: 1, products: [], ingredients: [], ...keep, businessType: bt };
   const p = await sb.from("profiles").upsert({ id: user.id, business_type: bt, shop_name: shopName ?? null });
   if (p.error) return "error";
   const c = await sb.from("costing_state").upsert({ user_id: user.id, data: fresh, updated_at: new Date().toISOString() });
@@ -139,23 +137,8 @@ export async function finishAccountSetup(bt: BusinessType, localShopName?: strin
   return "ok";
 }
 
-/** Before the demo starts: cut the account off WITHOUT saving anything to it,
- *  end its session and drop its local copy, so demo data never reaches it. */
-export async function detachAccount() {
-  setRemoteSaver(null);
-  clearTimeout(timer);
-  pending = null;
-  if (supabaseConfigured) {
-    const sb = supabaseBrowser();
-    const { data } = await sb.auth.getSession();
-    if (data.session) await sb.auth.signOut().catch(() => {});
-  }
-  clearLocalState();
-  setAccount(null);
-}
-
-/** Sign out of the account (if any) and the demo. An account's local copy is
- *  removed so the next person on this browser doesn't see it. */
+/** Sign out. The local copy is removed so the next person on this browser
+ *  doesn't see it. */
 export async function signOutAll() {
   let hadAccount = !!account;
   if (supabaseConfigured) {
@@ -166,7 +149,7 @@ export async function signOutAll() {
     await sb.auth.signOut().catch(() => {});
   }
   setRemoteSaver(null);
-  endDemoSession();
+  forgetEmail();
   if (hadAccount) clearLocalState();
   setAccount(null);
 }

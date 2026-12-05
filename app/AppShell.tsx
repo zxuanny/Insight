@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/demo";
+import { getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/account";
 import { signOutAll } from "@/lib/costing/cloud";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";

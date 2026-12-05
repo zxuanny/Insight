@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/demo";
+import { MIN_PASSWORD, getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/account";
 import { withBusinessType } from "@/lib/costing/businessType";
-import { getAccount, getAccountServer, signOutAll, subscribeAccount } from "@/lib/costing/cloud";
+import { AUTH_ERR, authErrorKind, getAccount, getAccountServer, signOutAll, subscribeAccount } from "@/lib/costing/cloud";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { costAll, marginTarget, priceForTargetMargin } from "@/lib/costing/calc";
 import {
   TEXT_MAX,
@@ -121,8 +122,8 @@ function EditButtons({
 function ProfileTab({ state, update }: { state: CostingState; update: Update }) {
   const { t } = useI18n();
   const toast = useToast();
-  const demoEmail = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
-  const saved: Profile = state.profile ?? { name: "", email: demoEmail ?? "", title: "", phone: "" };
+  const savedEmail = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
+  const saved: Profile = state.profile ?? { name: "", email: savedEmail ?? "", title: "", phone: "" };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Profile>(saved);
   const [errs, setErrs] = useState<MessageKey[]>([]);
@@ -547,7 +548,7 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
   const router = useRouter();
   const { ask, dialog } = useConfirm();
   const { resetAll, loadSample } = useDataActions(ask);
-  const demoEmail = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
+  const savedEmail = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
   const sessionAt = useSyncExternalStore(
     () => () => {},
     getSessionAt,
@@ -555,28 +556,58 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
   );
   const hasData = state.products.length > 0 || state.ingredients.length > 0;
   // The password form: values are read from the fields only to be checked and
-  // are never put in state, stored, logged or sent.
+  // sent to Supabase Auth; never put in state, stored or logged.
   const cur = useRef<HTMLInputElement>(null);
   const nw = useRef<HTMLInputElement>(null);
   const conf = useRef<HTMLInputElement>(null);
   const [pwErrs, setPwErrs] = useState<MessageKey[]>([]);
   const [pwOk, setPwOk] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
   const idc = useId();
   const idn = useId();
   const idf = useId();
 
-  function checkPassword() {
+  async function changePassword() {
+    if (pwBusy) return;
     const c = cur.current?.value ?? "";
     const n = nw.current?.value ?? "";
     const f = conf.current?.value ?? "";
     const e: MessageKey[] = [];
     if (!c) e.push("set.ePwCur");
-    if (n.length < 8) e.push("set.ePwNew");
+    if (n.length < MIN_PASSWORD) e.push("set.ePwNew");
     else if (n === c) e.push("set.ePwSame");
     if (n !== f) e.push("set.ePwMatch");
     setPwErrs(e);
-    setPwOk(e.length === 0);
-    if (e.length === 0) for (const r of [cur, nw, conf]) if (r.current) r.current.value = "";
+    setPwOk(false);
+    if (e.length) return;
+    setPwBusy(true);
+    try {
+      const sb = supabaseBrowser();
+      const { data } = await sb.auth.getUser();
+      const email = data.user?.email;
+      if (!email) {
+        setPwErrs(["auth.errOther"]);
+        return;
+      }
+      // Re-check the current password before changing it.
+      const check = await sb.auth.signInWithPassword({ email, password: c });
+      if (check.error) {
+        const kind = authErrorKind(check.error);
+        setPwErrs([kind === "wrong" ? "set.ePwWrong" : AUTH_ERR[kind]]);
+        return;
+      }
+      const { error } = await sb.auth.updateUser({ password: n });
+      if (error) {
+        setPwErrs([error.code === "same_password" ? "set.ePwSame" : AUTH_ERR[authErrorKind(error)]]);
+        return;
+      }
+      for (const r of [cur, nw, conf]) if (r.current) r.current.value = "";
+      setPwOk(true);
+    } catch (err) {
+      setPwErrs([AUTH_ERR[authErrorKind(err as Error)]]);
+    } finally {
+      setPwBusy(false);
+    }
   }
 
   async function resetSettings() {
@@ -627,7 +658,7 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
         {(
           [
             [t("set.fName"), state.profile?.name || "—"],
-            [t("set.fEmail"), state.profile?.email || demoEmail || "—"],
+            [t("set.fEmail"), state.profile?.email || savedEmail || "—"],
             [t("set.shopName"), state.shopName || "—"],
             [t("set.accSession"), when],
           ] as const
@@ -641,13 +672,12 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
 
       <div className="mt-[22px] border-t border-line pt-[22px]">
         <h3 className="text-base font-semibold">{t("set.pwTitle")}</h3>
-        <p className="mt-1 text-[13.5px] text-muted">{t("set.pwDemo")}</p>
         <form
           noValidate
           autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
-            checkPassword();
+            void changePassword();
           }}
           className="mt-3.5 flex max-w-[380px] flex-col gap-3"
         >
@@ -665,8 +695,8 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
             </label>
           ))}
           <div>
-            <button type="submit" className="btn btn-primary">
-              {t("set.pwBtn")}
+            <button type="submit" className="btn btn-primary" disabled={pwBusy} aria-busy={pwBusy}>
+              {pwBusy ? t("auth.busy") : t("set.pwBtn")}
             </button>
           </div>
         </form>
@@ -682,12 +712,15 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
         <h3 className="mb-1 text-base font-semibold">{t("set.data")}</h3>
         <p className="mb-3 max-w-2xl text-[13.5px] text-muted">{t("set.dataWhere")}</p>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" className="btn" onClick={() => loadSample("restaurant")}>
-            {t("set.loadRestaurant")}
-          </button>
-          <button type="button" className="btn" onClick={() => loadSample("franchise")}>
-            {t("set.loadFranchise")}
-          </button>
+          {state.businessType === "franchise" ? (
+            <button type="button" className="btn" onClick={() => loadSample("franchise")}>
+              {t("set.loadFranchise")}
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => loadSample("restaurant")}>
+              {t("set.loadRestaurant")}
+            </button>
+          )}
           {hasData && (
             <button type="button" className="btn btn-danger" onClick={() => resetAll()}>
               {t("set.reset")}

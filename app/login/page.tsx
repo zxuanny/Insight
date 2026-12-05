@@ -2,7 +2,7 @@ import LoginClient from "./LoginClient";
 
 export const metadata = {
   title: "Sign in — LakuLaba",
-  description: "Demo sign-in for LakuLaba.",
+  description: "Sign in to your LakuLaba account.",
 };
 
 export default function LoginPage() {
