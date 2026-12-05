@@ -7,6 +7,7 @@ import { looksLikeEmail, safeNext, startDemoSession } from "@/lib/auth/demo";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import Preferences from "../ui/Preferences";
 import Logo, { Wordmark } from "../ui/Logo";
+import { useStartDemo } from "../ui/useStartDemo";
 
 /**
  * Demo sign-in. Any email that looks like an email and any non-empty
@@ -18,6 +19,7 @@ import Logo, { Wordmark } from "../ui/Logo";
 export default function LoginClient() {
   const { t } = useI18n();
   const router = useRouter();
+  const startDemo = useStartDemo();
   const [email, setEmail] = useState("");
   const [tried, setTried] = useState(false);
   const [passwordMissing, setPasswordMissing] = useState(false);
@@ -104,7 +106,7 @@ export default function LoginClient() {
         </button>
       </form>
 
-      <button type="button" onClick={() => enter(t("login.demoEmail"))} className="btn mt-2.5 w-full">
+      <button type="button" onClick={() => { startDemo(); router.replace(safeNext(new URLSearchParams(window.location.search).get("next"))); }} className="btn mt-2.5 w-full">
         {t("login.demo")}
       </button>
 
