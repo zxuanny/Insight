@@ -284,7 +284,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       >
         <div className="flex w-full items-center justify-between gap-2 px-1.5 min-[761px]:max-[1024px]:justify-center min-[761px]:max-[1024px]:px-0">
           <Link
-            href="/"
+            href="/welcome"
             onClick={close}
             aria-label={t("app.homeLabel")}
             className="flex min-h-11 items-center gap-[11px] rounded-md"
@@ -328,7 +328,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <Link href="/" aria-label={t("app.homeLabel")} className="flex min-h-11 min-w-0 items-center gap-[11px] rounded-md">
+          <Link href="/welcome" onClick={close} aria-label={t("app.homeLabel")} className="flex min-h-11 min-w-0 items-center gap-[11px] rounded-md">
             <Logo size={32} />
             <span className="min-w-0 max-[380px]:hidden">
               <Wordmark by={t("brand.by")} size={19} showBy={false} />

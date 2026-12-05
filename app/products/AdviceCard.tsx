@@ -298,6 +298,7 @@ export default function AdviceCard({
                   <li key={j}>{r}</li>
                 ))}
               </ul>
+              <p role="note" className="mt-1 text-xs text-muted">{t("ai.disclaimerShort")}</p>
             </div>
           ) : (
             priority !== "good" && !loading && <p className="mt-2 text-xs text-muted">{t("adv.aiPending", { n: belowCount })}</p>
@@ -474,6 +475,7 @@ export default function AdviceCard({
       {/* G. Next step */}
       <p className="mt-4 rounded-lg bg-crust-soft px-3.5 py-2.5 text-[14.5px]">
         <b className="text-accent">{t("adv.next")}:</b> {nextStep}
+        {aiShown && ai?.advice && <span role="note" className="mt-1 block text-xs text-muted">{t("ai.disclaimerShort")}</span>}
       </p>
       </div>
       )}

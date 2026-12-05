@@ -220,6 +220,7 @@ export default function AiAdvisor({
       {/* What the AI does and does not do, plus the run button */}
       <div className="card p-5 max-[760px]:p-[15px]">
         <p className="notice notice-info !mb-0">{t("ai.intro")}</p>
+        <p role="note" className="mt-2 text-xs text-muted">{t("ai.disclaimer")}</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
           <button type="button" onClick={analyze} disabled={loading || !canRun} aria-busy={loading} className="btn btn-primary max-[760px]:w-full">
             {loading ? progressText : t("ai.run")}
