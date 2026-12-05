@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { safeNext, startDemoSession } from "@/lib/auth/demo";
 import type { MessageKey } from "@/lib/i18n/dictionary";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import Preferences from "../ui/Preferences";
@@ -524,9 +526,15 @@ function FeatureCard({ title, sub, crop, href }: { title: string; sub: string; c
 
 function Hero({ signedIn }: { signedIn: boolean }) {
   const { t } = useI18n();
+  const router = useRouter();
   const reduced = useReducedMotion();
   const [hold, setHold] = useState(false);
   const [index, setIndex] = useCarousel(SLIDES.length, hold || reduced);
+
+  function tryDemo() {
+    startDemoSession(t("login.demoEmail"));
+    router.push(safeNext(null));
+  }
 
   return (
     <section id="home" aria-labelledby="hero-title" className="relative isolate scroll-mt-24 overflow-hidden">
@@ -549,9 +557,14 @@ function Hero({ signedIn }: { signedIn: boolean }) {
               {signedIn ? t("land.goDashboard") : t("land.getStartedFree")}
             </Link>
             {!signedIn && (
-              <Link href="/login" className="inline-flex min-h-11 items-center rounded-full border-2 border-white/85 px-6 font-semibold text-white hover:bg-white/15">
-                {t("land.signIn")}
-              </Link>
+              <>
+                <Link href="/login" className="inline-flex min-h-11 items-center rounded-full border-2 border-white/85 px-6 font-semibold text-white hover:bg-white/15">
+                  {t("land.signIn")}
+                </Link>
+                <button type="button" onClick={tryDemo} className="inline-flex min-h-11 items-center rounded-full border-2 border-white/85 px-6 font-semibold text-white hover:bg-white/15">
+                  {t("welcome.tryDemo")}
+                </button>
+              </>
             )}
           </div>
         </div>
