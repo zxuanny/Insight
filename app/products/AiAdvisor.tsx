@@ -133,7 +133,6 @@ export default function AiAdvisor({
   // Only fully costed products are analysed, like the average/highest/lowest.
   const { counted: priced, notCounted } = marginSummary(costings);
   const canRun = validTarget && priced.length > 0;
-  const belowCount = priced.filter((c) => c.marginPct !== null && c.marginPct < target).length;
 
   async function analyze() {
     if (!canRun || loading) return;
@@ -426,7 +425,6 @@ export default function AiAdvisor({
                 loading={loading}
                 stale={stale}
                 collapsible={phone}
-                belowCount={belowCount}
                 hqPriced={hqPriced(c.productId)}
                 onApply={(price) => applyPrice(c.productId, price)}
               />

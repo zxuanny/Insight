@@ -142,7 +142,6 @@ export default function AdviceCard({
   loading,
   stale,
   collapsible,
-  belowCount,
   hqPriced,
   onApply,
 }: {
@@ -164,8 +163,6 @@ export default function AdviceCard({
   stale: boolean;
   /** Phone layout: only a short summary is shown until the card is tapped. */
   collapsible: boolean;
-  /** Products below the target, for the "run the AI" note. */
-  belowCount: number;
   /** Franchise product with an HQ recommended price: HQ sets the price, so no one-tap price change. */
   hqPriced: boolean;
   onApply: (price: number) => void;
@@ -304,7 +301,7 @@ export default function AdviceCard({
               <p role="note" className="mt-1 text-xs text-muted">{t("ai.disclaimerShort")}</p>
             </div>
           ) : (
-            priority !== "good" && !loading && <p className="mt-2 text-xs text-muted">{t("adv.aiPending", { n: belowCount })}</p>
+            priority !== "good" && !loading && <p className="mt-2 text-xs text-muted">{t("adv.aiPending")}</p>
           )}
         </section>
 
