@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { looksLikeEmail, safeNext } from "@/lib/auth/account";
 import { AUTH_ERR, authErrorKind, loadAccount, type AuthErrorKind } from "@/lib/costing/cloud";
@@ -13,7 +12,6 @@ import Logo, { Wordmark } from "../ui/Logo";
 /** Sign-in with a Supabase account (email + password). */
 export default function LoginClient() {
   const { t } = useI18n();
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [tried, setTried] = useState(false);
   const [passwordMissing, setPasswordMissing] = useState(false);
@@ -46,7 +44,8 @@ export default function LoginClient() {
       }
       if (passRef.current) passRef.current.value = "";
       await loadAccount();
-      router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
+      // Full page load: drops any pages the router cached while signed out.
+      window.location.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
     } catch (err) {
       setAuthErr(authErrorKind(err as Error));
     } finally {

@@ -106,7 +106,7 @@ function Header({ active, signedIn }: { active: Section; signedIn: boolean }) {
               );
             })}
             <li>
-              <Link href={start} className="ml-2 inline-flex min-h-10 items-center rounded-full bg-crust px-5 text-[15px] font-semibold text-on-crust hover:bg-crust-dark">
+              <Link href={start} prefetch={false} className="ml-2 inline-flex min-h-10 items-center rounded-full bg-crust px-5 text-[15px] font-semibold text-on-crust hover:bg-crust-dark">
                 {startLabel}
               </Link>
             </li>
@@ -116,6 +116,7 @@ function Header({ active, signedIn }: { active: Section; signedIn: boolean }) {
         <div className="ml-auto flex items-center gap-1 lg:ml-0">
           <Link
             href="/products?tab=ai"
+            prefetch={false}
             aria-label={t("land.askAdvisor")}
             title={t("land.askAdvisor")}
             className="flex h-11 w-11 items-center justify-center rounded-full text-flat hover:bg-hover hover:text-ink"
@@ -162,7 +163,7 @@ function Header({ active, signedIn }: { active: Section; signedIn: boolean }) {
                   {t("land.signIn")}
                 </Link>
               )}
-              <Link href={start} className="btn btn-primary lg:hidden">
+              <Link href={start} prefetch={false} className="btn btn-primary lg:hidden">
                 {startLabel}
               </Link>
               <Preferences />
@@ -545,7 +546,7 @@ function Hero({ signedIn }: { signedIn: boolean }) {
           </h1>
           <p className="mt-5 max-w-[430px] text-[17px] italic leading-snug text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.4)] sm:text-[19px]">{t("land.sub")}</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href={signedIn ? "/" : "/signup"} className="inline-flex min-h-11 items-center rounded-full bg-crust px-6 font-semibold text-white hover:bg-crust-dark">
+            <Link href={signedIn ? "/" : "/signup"} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-crust px-6 font-semibold text-white hover:bg-crust-dark">
               {signedIn ? t("land.goDashboard") : t("land.getStartedFree")}
             </Link>
             {!signedIn && (
@@ -666,7 +667,7 @@ function Features() {
                 </li>
               ))}
             </ul>
-            <Link href={f.href} className="text-action mt-auto self-start pt-1 font-semibold">
+            <Link href={f.href} prefetch={false} className="text-action mt-auto self-start pt-1 font-semibold">
               {t("land.try", { name: t(f.title) })} →
             </Link>
           </li>
@@ -720,7 +721,7 @@ function About({ signedIn }: { signedIn: boolean }) {
           <p className="mt-4 font-brand text-[26px] font-bold leading-tight">{t("land.cta.title")}</p>
           <p className="mt-2 text-espresso-muted">{t("land.cta.sub")}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href={signedIn ? "/" : "/signup"} className="inline-flex min-h-11 items-center rounded-full bg-butter px-6 font-semibold text-espresso hover:brightness-105">
+            <Link href={signedIn ? "/" : "/signup"} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-butter px-6 font-semibold text-espresso hover:brightness-105">
               {signedIn ? t("land.goDashboard") : t("land.getStartedFree")}
             </Link>
             {!signedIn && (
