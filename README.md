@@ -1,145 +1,124 @@
 # LakuLaba
 
-LakuLaba shows small Malaysian halal restaurants and kedai makan what each
-dish really costs, which ones earn too little margin, and how ingredient market prices
-(PriceCatcher) are moving. Built with [Next.js](https://nextjs.org).
+**Costs & profit for your shop.** LakuLaba helps Malaysian kedai makan, hawker stalls, cafés and franchise outlets see what each dish really costs, which dishes earn too little, and how ingredient market prices are moving. The AI advisor then explains the problem in plain English or Bahasa Melayu.
 
-## Getting Started
+Live site: **https://insightlakulaba.vercel.app**
+
+Built for **UNLOCK: The AI & Young Professionals Summit**.
+
+---
+
+## What it does
+
+| Page | What you can do |
+|---|---|
+| **Dashboard** | See monthly revenue, cost and gross profit, how many dishes are below your margin target, and market price rises that affect you |
+| **Menu Costing** | Add dishes with their recipe (ingredients, portions, packaging, batch yield, weekly sales). Cost, margin and gross profit are worked out for every dish. Search, sort, what-if price changes and menu scan (import a menu from a photo or PDF) |
+| **AI Profit Advisor** | For each dish below target: the price needed, the ingredient cut needed, or a mix of both. AI explains the 3 lowest-margin dishes in plain language. Apply a suggested price in one tap |
+| **Market Prices** | KPDN / PriceCatcher prices for common restaurant ingredients, with trends, and a comparison against what you pay |
+| **Reports** | Print or export (CSV) all dishes, dishes below target, or risky dishes |
+| **Settings** | Profile, business details, language (EN / BM), margin target, rounding, notifications, password, example menu and data reset |
+
+### SME vs Franchise
+
+Each account chooses its business type at sign-up. The type is fixed for that account.
+
+| | SME | Franchise outlet |
+|---|---|---|
+| Market Prices | Your purchase price vs KPDN | HQ price, KPDN price and your outlet price side by side, with *Outlet vs HQ* and *HQ vs KPDN* |
+| Products | You set every price | HQ recommended selling price and HQ supply prices can be recorded |
+| AI advice | Can suggest a new selling price | Does not change HQ-set prices; suggests raising them with HQ and focuses on what the outlet controls (portions, waste, own suppliers) |
+
+New accounts can start **empty** or **with an example menu** (an example Malaysian restaurant for SME, an example ayam penyet / nasi lemak outlet for franchise). Example rows are marked "Example" and can be cleared at any time in Settings.
+
+> **AI disclaimer.** Advice is AI-generated and can be wrong. Prices are estimates from your recipes and KPDN data, not financial advice. Check the numbers before changing your menu.
+
+---
+
+## Tech stack
+
+- **Next.js 16** (App Router), **React 19**, **TypeScript**, **Tailwind CSS 4**
+- **Supabase**: email + password accounts (Auth) and data storage (Postgres with Row Level Security)
+- **Google Gemini** for the AI advisor and menu scan (optional **ILMU** fallback)
+- **DOSM PriceCatcher** open data (CC BY 4.0) for market prices, updated by a GitHub Action
+- Hosted on **Vercel**
+
+All costing maths (cost, margin, suggested prices, what-if) is done in code in `lib/costing/calc.ts`. The AI only explains the numbers; it never calculates them.
+
+---
+
+## Run it locally
+
+Requires Node.js 20+.
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the values below
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Your products and
-ingredients are saved in the browser (localStorage). Use **Load sample data**
-on `/products` to start from a sample Malaysian restaurant menu.
+Open http://localhost:3000.
 
-### Sample data
+### Environment variables
 
-`lib/costing/demo.ts` is the one shared demo data source every page reads
-(through `lib/costing/store.ts`). It holds a Malaysian halal restaurant menu
-(rice dishes, noodles, lauk & sides, drinks: Nasi Lemak, Nasi Goreng Kampung,
-Mee Goreng Mamak, Sambal Udang, Teh Tarik, Sirap Bandung and more) and a
-franchise outlet (ayam penyet / nasi lemak chain). Every row is marked
-`demo: true`. Ingredients linked to a PriceCatcher group start at its
-national median; the other prices, portions, selling prices and weekly sales
-are illustrative sample values, not verified market prices or real sales.
-Costs, gross profit and margins are never stored: they are worked out from
-these rows by `lib/costing/calc.ts`. A browser still holding the untouched
-old coffee/bakery sample is switched to the restaurant sample once, on load.
+Put these in `.env.local` locally, and in **Vercel → Settings → Environment Variables** (tick Production and Preview) for the live site. `NEXT_PUBLIC_*` values are built into the site, so **redeploy after changing them**.
 
-## Products & AI advisor
-
-`/products` costs each product from its recipe (packaging included), shows
-gross profit and margin (below the healthy margin target in red), runs what-if
-price changes, and compares your ingredient prices with PriceCatcher. The
-**Healthy margin target** (default 65%) is one setting on `/products`, saved
-in localStorage, and every page reads it. Average, highest and lowest margin
-count fully costed products only; a product with no recipe shows "—". For each
-product below the target, the advice tab shows options worked out in code:
-the price needed (flagged "Large increase" above +15%), the cut needed on the
-biggest ingredient, and, when neither is reasonable alone, at most +10% on
-price plus the remaining cut. The AI is told which one is most realistic.
-**Apply** next to a suggested price saves it as the product's new selling price
-(after a confirmation), like **Use this price** in the what-if tab. Data is
-stored in the browser (localStorage) and starts with the sample restaurant data.
-All maths is in `lib/costing/calc.ts`. Every number field (prices, pack sizes,
-quantities, what-if %, target margin) is checked; empty, 0 or negative values
-show a warning and are never saved.
-
-The **Pricing advice** tab's **Run AI analysis** button calls
-`app/api/analyze/route.ts`, which picks the 3 weakest margins and
-target-margin prices in code and asks the AI only to explain them (English or
-Bahasa Melayu).
-
-### AI settings
-
-All AI settings are server-side env vars. Keys are never sent to the browser.
-
-| Variable | Needed | What it does |
+| Variable | Needed | What it is |
 |---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Supabase **anon / publishable** key. Never use the `service_role` / secret key |
+| `GEMINI_API_KEY` | for AI | Google AI Studio API key (server only) |
 | `AI_PROVIDER` | optional | `gemini` (default) or `ilmu` |
-| `GEMINI_API_KEY` | for Gemini | Google AI Studio API key |
-| `GEMINI_MODELS` | optional | Comma-separated Gemini models, tried in order. Default: `gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash` |
-| `GEMINI_MODEL` | optional | One Gemini model; used only when `GEMINI_MODELS` is not set |
-| `ILMU_API_KEY` | for ILMU | ILMU API key |
-| `ILMU_MODEL` | for ILMU | ILMU model name |
-| `ILMU_BASE_URL` | for ILMU | ILMU OpenAI-compatible API base URL (the route calls `<base>/chat/completions`) |
-| `GEMINI_BASE_URL` | optional | Overrides the Gemini API URL (proxy or local testing) |
+| `GEMINI_MODELS` | optional | Comma-separated Gemini models, tried in order |
+| `ILMU_API_KEY`, `ILMU_MODEL`, `ILMU_BASE_URL` | optional | ILMU fallback, tried after Gemini |
 
-Example `.env.local` in the project root (git-ignored). These are
-placeholders, not real values:
+AI keys are only used on the server (`app/api/`) and never sent to the browser. Without an AI key, every cost, margin and suggested price still works; only the written AI explanation is unavailable.
 
-```bash
-AI_PROVIDER=gemini
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODELS=gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash
+### Database setup (Supabase)
 
-# Optional: ILMU is tried last if every Gemini model fails
-# (or used alone with AI_PROVIDER=ilmu).
-ILMU_API_KEY=your-ilmu-api-key
-ILMU_MODEL=your-ilmu-model
-ILMU_BASE_URL=https://your-ilmu-endpoint.example/v1
-```
+1. In the Supabase **SQL Editor**, run `supabase/migrations/20261206000000_accounts.sql`. It creates:
+   - `profiles`: business type (`sme` / `franchise`) and shop name per user
+   - `costing_state`: each user's menu, ingredients and settings
 
-Then restart `npm run dev`.
+   Row Level Security is on for both tables: a signed-in user can only read and write their own rows, and anonymous visitors can read nothing.
+2. **Authentication → URL Configuration:** set Site URL to your site (e.g. `https://insightlakulaba.vercel.app`) and add `http://localhost:3000/**` to Redirect URLs.
+3. **Authentication → Email:** turn "Confirm email" off if you want new users to sign in straight away.
 
-**Model fallback.** The models are tried in order and the first answer wins.
-The next model is tried on HTTP 402, 404, 429 or 5xx, a timeout, a network
-error or an unreadable answer. HTTP 400/401/403 (bad request or key) skips the
-rest of that provider's models. Each model gets 15 seconds and the whole chain
-30 seconds. With `AI_PROVIDER=gemini` and every ILMU variable set, ILMU is
-tried after all Gemini models. The advice footer shows which model answered,
-e.g. "Written by Gemini 3.1 Flash Lite". The server log lists each failed model
-with its status code, never the key.
+---
 
-If every model fails (or a key is missing), the tab shows a short message with
-**Try again**; all costs, margins and suggested prices keep working.
+## Market prices
 
-## Updating prices
+`data/market_prices.json` is built by `scripts/update_prices.py` from DOSM [PriceCatcher](https://open.dosm.gov.my/data-catalogue/pricecatcher) data. It keeps only market premises (supermarkets, wet markets, wholesalers and similar) and nationwide survey days, and skips any item with too little recent data. Nothing is estimated or filled in.
 
-The Market Prices page reads `data/market_prices.json`, which
-`scripts/update_prices.py` builds from DOSM's
-[PriceCatcher](https://open.dosm.gov.my/data-catalogue/pricecatcher) data (CC BY 4.0).
+The GitHub Action `.github/workflows/update-prices.yml` runs it twice a day (13:00 and 21:00 MYT) and commits the file only when prices changed. It can also be started by hand from the Actions tab.
 
-**Run it manually** (Windows uses `py`; elsewhere use `python`):
+To run it yourself:
 
 ```bash
-py -m pip install -r scripts/requirements.txt
-py scripts/update_prices.py
+pip install -r scripts/requirements.txt
+python scripts/update_prices.py
 ```
 
-To be safe, run it after 9pm MYT. DOSM overwrites the current month's file
-daily with data up to the previous day. The catalogue says around 12:00 MYT,
-but the file server's timestamps have shown 20:00 MYT. The script:
+---
 
-- downloads the current and previous month's files into `.pricecatcher_cache/`
-  (git-ignored), skipping files whose `Last-Modified` header hasn't changed;
-- downloads `lookup_item` and `lookup_premise` fresh on every run;
-- uses only market premises (supermarkets, hypermarkets, mini markets, sundry
-  shops, wet markets, wholesalers) for ingredient prices, and only restaurant,
-  food-court and Medan Selera premises for ready food and drink selling prices
-  (none of the Sep-Dec 2026 PriceCatcher files had restaurant rows, so that
-  section stays hidden until they do);
-- uses only nationwide survey days (at least half of all states), and drops any
-  item group with fewer than 3 such days in the last 30 days. Dropped groups and
-  the reason are written to the JSON and printed. Nothing is estimated or filled in.
+## Project structure
 
-Item codes and groups are configured at the top of the script: restaurant
-ingredients (rice, chicken, prawns, eggs, santan, shallots, garlic, ginger,
-chilli, cucumber, kangkung, potato, lime, peanuts, kicap, curry powder, sugar,
-cooking oil, tea, Milo, krimer manis...) and restaurant dishes/drinks.
+```
+app/                 Pages (dashboard, products, market-prices, reports, settings, login, signup, welcome)
+app/api/analyze      AI advisor (server)
+app/api/menu-scan    Menu import from photo / PDF (server)
+lib/costing/         Costing maths, data store, cloud sync, example menus
+lib/supabase/        Supabase clients (browser, server, session refresh)
+lib/i18n/            English and Bahasa Melayu text
+proxy.ts             Sign-in gate: pages need a Supabase session
+supabase/migrations  Database schema and security rules
+scripts/             PriceCatcher price updater
+data/                Market price data used by the app
+```
 
-**Daily workflow.** `.github/workflows/update-prices.yml` runs the same script
-twice a day, at 05:00 UTC (13:00 MYT) and 13:00 UTC (21:00 MYT), so either
-upload time is caught on the same day. Each run skips downloads that haven't
-changed (`Last-Modified`) and commits `data/market_prices.json` only if it
-changed. It can also be started by hand from the Actions tab
-(`workflow_dispatch`).
+---
 
-## Deploy
+## Notes
 
-LakuLaba is a standard Next.js app (`npm run build`, `npm start`), so it runs
-on Vercel or any Node host. Set the AI env vars above in the host's settings,
-never in client code.
+- Example menu prices, portions and weekly sales are illustrative, not real sales data. Ingredients linked to a PriceCatcher item start at its national median price.
+- Market price data: © DOSM, PriceCatcher, licensed under CC BY 4.0.
