@@ -110,7 +110,9 @@ export default function ProductEditor({
 
   // Every number must be above 0 (empty, 0, negative or not a number is
   // refused). Save stays disabled until all are fine, so nothing bad is saved.
-  const priceProblem = positiveProblem(price, t("pe.lblPrice"), t);
+  const rawPriceProblem = positiveProblem(price, t("pe.lblPrice"), t);
+  // Plain wording for the most common case: empty, 0, negative or not a number.
+  const priceProblem = rawPriceProblem && (priceN === null || priceN <= 0) ? t("pe.ePrice") : rawPriceProblem;
   const yieldProblem = positiveProblem(yieldStr, t("pe.yield"), t);
   const lineProblems = lines.map((l) =>
     positiveProblem(l.quantity, t("pe.lblQtyOf", { name: byId.get(l.ingredientId)?.name ?? t("pe.deletedName") }), t),
@@ -137,6 +139,9 @@ export default function ProductEditor({
   for (const p of lineProblems) if (p && !problems.includes(p)) problems.push(p);
   const valid = problems.length === 0;
   const touched = product !== null || name !== "" || price !== "" || yieldStr !== "1" || lines.length > 0;
+  const nameProblem = name.trim() === "" ? t("pe.enterName") : dupName ? t("pe.dupProduct", { name: dupName }) : null;
+  const fieldErr = (m: string | null, show: boolean) =>
+    m && show ? <span className="text-xs font-normal text-loss">{m}</span> : null;
 
   const preview = costProduct(
     {
@@ -274,7 +279,9 @@ export default function ProductEditor({
             maxLength={60}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("pe.namePh")}
+            aria-invalid={touched && !!nameProblem}
           />
+          {fieldErr(nameProblem, touched)}
         </label>
         <label className="field-label">
           {t("pe.category")}
@@ -296,6 +303,7 @@ export default function ProductEditor({
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
           />
+          {fieldErr(priceProblem, touched)}
         </label>
         <label className="field-label">
           {t("pe.yield")}
@@ -306,6 +314,7 @@ export default function ProductEditor({
             aria-invalid={!!yieldProblem}
             onChange={(e) => setYieldStr(e.target.value)}
           />
+          {fieldErr(yieldProblem, true)}
         </label>
         {franchise && (
           <label className="field-label">
@@ -476,11 +485,16 @@ export default function ProductEditor({
           <button type="button" onClick={cancel} className="btn">
             {t("common.cancel")}
           </button>
-          <button type="button" onClick={save} disabled={!valid || saving} className="btn btn-primary">
+          <button type="button" onClick={save} disabled={!valid || saving} className="btn btn-primary" aria-describedby={!valid ? "pe-cant-save" : undefined}>
             {t("pe.save")}
           </button>
         </div>
       </div>
+      {!valid && (
+        <p id="pe-cant-save" className="mt-2 text-right text-xs text-loss">
+          {t("pe.cantSave", { reason: problems[0] })}
+        </p>
+      )}
       {dialog}
     </div>
   );

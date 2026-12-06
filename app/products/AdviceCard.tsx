@@ -143,6 +143,7 @@ export default function AdviceCard({
   stale,
   collapsible,
   belowCount,
+  hqPriced,
   onApply,
 }: {
   c: ProductCosting;
@@ -165,6 +166,8 @@ export default function AdviceCard({
   collapsible: boolean;
   /** Products below the target, for the "run the AI" note. */
   belowCount: number;
+  /** Franchise product with an HQ recommended price: HQ sets the price, so no one-tap price change. */
+  hqPriced: boolean;
   onApply: (price: number) => void;
 }) {
   const { t } = useI18n();
@@ -404,7 +407,9 @@ export default function AdviceCard({
                 : null
             }
             extra={
-              n.rise > 0 && (
+              n.rise > 0 && hqPriced ? (
+                <p className="text-xs font-medium text-amber-ink">{t("adv.hqPriceNote")}</p>
+              ) : n.rise > 0 && (
                 <button
                   type="button"
                   onClick={() => onApply(n.sp)}

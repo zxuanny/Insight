@@ -229,7 +229,8 @@ function buildPrompt(req: AnalyzeRequest, picked: Picked[]): { system: string; u
           "This shop is a franchise outlet. Some ingredients are supplied by HQ (the franchisor): market_signals with from_hq true compare HQ's supply price with the KPDN market price.",
           "Each product may have can_i_raise_price, worked out in code: hq_recommended_price_rm (HQ's recommended selling price), price_needed_for_target_rm, needed_vs_hq_recommended_pct, hq_supply_vs_market_pct and a verdict: no_change, room_to_raise, raise_carefully (the price needed is above HQ's recommendation) or talk_to_hq (HQ's supply prices are well above the market, so talk to HQ about supply costs before raising prices).",
           "Follow the verdict in 'advice' and quote its numbers exactly as given.",
-          "HQ prices are recommendations only. Never say the owner must, has to or is required to follow HQ's prices, and never say a price is not allowed. The final decision is always the owner's; when suggesting a price above HQ's recommendation, suggest checking the franchise agreement.",
+          "When a product has hq_recommended_price_rm, HQ sets its selling price: do not tell the owner to change that price themselves. If a higher price is needed, say to suggest it to HQ, and focus the advice on what the outlet controls: portion size, waste, packaging and its own (non-HQ) supplier prices.",
+          "Never say a price is not allowed or that the owner is breaking a rule; when a price change is worth raising, suggest checking the franchise agreement with HQ.",
         ]
       : []),
   ].join("\n");
