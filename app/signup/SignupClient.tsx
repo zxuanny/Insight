@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { MIN_PASSWORD, SCALE_PATH, looksLikeEmail, rememberSignup } from "@/lib/auth/account";
 import { AUTH_ERR, authErrorKind, type AuthErrorKind } from "@/lib/costing/cloud";
@@ -23,7 +22,6 @@ const MIN_NAME = 2;
  */
 export default function SignupClient() {
   const { t } = useI18n();
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [restaurant, setRestaurant] = useState("");
   const [email, setEmail] = useState("");
@@ -110,7 +108,7 @@ export default function SignupClient() {
         setSentTo(email.trim());
         return;
       }
-      router.replace(SCALE_PATH);
+      window.location.replace(SCALE_PATH);
     } catch (err) {
       setAuthErr(authErrorKind(err as Error));
     } finally {

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { MIN_PASSWORD, getEmailServerSnapshot, getEmailSnapshot, getSessionAt, subscribeEmail } from "@/lib/auth/account";
 import { withBusinessType } from "@/lib/costing/businessType";
@@ -545,7 +544,6 @@ function NotifTab({ state, update }: { state: CostingState; update: Update }) {
 function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; update: Update; onSettingsReset: () => void }) {
   const { t, lang, setLang } = useI18n();
   const toast = useToast();
-  const router = useRouter();
   const { ask, dialog } = useConfirm();
   const { resetAll, loadSample } = useDataActions(ask);
   const savedEmail = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
@@ -744,7 +742,7 @@ function SecurityTab({ state, update, onSettingsReset }: { state: CostingState; 
               className="btn"
               onClick={async () => {
                 await signOutAll();
-                router.replace("/login");
+                window.location.replace("/login");
               }}
             >
               {t("user.signOut")}

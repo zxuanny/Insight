@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { getSignup, getSignupServer, subscribeEmail } from "@/lib/auth/account";
 import { finishAccountSetup } from "@/lib/costing/cloud";
@@ -55,7 +54,6 @@ function OutletsIcon() {
  */
 export default function BusinessScaleClient() {
   const { t } = useI18n();
-  const router = useRouter();
   const signup = useSyncExternalStore(subscribeEmail, getSignup, getSignupServer);
   const [choice, setChoice] = useState<BusinessType | null>(null);
   const [busy, setBusy] = useState<"example" | "empty" | null>(null);
@@ -75,7 +73,7 @@ export default function BusinessScaleClient() {
       return;
     }
     clearDraft();
-    router.replace("/");
+    window.location.replace("/");
   }
 
   return (

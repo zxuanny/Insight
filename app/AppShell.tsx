@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getEmailServerSnapshot, getEmailSnapshot, subscribeEmail } from "@/lib/auth/account";
 import { signOutAll } from "@/lib/costing/cloud";
@@ -174,14 +174,13 @@ function NavWithTab({ onNavigate }: { onNavigate: () => void }) {
 
 function Footer({ onNavigate }: { onNavigate: () => void }) {
   const { t } = useI18n();
-  const router = useRouter();
   const email = useSyncExternalStore(subscribeEmail, getEmailSnapshot, getEmailServerSnapshot);
   const railHide = "min-[761px]:max-[1024px]:hidden";
 
   async function signOut() {
     onNavigate();
     await signOutAll();
-    router.replace("/login");
+    window.location.replace("/login");
   }
 
   // Order as in the prototype: shop chip, Sign out, account, short note.
