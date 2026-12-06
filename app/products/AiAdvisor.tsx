@@ -111,13 +111,21 @@ export default function AiAdvisor({
   const phone = useIsPhone();
   // Progress step while analysing: 0 checking, 1 writing, 2 still writing.
   const [phase, setPhase] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [result, setResult] = useState<LocalResponse | null>(null);
   // Prices applied since the advice on screen was written.
   const [stale, setStale] = useState(false);
   const { message: applied, run: confirmApply, dialog } = useConfirmApply();
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(
+    () => () =>
+      timers.current.forEach((x) => {
+        clearTimeout(x);
+        clearInterval(x);
+      }),
+    [],
+  );
 
   const step = roundingStep(state);
   const pTarget = pricingTarget(state, target);
@@ -131,8 +139,10 @@ export default function AiAdvisor({
     if (!canRun || loading) return;
     setLoading(true);
     setPhase(0);
+    setElapsed(0);
     // Honest, time-based steps: the request itself has no progress events.
-    timers.current = [setTimeout(() => setPhase(1), 2500), setTimeout(() => setPhase(2), 14000)];
+    const tick = setInterval(() => setElapsed((s) => s + 1), 1000);
+    timers.current = [setTimeout(() => setPhase(1), 2500), setTimeout(() => setPhase(2), 14000), tick];
     setResult(null);
     setStale(false);
     try {
@@ -141,7 +151,10 @@ export default function AiAdvisor({
     } catch {
       setResult({ ok: false, error: "bad_request", message: t("ai.msgPrepare"), local: true });
     } finally {
-      timers.current.forEach(clearTimeout);
+      timers.current.forEach((x) => {
+        clearTimeout(x);
+        clearInterval(x);
+      });
       setLoading(false);
     }
   }
@@ -149,7 +162,7 @@ export default function AiAdvisor({
   /** "Apply": confirm → save → success message, same flow as What-if "Use this price". */
   async function applyPrice(productId: string | undefined, price: number) {
     const product = state.products.find((p) => p.id === productId);
-    if (!product || !Number.isFinite(price) || !(price > 0)) return;
+    if (!product || !Number.isFinite(price) || !(price > 0) || hqPriced(product.id)) return;
     const done = await confirmApply(
       {
         title: t("ai.confirmTitle", { name: product.name, from: rm(product.sellingPrice), to: rm(price) }),
@@ -212,6 +225,10 @@ export default function AiAdvisor({
   const aiById = new Map<string, AnalyzedProduct>(
     result?.ok ? result.products.flatMap((p) => (p.id ? [[p.id, p] as [string, AnalyzedProduct]] : [])) : [],
   );
+  const hqPriced = (id: string) => {
+    const rrp = state.products.find((p) => p.id === id)?.hqRecommendedPrice;
+    return franchise && typeof rrp === "number" && rrp > 0;
+  };
   const weeklyOf = (id: string) => state.products.find((p) => p.id === id)?.weeklySales;
   const categoryOf = (id: string) => state.products.find((p) => p.id === id)?.category ?? "other";
 
@@ -233,9 +250,15 @@ export default function AiAdvisor({
           </p>
         </div>
         {loading && (
-          <p role="status" className="mt-3 text-sm text-muted">
-            {progressText}
-          </p>
+          <div role="status" className="mt-3 flex items-start gap-2.5 text-sm">
+            <span aria-hidden="true" className="mt-0.5 inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-crust" />
+            <span>
+              <span className="block font-medium">{t("ai.analysing", { s: Math.round(CLIENT_TIMEOUT_MS / 1000) })}</span>
+              <span className="block text-muted">
+                {progressText} · {t("ai.elapsed", { n: elapsed })}
+              </span>
+            </span>
+          </div>
         )}
         {priced.length === 0 && <p className="mt-3 text-sm text-muted">{t("ai.needProduct")}</p>}
         {notCounted > 0 && <p className="mt-3 text-sm text-muted">{t("ai.notCounted." + (notCounted === 1 ? "one" : "other") as "ai.notCounted.one", { n: notCounted })}</p>}
@@ -404,6 +427,7 @@ export default function AiAdvisor({
                 stale={stale}
                 collapsible={phone}
                 belowCount={belowCount}
+                hqPriced={hqPriced(c.productId)}
                 onApply={(price) => applyPrice(c.productId, price)}
               />
             ))}
